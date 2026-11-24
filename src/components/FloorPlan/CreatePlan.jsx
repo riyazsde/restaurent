@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import {
     useFloors,
     useFloorMap,
     useCreateFloor,
+    useUpdateFloor,
     useCreateFloorMap,
     useDeleteFloorMap
 } from "../../hooks/queries/useFloorPlan";
@@ -48,8 +49,10 @@ export default function CreatePlan() {
 
     const { data: floors = [] } = useFloors();
     const createFloorMutation = useCreateFloor();
+    const updateFloorMutation = useUpdateFloor();
     const createFloorMapMutation = useCreateFloorMap();
     const deleteFloorMapMutation = useDeleteFloorMap();
+    const draftFloorIdRef = useRef(null);
 
     // Resolve floor tabs matching Figma ("Floor 01", "Floor 02", "Roof Top") + any passed floor
     const floorOptions = useMemo(() => {
@@ -222,30 +225,39 @@ export default function CreatePlan() {
         }
     }, [floorMapData, activeFloor?.Floor_id, activeFloorName]);
 
-    // Ensure active floor exists in backend, or create it on the fly
+    // Create a new floor only when table persistence or the final plan save requires one.
     const ensureBackendFloorId = async () => {
-        if (activeFloor?.Floor_id) return Number(activeFloor.Floor_id) || activeFloor.Floor_id;
+        const isCreatingDraft = location.state?.mode === "create";
+        if (isCreatingDraft && draftFloorIdRef.current) return draftFloorIdRef.current;
+        if (!isCreatingDraft && activeFloor?.Floor_id) {
+            return Number(activeFloor.Floor_id) || activeFloor.Floor_id;
+        }
+
+        const floorData = location.state?.floorData || {};
         try {
             const res = await createFloorMutation.mutateAsync({
-                Floor_Name: activeFloorName,
-                Total_Table_Count: Math.max(1, canvasTables.length),
-                "Seating-Persons_Count": Math.max(4, canvasTables.length * 4),
-                Details: `${activeFloorName} dining area`,
-                floor_width: String(location.state?.rawWidth ?? location.state?.floorData?.floor_width ?? 200),
-                floor_height: String(location.state?.rawLength ?? location.state?.floorData?.floor_height ?? 200),
-                floor_length: String(location.state?.rawLength ?? location.state?.floorData?.floor_length ?? 200),
-                floor_image: "https://example.com/floor.png",
-                tables: [
+                Floor_Name: floorData.Floor_Name || activeFloorName,
+                Total_Table_Count: floorData.Total_Table_Count ?? Math.max(1, canvasTables.length),
+                "Seating-Persons_Count": floorData["Seating-Persons_Count"] ?? Math.max(4, canvasTables.length * 4),
+                Details: floorData.Details || `${activeFloorName} dining area`,
+                floor_width: String(location.state?.rawWidth ?? floorData.floor_width ?? 200),
+                floor_height: String(location.state?.rawLength ?? floorData.floor_height ?? 200),
+                floor_length: String(location.state?.rawLength ?? floorData.floor_length ?? 200),
+                floor_image: floorData.floor_image || "https://example.com/floor.png",
+                tables: floorData.tables || [
                     {
                         table_type: "Round Table",
                         table_count: Math.max(1, canvasTables.length),
                         table_size: "200x200"
                     }
                 ],
-                Status: true
+                Status: floorData.Status ?? true
             });
-            return res?.data?.Floor_id || res?.Floor_id || null;
-        } catch {
+            const floorId = res?.data?.Floor_id || res?.Floor_id || null;
+            if (isCreatingDraft) draftFloorIdRef.current = floorId;
+            return floorId;
+        } catch (error) {
+            if (isCreatingDraft) throw error;
             return floors[0]?.Floor_id || null;
         }
     };
@@ -327,24 +339,27 @@ export default function CreatePlan() {
         writeSavedPositions(activeFloor?.Floor_id, activeFloorName, updatedList);
         setIsAddModalOpen(false);
 
-        const targetFloorId = await ensureBackendFloorId();
-        if (targetFloorId) {
-            const persisted = await persistSingleTableToBackend(
-                newTable,
-                targetFloorId,
-                Math.max(1, Math.ceil(nextNum / 4))
-            );
-            setCanvasTables((prev) => {
-                const next = prev.map((item) => (item.id === newTable.id ? persisted : item));
-                writeSavedPositions(targetFloorId, activeFloorName, next);
-                return next;
-            });
-            queryClient.invalidateQueries({ queryKey: ["TABLES"] });
-            queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_MAP] });
-            queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_WITH_TABLES] });
+        try {
+            const targetFloorId = await ensureBackendFloorId();
+            if (targetFloorId) {
+                const persisted = await persistSingleTableToBackend(
+                    newTable,
+                    targetFloorId,
+                    Math.max(1, Math.ceil(nextNum / 4))
+                );
+                setCanvasTables((prev) => {
+                    const next = prev.map((item) => (item.id === newTable.id ? persisted : item));
+                    writeSavedPositions(targetFloorId, activeFloorName, next);
+                    return next;
+                });
+                queryClient.invalidateQueries({ queryKey: ["TABLES"] });
+                queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_MAP] });
+                queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_WITH_TABLES] });
+            }
+            toast.success(t("floorPlan.tableAdded", "Table added to floor plan!"));
+        } catch (err) {
+            toast.error(err?.message || t("floorPlan.floorSaveError", "Failed to save floor plan"));
         }
-
-        toast.success(t("floorPlan.tableAdded", "Table added to floor plan!"));
     };
 
     const handleDeleteTable = async (tbl) => {
@@ -380,6 +395,17 @@ export default function CreatePlan() {
         setIsSavingPlan(true);
         try {
             const targetFloorId = await ensureBackendFloorId();
+            if (
+                location.state?.mode === "edit" &&
+                location.state?.floorData &&
+                targetFloorId
+            ) {
+                await updateFloorMutation.mutateAsync({
+                    ...location.state.floorData,
+                    id: Number(targetFloorId) || targetFloorId,
+                    Floor_id: Number(targetFloorId) || targetFloorId
+                });
+            }
             const finalTables = [];
 
             for (let i = 0; i < canvasTables.length; i++) {

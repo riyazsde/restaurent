@@ -5,7 +5,7 @@ import { FaRegImage, FaChair } from "react-icons/fa";
 import { FiTrash2, FiEdit2, FiChevronDown } from "react-icons/fi";
 import { IoMdClose } from "react-icons/io";
 import { toast } from "react-toastify";
-import { useCreateFloor, useUpdateFloor, useFloorById } from "../../hooks/queries/useFloorPlan";
+import { useFloorById } from "../../hooks/queries/useFloorPlan";
 
 export default function Floor1() {
     const { t } = useTranslation("common");
@@ -17,9 +17,6 @@ export default function Floor1() {
     const initialMode = location.state?.mode || (passedFloorId ? "edit" : "create");
 
     const { data: fetchedFloor } = useFloorById(passedFloorId);
-    const createFloorMutation = useCreateFloor();
-    const updateFloorMutation = useUpdateFloor();
-
     const [floorName, setFloorName] = useState(
         location.state?.floorName || passedFloor?.Floor_Name || "Floor 01"
     );
@@ -29,9 +26,20 @@ export default function Floor1() {
     const [floorWidth, setFloorWidth] = useState(
         String(passedFloor?.floor_width ?? 200)
     );
-    const [dimensionError, setDimensionError] = useState("");
     const [floorImage, setFloorImage] = useState(passedFloor?.floor_image || "");
     const [previewImage, setPreviewImage] = useState(passedFloor?.floor_image || null);
+    const parsedFloorLength = Number(floorLength);
+    const parsedFloorWidth = Number(floorWidth);
+    const hasValidFloorDimensions =
+        floorLength.trim() !== "" &&
+        floorWidth.trim() !== "" &&
+        Number.isFinite(parsedFloorLength) &&
+        parsedFloorLength > 0 &&
+        Number.isFinite(parsedFloorWidth) &&
+        parsedFloorWidth > 0;
+    const dimensionError = hasValidFloorDimensions
+        ? ""
+        : t("floorPlan.positiveDimensions", "Enter a length and width greater than zero.");
 
     // Configured tables list matching Figma node 196-58278
     const [tableList, setTableList] = useState([
@@ -141,17 +149,11 @@ export default function Floor1() {
         setIsAddTableModalOpen(false);
     };
 
-    const handleGenerateLayout = async () => {
-        const parsedLength = Number(floorLength);
-        const parsedWidth = Number(floorWidth);
-        if (!Number.isFinite(parsedLength) || parsedLength <= 0 ||
-            !Number.isFinite(parsedWidth) || parsedWidth <= 0) {
-            setDimensionError(t("floorPlan.positiveDimensions", "Enter a length and width greater than zero."));
-            return;
-        }
-        setDimensionError("");
-        const rawLength = String(parsedLength);
-        const rawWidth = String(parsedWidth);
+    const handleGenerateLayout = () => {
+        if (!hasValidFloorDimensions) return;
+
+        const rawLength = String(parsedFloorLength);
+        const rawWidth = String(parsedFloorWidth);
         const totalTableCount = tableList.reduce((acc, itm) => acc + (Number(itm.count) || 1), 0) || 12;
         const safeImage =
             floorImage && !String(floorImage).startsWith("data:")
@@ -175,29 +177,12 @@ export default function Floor1() {
             Status: true
         };
 
-        let savedFloor = null;
-        try {
-            if (initialMode === "edit" && passedFloorId) {
-                const res = await updateFloorMutation.mutateAsync({
-                    id: Number(passedFloorId) || passedFloorId,
-                    Floor_id: Number(passedFloorId) || passedFloorId,
-                    ...payload
-                });
-                savedFloor = res?.data || payload;
-            } else {
-                const res = await createFloorMutation.mutateAsync(payload);
-                savedFloor = res?.data || payload;
-            }
-        } catch (err) {
-            savedFloor = payload;
-        }
-
         navigate("generate", {
             state: {
                 floorData: payload,
-                savedFloor,
-                floorId: savedFloor?.Floor_id || passedFloorId,
+                floorId: passedFloorId,
                 floorName: payload.Floor_Name,
+                mode: initialMode,
                 tableList,
                 rawLength,
                 rawWidth
@@ -253,47 +238,65 @@ export default function Floor1() {
                 {/* Row 1: Length & Width */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="block text-sm font-medium text-gray-800 mb-1.5">
+                        <label htmlFor="floor-length" className="block text-sm font-medium text-gray-800 mb-1.5">
                             {t("floorPlan.floorLength", "Floor Length (ft)")}
                         </label>
                         <input
+                            id="floor-length"
                             type="number"
                             min="0.01"
                             step="any"
                             required
-                            aria-invalid={Boolean(dimensionError)}
+                            aria-invalid={!hasValidFloorDimensions}
+                            aria-describedby="floor-dimension-preview"
                             value={floorLength}
-                            onChange={(e) => {
-                                setFloorLength(e.target.value);
-                                setDimensionError("");
-                            }}
+                            onChange={(e) => setFloorLength(e.target.value)}
                             placeholder="200"
                             className="w-full border border-gray-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-800 mb-1.5">
+                        <label htmlFor="floor-width" className="block text-sm font-medium text-gray-800 mb-1.5">
                             {t("floorPlan.floorWidth", "Floor Width (ft)")}
                         </label>
                         <input
+                            id="floor-width"
                             type="number"
                             min="0.01"
                             step="any"
                             required
-                            aria-invalid={Boolean(dimensionError)}
+                            aria-invalid={!hasValidFloorDimensions}
+                            aria-describedby="floor-dimension-preview"
                             value={floorWidth}
-                            onChange={(e) => {
-                                setFloorWidth(e.target.value);
-                                setDimensionError("");
-                            }}
+                            onChange={(e) => setFloorWidth(e.target.value)}
                             placeholder="200"
                             className="w-full border border-gray-400 rounded-xl px-4 py-2.5 text-sm font-bold text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"
                         />
                     </div>
                 </div>
-                {dimensionError && (
-                    <p role="alert" className="text-sm text-red-600">{dimensionError}</p>
-                )}
+                <div
+                    id="floor-dimension-preview"
+                    aria-live="polite"
+                    className="rounded-xl border border-purple-100 bg-[#FAF2F6] px-4 py-3 text-sm text-gray-800"
+                >
+                    <p className="font-semibold">
+                        {t("floorPlan.floorDimensionsPreview", {
+                            length: floorLength || "—",
+                            width: floorWidth || "—",
+                            defaultValue: "Floor dimensions: {{length}} ft × {{width}} ft"
+                        })}
+                    </p>
+                    {hasValidFloorDimensions ? (
+                        <p className="mt-1">
+                            {t("floorPlan.floorAreaPreview", {
+                                area: (parsedFloorLength * parsedFloorWidth).toFixed(2),
+                                defaultValue: "Area: {{area}} sq ft"
+                            })}
+                        </p>
+                    ) : (
+                        <p role="alert" className="mt-1 text-red-600">{dimensionError}</p>
+                    )}
+                </div>
 
                 {/* Row 2: Floor Name & Add Table CTA */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
@@ -393,6 +396,7 @@ export default function Floor1() {
                 <button
                     type="button"
                     onClick={handleGenerateLayout}
+                    disabled={!hasValidFloorDimensions}
                     className="w-full py-3 px-8 rounded-xl bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] text-white font-semibold text-sm shadow-md hover:opacity-95 transition-opacity"
                 >
                     {t("floorPlan.generateLayout", "Generate Layout")}

@@ -1,13 +1,18 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { OrderCard } from './Orders';
 
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: key => ({
+        t: (key, values = {}) => ({
             'status.preparing': 'En préparation avec une longue traduction de statut',
-            'status.completed': 'Commande terminée avec succès'
-        }[key] || key)
+            'status.completed': 'Commande terminée avec succès',
+            'actions.moreOrderActions': 'More actions for order {{order}}',
+            'actions.printBill': 'Print Bill',
+            'actions.closeOrderSummary': 'Close order summary for order {{order}}',
+            'actions.decreaseItemQuantity': 'Decrease quantity of {{item}} in order {{order}}',
+            'actions.increaseItemQuantity': 'Increase quantity of {{item}} in order {{order}}'
+        }[key] || key).replace(/\{\{(\w+)\}\}/g, (_, name) => values[name] || '')
     })
 }));
 
@@ -54,5 +59,20 @@ describe('OrderCard item/status layout', () => {
         expect(itemRow.children[1]).toContainElement(status);
         expect(status).toHaveClass('break-words');
         expect(status).toHaveClass('[overflow-wrap:anywhere]');
+    });
+
+    it('gives order summary quantity and close buttons contextual accessible names', () => {
+        render(<OrderCard order={order} paymentOptions={[]} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for order 100' }));
+        fireEvent.click(screen.getByText('Print Bill'));
+
+        expect(screen.getByRole('button', { name: 'Close order summary for order 100' })).toBeInTheDocument();
+        expect(screen.getByRole('button', {
+            name: `Decrease quantity of ${longItemName} in order 100`
+        })).toBeInTheDocument();
+        expect(screen.getByRole('button', {
+            name: `Increase quantity of ${longItemName} in order 100`
+        })).toBeInTheDocument();
     });
 });

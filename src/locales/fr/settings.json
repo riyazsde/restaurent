@@ -198,6 +198,8 @@
     "tableType": "Type de table",
     "bookingStatus": "Statut de réservation",
     "seatingCapacity": "Capacité d'accueil",
+    "increaseCapacity": "Augmenter la capacité d'accueil",
+    "decreaseCapacity": "Diminuer la capacité d'accueil",
     "bookingPrice": "Prix de réservation",
     "emoji": "Émoji",
     "imageUrl": "URL de l'image",

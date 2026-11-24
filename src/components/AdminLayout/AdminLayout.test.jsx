@@ -72,7 +72,7 @@ describe('AdminLayout primary navigation accessibility', () => {
     const originalWidth = window.innerWidth;
 
     beforeEach(() => {
-        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
     });
 
     afterEach(() => {
@@ -98,7 +98,9 @@ describe('AdminLayout primary navigation accessibility', () => {
 
         links[links.length - 1].focus();
         fireEvent.keyDown(links[links.length - 1], { key: 'Tab' });
-        expect(document.activeElement).toBe(links[0]);
+        expect(document.activeElement).toBe(
+            screen.getByRole('button', { name: 'Close navigation drawer' })
+        );
 
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(nav).toHaveAttribute('aria-hidden', 'true');
@@ -113,5 +115,24 @@ describe('AdminLayout primary navigation accessibility', () => {
 
         expect(container.querySelector('nav[aria-label="Primary navigation"]'))
             .toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('provides a visible close control and closes on backdrop click at 390px', () => {
+        const { container } = render(<AdminLayout />);
+        const toggle = screen.getAllByRole('button', { name: 'Open primary navigation' })[0];
+        const nav = container.querySelector('nav[aria-label="Primary navigation"]');
+
+        fireEvent.click(toggle);
+
+        const closeButton = screen.getByRole('button', { name: 'Close navigation drawer' });
+        expect(closeButton).toBeVisible();
+        fireEvent.click(closeButton);
+        expect(nav).toHaveAttribute('aria-hidden', 'true');
+        expect(document.activeElement).toBe(toggle);
+
+        fireEvent.click(toggle);
+        fireEvent.click(container.querySelector('.mobile-sidebar-backdrop'));
+        expect(nav).toHaveAttribute('aria-hidden', 'true');
+        expect(document.activeElement).toBe(toggle);
     });
 });

@@ -464,8 +464,24 @@ const AdminLayout = () => {
           }`}
       >
 
-        <div className="p-3">
+        <div className="flex items-start justify-between gap-2 p-3">
           <img src={logo} alt="TRIAXX Logo" className="h-20"/>
+          {window.innerWidth < 1024 && (
+            <button
+              type="button"
+              onClick={() => {
+                mobileSidebarToggleRef.current?.focus();
+                setSidebarOpen(false);
+              }}
+              aria-label={t('navigation.closeDrawer', 'Close navigation drawer')}
+              aria-expanded={sidebarOpen}
+              aria-controls="primary-sidebar"
+              tabIndex={sidebarOpen ? 0 : -1}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A]"
+            >
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
         {/* <div className="px-6 mt-4 mb-6">
@@ -539,13 +555,13 @@ const AdminLayout = () => {
       {sidebarOpen && window.innerWidth < 1024 && (
         <button
           type="button"
-          aria-label={t('navigation.closePrimary', 'Close primary navigation')}
+          aria-hidden="true"
           tabIndex={-1}
           onClick={() => {
             mobileSidebarToggleRef.current?.focus();
             setSidebarOpen(false);
           }}
-          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          className="mobile-sidebar-backdrop fixed inset-0 z-30 bg-black/40 lg:hidden"
         />
       )}
 

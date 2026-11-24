@@ -199,6 +199,8 @@
     "tableType": "Table Type",
     "bookingStatus": "Booking Status",
     "seatingCapacity": "Seating Capacity",
+    "increaseCapacity": "Increase seating capacity",
+    "decreaseCapacity": "Decrease seating capacity",
     "bookingPrice": "Booking Price",
     "emoji": "Emoji",
     "imageUrl": "Image URL",

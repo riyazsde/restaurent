@@ -104,14 +104,22 @@ export default function Kitchen() {
         return order?.Order_Status || order?.order_status || order?.status || '';
     }, []);
 
+    const isOrderCancelled = useCallback((order) => {
+        if (getOrderStatusKey(getOrderStatus(order)) === 'cancelled') return true;
+        const items = Array.isArray(order?.items) ? order.items : [];
+        return items.length > 0 && items.every((item) =>
+            getOrderStatusKey(item?.item_status || item?.item_status_label) === 'cancelled'
+        );
+    }, [getOrderStatus]);
+
     // Cancelled and finished orders, as well as locally marked-ready orders, cannot be marked ready again.
     const isOrderReadyOrFinished = useCallback((order, fallbackIdx = 0) => {
         const key = getOrderKey(order, fallbackIdx);
         const rawStatus = getOrderStatus(order);
         const statusKey = getOrderStatusKey(rawStatus);
-        if (['cancelled', 'ready', 'served', 'completed'].includes(statusKey)) return true;
+        if (isOrderCancelled(order) || ['ready', 'served', 'completed'].includes(statusKey)) return true;
         return readyOrderIds.has(key);
-    }, [getOrderKey, getOrderStatus, readyOrderIds]);
+    }, [getOrderKey, getOrderStatus, isOrderCancelled, readyOrderIds]);
 
     // Hook search placeholder
     useEffect(() => {
@@ -302,7 +310,7 @@ export default function Kitchen() {
         const rawStatus = getOrderStatus(order);
 
         // A cancelled or finished order cannot transition to Ready from the kitchen.
-        if (readyOrderIds.has(uniqueKey) || !canMarkOrderReady(rawStatus)) {
+        if (readyOrderIds.has(uniqueKey) || isOrderCancelled(order) || !canMarkOrderReady(rawStatus)) {
             return;
         }
 
@@ -331,7 +339,10 @@ export default function Kitchen() {
             if (newStatus === 'Ready' && Array.isArray(order.items)) {
                 await Promise.allSettled(
                     order.items
-                        .filter((itm) => itm.item_id && itm.item_status !== 'Ready' && itm.item_status !== 'Completed')
+                        .filter((itm) => {
+                            const itemStatusKey = getOrderStatusKey(itm.item_status || itm.item_status_label);
+                            return itm.item_id && !['ready', 'completed', 'cancelled'].includes(itemStatusKey);
+                        })
                         .map((itm) =>
                             updateItemStatusMutation.mutateAsync({
                                 id: Number(posOrderId),
@@ -432,9 +443,9 @@ export default function Kitchen() {
                         const tokenNumber = order.POS_Order_id ?? order.id ?? '12';
                         const rawStatus = getOrderStatus(order);
                         const isReady = isOrderReadyOrFinished(order, idx);
-                        const isCancelled = getOrderStatusKey(rawStatus) === 'cancelled';
+                        const isCancelled = isOrderCancelled(order);
                         const effectiveStatus = isReady
-                            ? (['cancelled', 'served', 'completed'].includes(getOrderStatusKey(rawStatus)) ? rawStatus : 'Ready')
+                            ? (isCancelled ? 'Cancelled' : ['served', 'completed'].includes(getOrderStatusKey(rawStatus)) ? rawStatus : 'Ready')
                             : (rawStatus || 'Preparing');
                         const statusLabel = formatStatusLabel(effectiveStatus);
                         const isStatusReady = !isCancelled && (isReady || getOrderStatusKey(effectiveStatus) === 'ready');

@@ -461,6 +461,8 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
                                                     <p className="text-[20px] pt-2 text-[#C71585] font-medium bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] bg-clip-text text-transparent">{t('modals.checkSummary')}</p>
                                                 </div>
                                                 <button
+                                                    type="button"
+                                                    aria-label={t('actions.closeOrderSummary', { order: orderNumber })}
                                                     onClick={() => setShowModal2(false)}
                                                     className="text-2xl font-bold text-gray-700"
                                                 >
@@ -477,6 +479,8 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
 
                                                         <div className="flex items-center gap-2">
                                                             <button style={{ background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)' }}
+                                                                type="button"
+                                                                aria-label={t('actions.decreaseItemQuantity', { item: item.name, order: orderNumber })}
                                                                 onClick={() => updateQty(index, -1)}
                                                                 className="w-6 h-6 flex items-center justify-center text-white rounded"
                                                             >
@@ -484,6 +488,8 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
                                                             </button>
                                                             <span className="text-sm font-medium">{item.quantity}</span>
                                                             <button style={{ background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)' }}
+                                                                type="button"
+                                                                aria-label={t('actions.increaseItemQuantity', { item: item.name, order: orderNumber })}
                                                                 onClick={() => updateQty(index, 1)}
                                                                 className="w-6 h-6 flex items-center justify-center text-white rounded"
                                                             >

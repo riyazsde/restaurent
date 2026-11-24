@@ -152,10 +152,10 @@ const TableFormModal = ({ isOpen, onClose, isEdit, tableData, onSave, isLoading 
                                     required
                                 />
                                 <div className="flex flex-col border-l border-gray-300 pl-2 ml-2">
-                                    <button type="button" onClick={handleIncrement} className="text-black hover:text-gray-600">
+                                    <button type="button" onClick={handleIncrement} aria-label={t('tables.increaseCapacity', 'Increase seating capacity')} className="text-black hover:text-gray-600">
                                         <ChevronUp className="w-4 h-4 stroke-[3]" />
                                     </button>
-                                    <button type="button" onClick={handleDecrement} className="text-black hover:text-gray-600">
+                                    <button type="button" onClick={handleDecrement} aria-label={t('tables.decreaseCapacity', 'Decrease seating capacity')} className="text-black hover:text-gray-600">
                                         <ChevronDown className="w-4 h-4 stroke-[3]" />
                                     </button>
                                 </div>

@@ -65,4 +65,26 @@ describe('loyalty tier persistence validation', () => {
 
         expect(localStorage.getItem('loyalty_tiers_data')).toBeNull();
     });
+
+    it('does not send the local fallback ID when creating a server tier', async () => {
+        api.post.mockResolvedValue({ data: { success: true } });
+
+        const result = await loyaltyService.createTier({
+            tier: 'Gold',
+            threshold: '6574',
+            multiplier: '1X',
+            benefits: 'Free Birthday Drink',
+            status: true
+        });
+
+        expect(api.post).toHaveBeenCalledWith('/restaurant/loyalty/tiers', {
+            tier: 'Gold',
+            emoji: '🥇',
+            threshold: '6574',
+            multiplier: '1X',
+            benefits: 'Free Birthday Drink',
+            status: true
+        });
+        expect(result.data.id).toBeDefined();
+    });
 });

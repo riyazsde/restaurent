@@ -94,9 +94,17 @@ class LoyaltyService {
             status: data.status !== undefined ? Boolean(data.status) : true
         };
         const updated = [...tiers, newTier];
+        const apiTier = {
+            tier: newTier.tier,
+            emoji: newTier.emoji,
+            threshold: newTier.threshold,
+            multiplier: newTier.multiplier,
+            benefits: newTier.benefits,
+            status: newTier.status
+        };
 
         try {
-            await api.post('/restaurant/loyalty/tiers', newTier);
+            await api.post('/restaurant/loyalty/tiers', apiTier);
         } catch (error) {
             if (error.response) throw error;
         }

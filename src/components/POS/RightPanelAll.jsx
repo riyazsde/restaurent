@@ -1210,6 +1210,7 @@ const RightPanelAll = ({
                                             type="button"
                                             onClick={() => handleOpenEditCustomerModal(useNewProps ? selectedCustomerProp : selectedCustomer)}
                                             className="text-gray-500 hover:text-purple-700 p-1.5 rounded-lg hover:bg-purple-100 transition-colors"
+                                            aria-label={t('editCustomerNamed', { name: (useNewProps ? selectedCustomerProp : selectedCustomer).Name })}
                                             title="Edit/Update Customer"
                                         >
                                             <FaEdit size={16} />
@@ -1225,6 +1226,7 @@ const RightPanelAll = ({
                                                 }
                                             }}
                                             className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                                            aria-label={t('removeCustomerNamed', { name: (useNewProps ? selectedCustomerProp : selectedCustomer).Name })}
                                             title="Remove Customer"
                                         >
                                             <IoMdClose size={18} />
@@ -1310,10 +1312,13 @@ const RightPanelAll = ({
                     {cartItems.length > 0 ? (
                         cartItems.map((item, index) => {
                             const { basePrice, variantPrice, addonPrice, totalPrice } = calculateItemPrices(item);
+                            const itemName = item.itemDetails?.['item-name'] || item.itemDetails?.item_name || item.itemDetails?.Title || item.itemDetails?.Name || item.itemDetails?.name || item.item_name || item.name || 'Dish';
 
                             return (
                                 <div key={index} style={{ fontFamily: 'Manrope' }} className={`${index > 0 ? 'mt-4' : ''} relative border border-[#D95A82] rounded-2xl p-4 bg-white shadow-md`}>
                                     <button
+                                        type="button"
+                                        aria-label={t('removeCartItemNamed', { item: itemName })}
                                         onClick={() => {
                                             setDeleteItemIndex(useNewProps ? item.cartId : index);
                                             setShowDeleteModal(true);
@@ -1325,7 +1330,7 @@ const RightPanelAll = ({
 
                                     <div className="mb-2">
                                         <p className="font-bold text-[20px]">
-                                            #{index + 1} {item.itemDetails?.['item-name'] || item.itemDetails?.item_name || item.itemDetails?.Title || item.itemDetails?.Name || item.itemDetails?.name || item.item_name || item.name || 'Dish'}
+                                            #{index + 1} {itemName}
                                         </p>
 
                                         <div className="mt-1 space-y-0.5">
@@ -1360,6 +1365,8 @@ const RightPanelAll = ({
                                     <div className="flex items-center justify-between mt-3 flex-wrap gap-y-2">
                                         <div className="flex items-center gap-3">
                                             <button
+                                                type="button"
+                                                aria-label={t('decreaseItemQuantityNamed', { item: itemName })}
                                                 className="bg-gradient-to-b from-purple-700 to-pink-600 text-white rounded w-7 h-7 flex items-center justify-center hover:opacity-90 transition-opacity"
                                                 onClick={() => decrementQuantity(index)}
                                             >
@@ -1367,6 +1374,8 @@ const RightPanelAll = ({
                                             </button>
                                             <span className="text-sm font-semibold">{item.item_Quentry}</span>
                                             <button
+                                                type="button"
+                                                aria-label={t('increaseItemQuantityNamed', { item: itemName })}
                                                 className="bg-gradient-to-b from-purple-700 to-pink-600 text-white rounded w-7 h-7 flex items-center justify-center hover:opacity-90 transition-opacity"
                                                 onClick={() => incrementQuantity(index)}
                                             >
@@ -1473,6 +1482,8 @@ const RightPanelAll = ({
                                 <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 no-print print:hidden">
                                     <div className="bg-white rounded-xl shadow-lg w-[90%] sm:w-[400px] relative px-6 py-6">
                                         <button
+                                            type="button"
+                                            aria-label={t('closeNotesDialog')}
                                             onClick={closeModal1}
                                             className="absolute top-3 right-3 text-black text-xl"
                                         >
@@ -1542,6 +1553,8 @@ const RightPanelAll = ({
                                     <div className="fixed z-50 inset-0 flex items-center justify-center px-4">
                                         <div className="bg-white w-full max-w-lg rounded-2xl p-6 relative">
                                             <button
+                                                type="button"
+                                                aria-label={t('closeOrderSummary')}
                                                 onClick={() => setIsModalOpen(false)}
                                                 className="absolute top-4 right-4 text-2xl text-gray-700 hover:text-black"
                                             >
@@ -1830,7 +1843,7 @@ const RightPanelAll = ({
                                     setEditingCustomer(null);
                                 }}
                                 className="text-gray-600 hover:text-black transition-colors p-1"
-                                aria-label="Close"
+                                aria-label={t('closeCustomerDialog')}
                             >
                                 <IoMdClose size={24} />
                             </button>
@@ -1974,6 +1987,7 @@ const RightPanelAll = ({
                                 <button
                                     onClick={() => setShowBillModal(false)}
                                     className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                    aria-label={t('closeBillPreview')}
                                 >
                                     <IoMdClose className="text-xl" />
                                 </button>
