@@ -26,8 +26,8 @@ const TierModal = ({ isOpen, onClose, onSubmit, initialData = null, isSubmitting
                 id: initialData.id,
                 tier: initialData.tier || '',
                 emoji: initialData.emoji || '',
-                threshold: initialData.threshold || '',
-                multiplier: initialData.multiplier || '',
+                threshold: initialData.threshold ?? '',
+                multiplier: initialData.multiplier ?? '',
                 benefits: initialData.benefits || '',
                 status: initialData.status ?? true
             });
@@ -62,9 +62,19 @@ const TierModal = ({ isOpen, onClose, onSubmit, initialData = null, isSubmitting
 
     const handleFieldChange = (e) => {
         const { name, value } = e.target;
-        setFormData(current => ({ ...current, [name]: value }));
-        setFieldErrors(current => ({ ...current, [name]: '' }));
+        const nextFormData = { ...formData, [name]: value };
+        const valid = validateLoyaltyTierValues(nextFormData);
+        const errorMessage = name === 'threshold'
+            ? t('loyalty.thresholdInvalid', 'Enter a valid non-negative threshold.')
+            : t('loyalty.multiplierInvalid', 'Enter a valid multiplier greater than 0 (e.g., 1.75X).');
+        setFormData(nextFormData);
+        setFieldErrors(current => ({
+            ...current,
+            [name]: valid[name] ? '' : errorMessage
+        }));
     };
+
+    const tierValuesValid = Object.values(validateLoyaltyTierValues(formData)).every(Boolean);
 
     return (
         <div 
@@ -197,7 +207,7 @@ const TierModal = ({ isOpen, onClose, onSubmit, initialData = null, isSubmitting
                         </button>
                         <button
                             type="submit"
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || !tierValuesValid}
                             className="w-full py-3 px-6 rounded-[12px] bg-[#8C14FC] hover:bg-[#780de0] text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50"
                         >
                             {isSubmitting 

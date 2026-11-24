@@ -42,7 +42,7 @@ import {
     rememberStripeOrderId
 } from '../../utils/stripeCheckout';
 
-const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) => {
+export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) => {
     const { t } = useTranslation('orders');
     const [open, setOpen] = useState(false);
     const menuRef = useRef();
@@ -796,8 +796,8 @@ const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) 
                         const isUpdating = updatingItemIndex === index;
 
                         return (
-                            <li key={index} className="flex items-start gap-3 hover:bg-gray-50 p-2 rounded-lg transition-colors">
-                                <div className="flex items-start gap-2 flex-1 min-w-0">
+                            <li key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(5rem,7rem)] items-start gap-x-3 hover:bg-gray-50 p-2 rounded-lg transition-colors">
+                                <div className="flex min-w-0 items-start gap-2">
                                     {itemStatus === 'Served' ? (
                                         <FaCheck className="text-green-600 text-xs mt-1 flex-shrink-0" />
                                     ) : itemStatus === 'Cancelled' ? (
@@ -826,10 +826,10 @@ const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) 
                                         )}
                                     </div>
                                 </div>
-                                <div className="flex w-28 sm:w-32 flex-shrink-0 items-start justify-end gap-2 relative dropdown">
-                                    <span className={`max-w-full break-words text-right text-[12px] leading-tight font-medium ${itemStatus === 'Served' ? 'text-green-600' :
-                                            itemStatus === 'Cancelled' ? 'text-red-600' :
-                                                'text-yellow-600'
+                                <div className="relative dropdown flex min-w-0 items-start justify-end gap-1">
+                                    <span className={`inline-flex min-w-0 max-w-full flex-1 justify-end rounded-full px-2 py-1 text-right text-[12px] leading-tight font-medium whitespace-normal break-words [overflow-wrap:anywhere] ${itemStatus === 'Served' ? 'bg-green-100 text-green-700' :
+                                            itemStatus === 'Cancelled' ? 'bg-red-100 text-red-700' :
+                                                'bg-yellow-100 text-yellow-700'
                                         }`}>
                                         {getStatusLabel(itemStatus)}
                                     </span>

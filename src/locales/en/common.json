@@ -78,6 +78,9 @@
     "networkError": "No response from server. Please check your connection."
   },
   "navigation": {
+    "primary": "Primary navigation",
+    "openPrimary": "Open primary navigation",
+    "closePrimary": "Close primary navigation",
     "dashboard": "Dashboard",
     "pos": "POS",
     "orders": "Orders",
@@ -569,6 +572,10 @@
     }
   },
     "publicSite": {
+      "pricing": {
+        "bundleLabel": "Bundle",
+        "saasLabel": "SaaS plan"
+      },
       "mobileFeature": {
         "title": "Mobile and remote access",
         "description": "Use a supported mobile device to take orders and access your restaurant account remotely."

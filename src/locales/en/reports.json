@@ -3,7 +3,7 @@
   "showingData": "Showing Data's of {{period}}",
   "loading": "Loading...",
   "topSellers": "Top Sellers",
-  "topSellersSubtitle": "Best performing items by quantity sold",
+  "topSellersSubtitle": "Best performing items by quantity sold for {{period}}",
   "export": "Export",
   "payments": "Payments",
   "qty": "Qty",
@@ -27,10 +27,14 @@
     "platesGlasses": "Plates / Glasses",
     "totalRevenue": "Total Revenue",
     "hundredPct": "100% of total",
+    "hundredPctItems": "100% of reported item quantity for this period",
+    "revenueLabel": "revenue",
+    "revenueScope": "Across reported items in this period",
     "itemsMix": "Items Mix",
     "ofTotalSales": "Of total sales",
     "plated": "plated",
-    "ofTotal": "of total"
+    "ofTotal": "of total",
+    "ofItemsSold": "of reported items sold"
   },
   "paymentMethods": {
     "card": "Card",

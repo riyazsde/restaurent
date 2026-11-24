@@ -4,7 +4,7 @@ describe('POS bill and checkout amounts', () => {
     const cartItems = [{
         item_id: 12,
         item_Quentry: 2,
-        itemDetails: { Price: 10.25 },
+        itemDetails: { Price: 10.25, 'item-name': 'Chocolate Brownie' },
         variantDetails: { Item_prices: 1.5 },
         addonDetails: { Item_prices: 0.75 }
     }];
@@ -33,6 +33,7 @@ describe('POS bill and checkout amounts', () => {
             addon_price: 0.75,
             unit_price: 12.5,
             line_total: 25,
+            item_name_snapshot: 'Chocolate Brownie',
             item_Quentry: 2
         });
         expect(payload.SubTotal).toBe(25);

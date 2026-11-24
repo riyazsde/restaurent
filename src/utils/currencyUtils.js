@@ -16,6 +16,10 @@ export const getCurrencyFractionDigits = (currency) => {
     const resolved = resolveCurrencySymbol(currency);
     if (!/^[A-Za-z]{3}$/.test(resolved)) return 2;
 
+    // XOF is a zero-decimal currency. Keep saved, displayed, and Stripe
+    // amounts as whole units rather than fractional currency values.
+    if (resolved.toUpperCase() === 'XOF') return 0;
+
     try {
         return new Intl.NumberFormat(undefined, {
             style: 'currency',
@@ -28,8 +32,13 @@ export const getCurrencyFractionDigits = (currency) => {
 };
 
 export const roundCurrencyAmount = (amount, currency) => {
-    const factor = 10 ** getCurrencyFractionDigits(currency);
-    return Math.round((Number(amount) + Number.EPSILON) * factor) / factor;
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount)) return 0;
+
+    const digits = getCurrencyFractionDigits(currency);
+    const factor = 10 ** digits;
+    const sign = numericAmount < 0 ? -1 : 1;
+    return sign * Math.round((Math.abs(numericAmount) + Number.EPSILON) * factor) / factor;
 };
 
 /**
@@ -40,7 +49,8 @@ export const roundCurrencyAmount = (amount, currency) => {
  */
 export const formatCurrency = (amount, currency) => {
     const resolved = resolveCurrencySymbol(currency);
-    const formattedAmount = Number(amount || 0).toFixed(2);
+    const digits = getCurrencyFractionDigits(currency);
+    const formattedAmount = roundCurrencyAmount(amount, currency).toFixed(digits);
 
     if (resolved === '$' || resolved === '€' || resolved === '£') {
         return `${resolved}${formattedAmount}`;

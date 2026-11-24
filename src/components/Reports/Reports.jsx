@@ -8,6 +8,7 @@ import { UtensilsCrossed } from "lucide-react";
 import reportsService from '../../services/reportsService';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../utils/currencyUtils';
+import { summarizeReportTopSellers } from '../../utils/reportTopSellers';
 
 // Local food image assets for crisp rendering matching Figma
 import pizzaImg from '../assets/pizza.png';
@@ -51,6 +52,7 @@ export default function ReportsSection() {
 
   // Helper to format an amount; returns EMPTY_DISPLAY when the value is not a finite number
   const formatReportPrice = (amount) => {
+    if (amount === null || amount === undefined || amount === '') return EMPTY_DISPLAY;
     const num = Number(amount);
     if (!Number.isFinite(num)) return EMPTY_DISPLAY;
 
@@ -129,17 +131,12 @@ export default function ReportsSection() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Top Sellers — only real data. No fabricated fallbacks.
+  // Use only seller data returned by the selected period endpoint.
+  const topSellerSummary = useMemo(
+    () => summarizeReportTopSellers(reportData?.TopSellers || reportData?.topSellers),
+    [reportData?.TopSellers, reportData?.topSellers]
+  );
   const topSellersList = useMemo(() => {
-    const rawSellers = (reportData?.TopSellers || reportData?.topSellers || []).filter(
-      item =>
-        item?.item_name &&
-        item.item_name !== 'Unknown' &&
-        Number(item.total_quantity_sold) > 0
-    );
-
-    if (rawSellers.length === 0) return [];
-
     const foodImages = [pizzaImg, burgerImg, pastaImg, coffeeImg];
     const badges = [
       { label: "Pizza", color: "bg-[#F5EBFF] text-[#6A1B9A]" },
@@ -148,12 +145,7 @@ export default function ReportsSection() {
       { label: "Beverages", color: "bg-[#E8F0FE] text-[#1967D2]" }
     ];
 
-    const totalQty =
-      rawSellers.reduce((sum, it) => sum + Number(it.total_quantity_sold || 0), 0) || 1;
-
-    return rawSellers.slice(0, 4).map((item, idx) => {
-      const plates = Number(item.total_quantity_sold || 0);
-      const prog = Number(((plates / totalQty) * 100).toFixed(1));
+    return topSellerSummary.sellers.slice(0, 4).map((item, idx) => {
       const badgeInfo = badges[idx % badges.length];
 
       return {
@@ -162,13 +154,12 @@ export default function ReportsSection() {
         badge: badgeInfo.label,
         badgeColor: badgeInfo.color,
         image: foodImages[idx % foodImages.length],
-        plates,
-        revenue: item.item_price,
-        revPct: prog,
-        prog
+        plates: item.quantity,
+        revenue: item.revenue,
+        quantityShare: item.quantityShare
       };
     });
-  }, [reportData?.TopSellers, reportData?.topSellers]);
+  }, [topSellerSummary.sellers]);
 
   // Payment data — respect real zero-value data
   const { paymentData, hasPaymentData } = useMemo(() => {
@@ -310,9 +301,9 @@ export default function ReportsSection() {
         toast.info(t('messages.nothingToExport', 'No data available to export'));
         return;
       }
-      const csvHeader = `Item,Category,Plates Sold,Revenue (${resolveCurrencySymbol(restaurantData?.currency)}),Share\n`;
+      const csvHeader = `Item,Category,Quantity Sold,Revenue (${resolveCurrencySymbol(restaurantData?.currency)}),Quantity Share (% of reported items sold)\n`;
       const csvRows = itemsToExport
-        .map(i => `"${i.name}","${i.badge}",${i.plates},"${i.revenue ?? ''}","${i.prog}%"`)
+        .map(i => `"${i.name}","${i.badge}",${i.plates},"${i.revenue ?? ''}","${i.quantityShare}%"`)
         .join("\n");
       const blob = new Blob([csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -482,7 +473,11 @@ export default function ReportsSection() {
                       {t('topSellers', 'Top Sellers')}
                     </h2>
                     <p className="text-[13px] sm:text-[14px] text-gray-500">
-                      {t('topSellersSubtitle', 'Best performing items by quantity sold')}
+                      {t('topSellersSubtitle', 'Best performing items by quantity sold for {{period}}', {
+                        period: dateRangeDisplay !== EMPTY_DISPLAY
+                          ? dateRangeDisplay
+                          : options.find(option => option.value === selected)?.label || selected
+                      })}
                     </p>
                   </div>
                   <button
@@ -688,20 +683,23 @@ export default function ReportsSection() {
                               {formatReportPrice(item.revenue)}
                             </div>
                             <div className="text-[11px] text-gray-500 whitespace-nowrap">
-                              {item.revPct}% {t('summary.ofTotal', 'of total')}
+                              {t('summary.revenueLabel', 'revenue')}
                             </div>
                           </div>
 
                           <div className="flex flex-col items-end gap-1 w-20 sm:w-24 flex-shrink-0">
                             <span className="text-[12px] font-bold text-black leading-none">
-                              {item.prog}%
+                              {item.quantityShare}%
                             </span>
                             <div className="w-full h-[6px] bg-gray-200 rounded-full overflow-hidden">
                               <div
                                 className="h-full rounded-full bg-gradient-to-r from-[#6A1B9A] to-[#D32F2F]"
-                                style={{ width: `${Math.min(item.prog, 100)}%` }}
+                                style={{ width: `${Math.min(item.quantityShare, 100)}%` }}
                               />
                             </div>
+                            <span className="text-[9px] text-gray-400 whitespace-nowrap">
+                              {t('summary.ofItemsSold', 'of all items sold')}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -720,7 +718,7 @@ export default function ReportsSection() {
                         {t('summary.totalSummary', 'Total Summary')}
                       </h4>
                       <p className="text-[12px] text-gray-500">
-                        {t('summary.itemsCount', '{{count}} items', { count: topSellersList.length })}
+                        {t('summary.itemsCount', '{{count}} items', { count: topSellerSummary.sellers.length })}
                       </p>
                     </div>
                   </div>
@@ -731,12 +729,12 @@ export default function ReportsSection() {
                         {t('summary.totalQuantity', 'Total Quantity')}
                       </div>
                       <div className="text-[15px] font-bold text-black">
-                        {formatPlainNumber(
-                          topSellersList.reduce((s, i) => s + (Number(i.plates) || 0), 0)
-                        )}
+                        {formatPlainNumber(topSellerSummary.totalQuantity)}
                       </div>
                       <div className="text-[10px] text-gray-400">
-                        {t('summary.platesGlasses', 'Plates / Glasses')}
+                        {topSellerSummary.totalQuantity > 0
+                          ? t('summary.hundredPctItems', '100% of reported item quantity for this period')
+                          : EMPTY_DISPLAY}
                       </div>
                     </div>
 
@@ -745,10 +743,10 @@ export default function ReportsSection() {
                         {t('summary.totalRevenue', 'Total Revenue')}
                       </div>
                       <div className="text-[15px] font-bold text-black">
-                        {formatReportPrice(reportData?.netSales ?? reportData?.TotalSales)}
+                        {formatReportPrice(topSellerSummary.totalRevenue)}
                       </div>
                       <div className="text-[10px] text-gray-400">
-                        {t('summary.hundredPct', '100% of total')}
+                        {t('summary.revenueScope', 'Across all items in this period')}
                       </div>
                     </div>
                   </div>

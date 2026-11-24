@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiX, FiPrinter, FiDownload } from 'react-icons/fi';
 import { formatCurrency } from '../../utils/currencyUtils';
+import { useMenuItems } from '../../hooks/queries/useMenuItems';
 
 const InvoiceViewModal = ({
     isOpen,
@@ -14,6 +15,16 @@ const InvoiceViewModal = ({
 }) => {
     const { t } = useTranslation('invoice');
     const receiptRef = useRef(null);
+    const { getMenuItems } = useMenuItems();
+    const catalogItems = useMemo(() => {
+        const response = getMenuItems?.data;
+        return Array.isArray(response) ? response : [];
+    }, [getMenuItems?.data]);
+    const catalogById = useMemo(() => new Map(
+        catalogItems
+            .map(item => [String(item.item_id ?? item.id ?? item.Item_id), item])
+            .filter(([id]) => id && id !== 'undefined')
+    ), [catalogItems]);
 
     if (!isOpen || !invoice) return null;
 
@@ -138,9 +149,12 @@ const InvoiceViewModal = ({
                                 {itemsList.map((it, idx) => {
                                     const rawDetails = it.Item || it.itemDetails || it;
                                     const qty = Number(it.item_Quentry ?? it.quantity ?? 1);
-                                    const name = it.item_name || it['item-name'] || it.Title || it.Name ||
+                                    const catalogItem = catalogById.get(String(it.item_id ?? it.Item_id ?? rawDetails.item_id ?? rawDetails.id));
+                                    const name = it.item_name_snapshot || it.sale_item_name || it.item_name || it['item-name'] || it.Title || it.Name ||
                                         rawDetails['item-name'] || rawDetails.item_name || rawDetails.Title ||
-                                        rawDetails.Name || rawDetails.name || `Item #${it.item_id || idx + 1}`;
+                                        rawDetails.Name || rawDetails.name ||
+                                        catalogItem?.['item-name'] || catalogItem?.item_name || catalogItem?.Title ||
+                                        `Item #${it.item_id || rawDetails.item_id || idx + 1}`;
                                     const readAmount = (...values) => {
                                         const value = values.find(candidate => candidate !== null && candidate !== undefined && candidate !== '');
                                         const amount = Number(value);
@@ -154,7 +168,11 @@ const InvoiceViewModal = ({
                                         rawDetails.Price,
                                         rawDetails['item-price'],
                                         rawDetails.prices,
-                                        rawDetails.price
+                                        rawDetails.price,
+                                        catalogItem?.Price,
+                                        catalogItem?.['item-price'],
+                                        catalogItem?.prices,
+                                        catalogItem?.price
                                     );
                                     const unitPrice = savedUnitPrice.found
                                         ? savedUnitPrice
@@ -167,9 +185,9 @@ const InvoiceViewModal = ({
                                         : unitPrice.found
                                             ? { amount: unitPrice.amount * qty, found: true }
                                             : { amount: 0, found: false };
-                                    const variant = it.variant_name || it.variantName || it.Variant?.Variants ||
+                                    const variant = it.variant_name_snapshot || it.sale_variant_name || it.variant_name || it.variantName || it.Variant?.Variants ||
                                         it.item_Variants_id?.Variants || it.variantDetails?.Variants;
-                                    const addons = it.addon_names || it.addonNames || it.Addons?.map?.(addon => addon.Addons).filter(Boolean).join(', ');
+                                    const addons = it.addon_names_snapshot || it.sale_addon_names || it.addon_names || it.addonNames || it.Addons?.map?.(addon => addon.Addons).filter(Boolean).join(', ');
 
                                     return (
                                         <div key={idx} className="flex justify-between items-center text-xs py-1 border-b border-gray-100 last:border-b-0">

@@ -46,7 +46,7 @@ const LoyaltyPrograms = () => {
             }
             setIsFormModalOpen(false);
         } catch (err) {
-            toast.error(err.message || 'Operation failed');
+            toast.error(err.response?.data?.message || err.message || 'Operation failed');
         }
     };
 

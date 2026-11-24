@@ -60,8 +60,13 @@ const AdminLayout = () => {
   const { t } = useTranslation('common');
   const location = useLocation();
   const navigate = useNavigate();
+  const sidebarRef = useRef(null);
   const menuRef = useRef(null);
   const notificationRef = useRef(null);
+  const mobileSidebarToggleRef = useRef(null);
+  const firstNavLinkRef = useRef(null);
+  const previousSidebarOpenRef = useRef(window.innerWidth >= 1024);
+  const isMobileViewportRef = useRef(window.innerWidth < 1024);
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -288,6 +293,46 @@ const AdminLayout = () => {
     }
   }, [location.pathname]);
 
+  useEffect(() => {
+    const handleResize = () => {
+      const isMobileViewport = window.innerWidth < 1024;
+      if (isMobileViewport === isMobileViewportRef.current) return;
+
+      isMobileViewportRef.current = isMobileViewport;
+      setSidebarOpen(!isMobileViewport);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (window.innerWidth >= 1024) {
+      previousSidebarOpenRef.current = sidebarOpen;
+      return;
+    }
+
+    if (sidebarOpen && !previousSidebarOpenRef.current) {
+      firstNavLinkRef.current?.focus();
+    } else if (!sidebarOpen && previousSidebarOpenRef.current) {
+      mobileSidebarToggleRef.current?.focus();
+    }
+    previousSidebarOpenRef.current = sidebarOpen;
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (!sidebarOpen || window.innerWidth >= 1024) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [sidebarOpen]);
+
   // Map paths to labels for dynamic topbar
   const getNavTitle = (pathname) => {
     const pathToKey = {
@@ -365,11 +410,9 @@ const AdminLayout = () => {
 
   const handleNavItemClick = () => {
     clearSearch();
-    // Close sidebar on mobile
     if (window.innerWidth < 1024) {
-      setTimeout(() => {
-        setSidebarOpen(false);
-      }, 50);
+      mobileSidebarToggleRef.current?.focus();
+      setSidebarOpen(false);
     }
   };
 
@@ -393,7 +436,31 @@ const AdminLayout = () => {
           } lg:translate-x-0 lg:w-64 fixed z-20 lg:static`}
       > */}
       <aside
-        className={`h-screen overflow-y-auto bg-gradient-to-b from-[#EFEAF9] to-[#FDE8E8] shadow-md flex flex-col shrink-0 transition-all duration-300 fixed z-20 lg:static ${sidebarOpen ? "translate-x-0 w-64 opacity-100" : "-translate-x-full w-0 opacity-0 overflow-hidden"
+        ref={sidebarRef}
+        id="primary-sidebar"
+        role={sidebarOpen && window.innerWidth < 1024 ? 'dialog' : undefined}
+        aria-label={sidebarOpen && window.innerWidth < 1024 ? t('navigation.primary', 'Primary navigation') : undefined}
+        aria-modal={sidebarOpen && window.innerWidth < 1024 ? true : undefined}
+        aria-hidden={!sidebarOpen}
+        onKeyDown={(event) => {
+          if (!sidebarOpen || window.innerWidth >= 1024 || event.key !== 'Tab') return;
+
+          const focusableElements = sidebarRef.current?.querySelectorAll(
+            'a[href]:not([tabindex="-1"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          );
+          if (!focusableElements?.length) return;
+
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+          if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+          } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+          }
+        }}
+        className={`h-screen overflow-y-auto bg-gradient-to-b from-[#EFEAF9] to-[#FDE8E8] shadow-md flex flex-col shrink-0 transition-all duration-300 fixed z-40 lg:static ${sidebarOpen ? "translate-x-0 w-64 opacity-100" : "-translate-x-full w-0 opacity-0 overflow-hidden"
           }`}
       >
 
@@ -419,7 +486,7 @@ const AdminLayout = () => {
 
         <nav
           aria-label={t('navigation.primary', 'Primary navigation')}
-          aria-hidden={!sidebarOpen && window.innerWidth < 1024}
+          aria-hidden={!sidebarOpen}
           className="flex-1 px-4 overflow-y-auto hide-scrollbar space-y-6 mt-2 font-poppins"
         >
           {navGroups.map((group, idx) => (
@@ -441,8 +508,9 @@ const AdminLayout = () => {
                     key={item.path}
                     to={item.path}
                     onClick={handleNavItemClick}
+                    ref={item.path === navGroups[0].items[0].path ? firstNavLinkRef : undefined}
                     aria-current={isActive ? 'page' : undefined}
-                    tabIndex={!sidebarOpen && window.innerWidth < 1024 ? -1 : 0}
+                    tabIndex={sidebarOpen ? undefined : -1}
                     className={`flex items-center px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A] focus-visible:ring-offset-2 ${isActive ? "text-white" : "text-black hover:bg-[#F3EAF9]"
                       }`}
                     style={
@@ -468,6 +536,18 @@ const AdminLayout = () => {
           ))}
         </nav>
       </aside>
+      {sidebarOpen && window.innerWidth < 1024 && (
+        <button
+          type="button"
+          aria-label={t('navigation.closePrimary', 'Close primary navigation')}
+          tabIndex={-1}
+          onClick={() => {
+            mobileSidebarToggleRef.current?.focus();
+            setSidebarOpen(false);
+          }}
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+        />
+      )}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -476,10 +556,25 @@ const AdminLayout = () => {
         <header className="relative bg-gradient-to-b from-brand-primary to-brand-secondary p-4 pt-10 shadow lg:hidden w-full flex items-center justify-between">
           {/* Menu Icon (Left) */}
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
+            type="button"
+            ref={mobileSidebarToggleRef}
+            onClick={() => {
+              if (sidebarOpen) {
+                mobileSidebarToggleRef.current?.focus();
+                setSidebarOpen(false);
+              } else {
+                setSidebarOpen(true);
+              }
+            }}
+            aria-label={t(
+              sidebarOpen ? 'navigation.closePrimary' : 'navigation.openPrimary',
+              sidebarOpen ? 'Close primary navigation' : 'Open primary navigation'
+            )}
+            aria-expanded={sidebarOpen}
+            aria-controls="primary-sidebar"
             className="text-white z-10 p-1"
           >
-            <FaBars size={22} />
+            <FaBars size={22} aria-hidden="true" />
           </button>
 
           {/* Center Title */}
@@ -551,8 +646,13 @@ const AdminLayout = () => {
           <div className="flex flex-1 items-center gap-3">
             <button
               type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label={t('header.menu', 'Toggle menu')}
+              onClick={() => setSidebarOpen(open => !open)}
+              aria-label={t(
+                sidebarOpen ? 'navigation.closePrimary' : 'navigation.openPrimary',
+                sidebarOpen ? 'Close primary navigation' : 'Open primary navigation'
+              )}
+              aria-expanded={sidebarOpen}
+              aria-controls="primary-sidebar"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:border-purple-200 hover:bg-purple-50 hover:text-purple-700"
             >
               <Menu className="h-[18px] w-[18px]" aria-hidden="true" />

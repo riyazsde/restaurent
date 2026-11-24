@@ -27,7 +27,7 @@ import {
 } from '../../../hooks/queries/usePaymentIntegrations';
 import { useDevices } from '../../../hooks/queries/useDevices';
 import posService from '../../../services/posService';
-import { formatCurrency } from '../../../utils/currencyUtils';
+import { formatCurrency, roundCurrencyAmount } from '../../../utils/currencyUtils';
 import { findPaymentOptionId } from '../../../utils/paymentOptions';
 import {
     getStripeCheckoutUrl,
@@ -348,7 +348,10 @@ export default function PosCheckoutModal({
     // -------------------------------------------------------------
     // CASH PAYMENT STATE
     // -------------------------------------------------------------
-    const normalizedOrderTotal = Math.max(0, Number(orderTotal) || 0);
+    const normalizedOrderTotal = roundCurrencyAmount(
+        Math.max(0, Number(orderTotal) || 0),
+        currency
+    );
     const [tenderedAmount, setTenderedAmount] = useState(normalizedOrderTotal);
     const [isProcessingCash, setIsProcessingCash] = useState(false);
     const [cashMode, setCashMode] = useState('single');
@@ -542,6 +545,10 @@ export default function PosCheckoutModal({
         }
         if (!Number.isFinite(normalizedOrderTotal) || normalizedOrderTotal <= 0) {
             toast.error(t('checkoutModal.invalidStripeAmount', 'The order total must be a positive amount'));
+            return;
+        }
+        if (String(currency).toUpperCase() === 'XOF' && !Number.isInteger(normalizedOrderTotal)) {
+            toast.error(t('checkoutModal.invalidStripeAmount', 'The order total must be a positive integer XOF amount'));
             return;
         }
 

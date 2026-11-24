@@ -173,13 +173,33 @@ export const buildPosOrderPayload = ({
         const { basePrice, variantPrice, addonPrice } = calculateItemPrices(item);
         const quantity = Number(item.item_Quentry) || 1;
         const unitPrice = roundCurrencyAmount(basePrice + variantPrice + addonPrice, currency);
+        const itemName = item.itemDetails?.['item-name']
+            || item.itemDetails?.item_name
+            || item.itemDetails?.Title
+            || item.item_name
+            || item.name
+            || item.Title
+            || '';
+        const variantName = item.selectedVariants?.map(variant => variant.Variants).filter(Boolean).join(', ')
+            || item.variantDetails?.Variants
+            || '';
+        const addonNames = item.selectedAddons?.map(addon => addon.Addons).filter(Boolean).join(', ')
+            || item.addonDetails?.Addons
+            || '';
         return {
             item_id: item.item_id,
+            item_name: itemName,
+            item_name_snapshot: itemName,
+            name: itemName,
             item_Quentry: quantity,
             item_Addons_id: item.item_Addons_id || undefined,
             item_Variants_id: item.item_Variants_id || undefined,
             item_status: item.item_status || 'Preparing',
             item_size: item.item_size || item.itemDetails?.['item-size'] || 'Regular',
+            variant_name: variantName,
+            variant_name_snapshot: variantName,
+            addon_names: addonNames,
+            addon_names_snapshot: addonNames,
             item_price: Number(basePrice) || 0,
             variant_price: Number(variantPrice) || 0,
             addon_price: Number(addonPrice) || 0,

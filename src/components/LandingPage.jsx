@@ -12,6 +12,7 @@ import useAuthStore from '../store/authStore';
 import useLanguageStore from '../store/languageStore';
 import { getCookie } from '../utils/cookies';
 import { COOKIE_NAMES } from '../utils/constants';
+import { filterPublicPricingPlans } from '../utils/publicPricingPlans';
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -88,8 +89,8 @@ const LandingPage = () => {
     queryFn: () => planApi.getPublicPlans('SaaS + Hardware')
   });
 
-  const apiSaasPlans = saasData?.data?.data || [];
-  const apiBundlePlans = bundleData?.data?.data || [];
+  const apiSaasPlans = filterPublicPricingPlans(saasData?.data?.data);
+  const apiBundlePlans = filterPublicPricingPlans(bundleData?.data?.data);
   const isPlansLoading = activePlan === 'bundle' ? isLoadingBundle : isLoadingSaas;
   const currentPlans = activePlan === 'bundle' ? apiBundlePlans : apiSaasPlans;
 
@@ -767,9 +768,9 @@ const LandingPage = () => {
               className="bg-[#050505] text-white rounded-3xl p-12 md:p-16 min-w-[300px] w-[600px] flex-shrink-0 snap-start flex flex-col items-center justify-center"
             >
               <div className="text-center mb-10 text-[15px]">
-                <span className="font-semibold text-gray-100">Manuel Rikob</span>
+                <span className="font-semibold text-gray-100">John karvey</span>
                 <span className="text-[#6B7280] mx-3">•</span>
-                <span className="text-[#9CA3AF]">CEO of Intel</span>
+                <span className="text-[#9CA3AF]">CEO of Airtel</span>
               </div>
               <p className="text-[28px] md:text-[34px] font-normal leading-[1.4] text-center max-w-[420px]">
                 "Working with Master in me has been an incredibly painless and enjoyable experience."
@@ -789,7 +790,7 @@ const LandingPage = () => {
                 <span className="text-[#9CA3AF]">CEO of Intel</span>
               </div>
               <p className="text-[28px] md:text-[34px] font-normal leading-[1.4] text-center max-w-[420px]">
-                "Working with Master in me has been an incredibly painless and enjoyable experience."
+                "World class Service we Provide is incredibly painless and enjoyable experience."
               </p>
             </div>
 
@@ -801,12 +802,12 @@ const LandingPage = () => {
               className="bg-[#050505] text-white rounded-3xl p-12 md:p-16 min-w-[300px] w-[600px] flex-shrink-0 snap-start flex flex-col items-center justify-center"
             >
               <div className="text-center mb-10 text-[15px]">
-                <span className="font-semibold text-gray-100">Manuel Rikob</span>
+                <span className="font-semibold text-gray-100">Manika mehra</span>
                 <span className="text-[#6B7280] mx-3">•</span>
-                <span className="text-[#9CA3AF]">CEO of Intel</span>
+                <span className="text-[#9CA3AF]">CEO of Simens</span>
               </div>
               <p className="text-[28px] md:text-[34px] font-normal leading-[1.4] text-center max-w-[420px]">
-                "Working with Master in me has been an incredibly painless and enjoyable experience."
+                "Incredibly service provider with rich in herritage and enjoyable experience."
               </p>
             </div>
           </div>
@@ -951,7 +952,9 @@ const LandingPage = () => {
                     </div>
                   )}
 
-                  <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">{plan?.PlanName?.split('+')[0]?.trim()} BUNDLE</h3>
+                  <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                    {plan?.PlanName?.split('+')[0]?.trim()} {t(activePlan === 'bundle' ? 'publicSite.pricing.bundleLabel' : 'publicSite.pricing.saasLabel')}
+                  </h3>
                   <div className="text-2xl font-bold mb-2">{plan.PlanName}</div>
                   <div className="text-4xl font-bold text-brand-accent mb-6 tracking-tight">${plan.Price} <span className="text-sm text-gray-500 font-normal">/ mo</span></div>
 

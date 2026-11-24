@@ -3,7 +3,7 @@
   "showingData": "Affichage des données de {{period}}",
   "loading": "Chargement...",
   "topSellers": "Meilleures ventes",
-  "topSellersSubtitle": "Articles les plus performants par quantité vendue",
+  "topSellersSubtitle": "Articles les plus performants par quantité vendue pour {{period}}",
   "export": "Exporter",
   "payments": "Paiements",
   "qty": "Qté",
@@ -27,10 +27,14 @@
     "platesGlasses": "Assiettes / Verres",
     "totalRevenue": "Revenu total",
     "hundredPct": "100% du total",
+    "hundredPctItems": "100% des quantités d'articles déclarées pour cette période",
+    "revenueLabel": "revenu",
+    "revenueScope": "Pour les articles déclarés sur cette période",
     "itemsMix": "Mix d'articles",
     "ofTotalSales": "Des ventes totales",
     "plated": "assiettes",
-    "ofTotal": "du total"
+    "ofTotal": "du total",
+    "ofItemsSold": "des articles déclarés vendus"
   },
   "paymentMethods": {
     "card": "Carte",

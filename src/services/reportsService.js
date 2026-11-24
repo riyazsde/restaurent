@@ -66,10 +66,8 @@ class ReportsService {
       };
 
       const topSellers = pickArray(
-        dashData.TopSellers,
-        dashData.topSellers,
-        periodData.topSellers,
-        periodData.TopSellers
+        periodData.TopSellers,
+        periodData.topSellers
       );
 
       return {

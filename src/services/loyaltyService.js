@@ -1,4 +1,5 @@
 import api from '../api/api';
+import { validateLoyaltyTierValues } from '../utils/loyaltyTierValidation';
 
 const TIERS_STORAGE_KEY = 'loyalty_tiers_data';
 const HAPPY_HOUR_STORAGE_KEY = 'loyalty_happy_hour_data';
@@ -56,6 +57,18 @@ class LoyaltyService {
     }
 
     // Tiers CRUD
+    validateTierValues(data) {
+        const valid = validateLoyaltyTierValues(data || {});
+        if (!valid.threshold || !valid.multiplier) {
+            const error = new Error('Threshold must be non-negative and multiplier must be greater than zero.');
+            error.fieldErrors = {
+                ...(valid.threshold ? {} : { threshold: 'invalid' }),
+                ...(valid.multiplier ? {} : { multiplier: 'invalid' })
+            };
+            throw error;
+        }
+    }
+
     async getTiers() {
         try {
             const response = await api.get('/restaurant/loyalty/tiers');
@@ -69,6 +82,7 @@ class LoyaltyService {
     }
 
     async createTier(data) {
+        this.validateTierValues(data);
         const tiers = this.getLocalTiers();
         const newTier = {
             id: Date.now(),
@@ -80,30 +94,31 @@ class LoyaltyService {
             status: data.status !== undefined ? Boolean(data.status) : true
         };
         const updated = [...tiers, newTier];
-        this.saveLocalTiers(updated);
 
         try {
             await api.post('/restaurant/loyalty/tiers', newTier);
-        } catch {
-            // ignore network error, local persistence updated
+        } catch (error) {
+            if (error.response) throw error;
         }
+        this.saveLocalTiers(updated);
         return { success: true, data: newTier };
     }
 
     async updateTier(data) {
+        this.validateTierValues(data);
         const tiers = this.getLocalTiers();
         const updated = tiers.map(t => t.id === data.id ? { 
             ...t, 
             ...data,
             emoji: data.emoji || this.getEmojiForTier(data.tier)
         } : t);
-        this.saveLocalTiers(updated);
 
         try {
             await api.put(`/restaurant/loyalty/tiers/${data.id}`, data);
-        } catch {
-            // ignore network error
+        } catch (error) {
+            if (error.response) throw error;
         }
+        this.saveLocalTiers(updated);
         return { success: true, data };
     }
 
