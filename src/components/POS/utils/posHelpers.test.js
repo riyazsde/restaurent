@@ -55,6 +55,19 @@ describe('POS bill and checkout amounts', () => {
         ).toBe(27.5);
     });
 
+    test('builds a walk-in dine-in order without requiring customer or table data', () => {
+        const payload = buildPosOrderPayload({
+            cartItems,
+            diningOption: 'Dine in',
+            kitchenId: 1
+        });
+
+        expect(payload).not.toHaveProperty('Customer_id');
+        expect(payload).not.toHaveProperty('Table_id');
+        expect(payload.Dining_Option).toBe('Dine in');
+        expect(payload.items).toHaveLength(1);
+    });
+
     test('calculates the full POS amount due from base, variant, add-on, and configured tax', () => {
         const orderItems = [{
             item_id: 24,

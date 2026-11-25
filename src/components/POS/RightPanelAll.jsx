@@ -32,6 +32,11 @@ import {
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
+import InvoiceViewModal from '../Invoice/InvoiceViewModal';
+import {
+    buildGeneratedPosInvoicePreview,
+    getDefaultDiningOption
+} from './utils/posBilling';
 
 /* ------------------------------------------------------------------ */
 /* Fetch configured restaurant slots for the selected table           */
@@ -237,6 +242,8 @@ const RightPanelAll = ({
     }, [restaurantData]);
 
     const [showBillModal, setShowBillModal] = useState(false);
+    const [invoicePreview, setInvoicePreview] = useState(null);
+    const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false);
     const scrollRef = useRef(null);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteItemIndex, setDeleteItemIndex] = useState(null);
@@ -259,6 +266,8 @@ const RightPanelAll = ({
     const [paymentOptions, setPaymentOptions] = useState([]);
     const [createdOrderId, setCreatedOrderId] = useState(null);
     const createdOrderSignatureRef = useRef(null);
+    const createdOrderPayloadRef = useRef(null);
+    const generatedInvoicesRef = useRef(new Map());
     const createOrderInFlightRef = useRef(false);
     const [orderTotal, setOrderTotal] = useState(0);
     const [createdOrderTotals, setCreatedOrderTotals] = useState(null);
@@ -342,6 +351,12 @@ const RightPanelAll = ({
     const [searchingCustomers, setSearchingCustomers] = useState(false);
 
     const useNewProps = !!handleSendToKitchenProp;
+    const getActiveDiningOption = () => {
+        const selectedOption = useNewProps ? diningOptionProp : selectedDining;
+        return selectedOption || getDefaultDiningOption(restaurantObj);
+    };
+    const getActiveCustomer = () => (useNewProps ? selectedCustomerProp : selectedCustomer);
+    const getActiveTable = () => (useNewProps ? selectedTableProp : selectedTable);
 
     const availableTables = (useNewProps && tablesProp && tablesProp.length > 0) ? tablesProp : (tables || []);
 
@@ -743,14 +758,14 @@ const RightPanelAll = ({
         }
     };
 
-    const createOrderForPayment = async () => {
+    const ensurePosOrderCreated = async () => {
         if (createOrderInFlightRef.current) return false;
         createOrderInFlightRef.current = true;
 
         try {
-            const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
-            const dining = useNewProps ? diningOptionProp : selectedDining;
-            const table = useNewProps ? selectedTableProp : selectedTable;
+            const customer = getActiveCustomer();
+            const dining = getActiveDiningOption();
+            const table = getActiveTable();
             const kitchenData = kitchen || (defaultKitchenStations.length > 0 ? defaultKitchenStations[0] : { Kitchen_id: 1 });
             setIsCreatingOrder(true);
 
@@ -762,7 +777,7 @@ const RightPanelAll = ({
                 restaurantId: undefined,
                 kitchenId: kitchenData?.Kitchen_id || kitchenData?.[0]?.Kitchen_id || 1,
                 taxAmount: useNewProps ? taxAmountProp : calculateTax(),
-                slot: selectedSlot,
+                slot: table ? selectedSlot : null,
                 currency,
             });
             const orderRequest = preparePosOrderRequest(orderPayload);
@@ -776,6 +791,7 @@ const RightPanelAll = ({
                 setOrderTotal(0);
                 setCreatedOrderTotals(null);
                 createdOrderSignatureRef.current = null;
+                createdOrderPayloadRef.current = null;
             }
 
             const response = await createPosOrderMutation.mutateAsync(orderData);
@@ -787,17 +803,13 @@ const RightPanelAll = ({
                 }
                 setCreatedOrderId(posOrderId);
                 createdOrderSignatureRef.current = orderSignature;
+                createdOrderPayloadRef.current = orderData;
                 setOrderTotal(orderData.Total);
                 setCreatedOrderTotals({
                     subTotal: orderData.SubTotal,
                     taxAmount: orderData.Tax,
                     total: orderData.Total
                 });
-                try {
-                    await invoiceService.generatePosInvoice(posOrderId);
-                } catch (invErr) {
-                    console.warn('POS invoice auto-generation note:', invErr);
-                }
                 return posOrderId;
             } else {
                 toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });
@@ -813,27 +825,30 @@ const RightPanelAll = ({
         }
     };
 
-    const validateOrderPrerequisites = () => {
+    const validateOrderPrerequisites = ({
+        requireCustomer = false,
+        requireDineInTable = false,
+        requireDineInSlot = false
+    } = {}) => {
         if (!cartItems || cartItems.length === 0) {
-            toast.info('Please add items to cart first');
+            toast.info(t('emptyCart', 'No items in cart'));
             return false;
         }
-        const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
-        if (!customer) {
-            toast.warn('Please select a customer first');
+        if (requireCustomer && !getActiveCustomer()) {
+            toast.warn(t('selectCustomerPrompt', 'Please select or add a customer'));
             return false;
         }
-        const dining = useNewProps ? diningOptionProp : selectedDining;
+        const dining = getActiveDiningOption();
         if (!dining) {
-            toast.warn('Please select a dining option');
+            toast.warn(t('selectDiningOption', 'Please select a dining option'));
             return false;
         }
-        const table = useNewProps ? selectedTableProp : selectedTable;
-        if (dining === 'Dine in' && !table) {
-            toast.warn('Please select a table for Dine in');
+        const table = getActiveTable();
+        if (requireDineInTable && dining === 'Dine in' && !table) {
+            toast.warn(t('selectTablePrompt', 'Please select a table for Dine-in'));
             return false;
         }
-        if (dining === 'Dine in' && !selectedSlot) {
+        if (requireDineInSlot && dining === 'Dine in' && table && !selectedSlot) {
             toast.warn(t('pleaseSelectSlot', 'Please select a time slot for Dine in'));
             return false;
         }
@@ -842,6 +857,7 @@ const RightPanelAll = ({
 
     const handlePrintBill = async () => {
         if (!validateOrderPrerequisites()) return;
+        setInvoicePreview(null);
         setShowBillModal(true);
     };
 
@@ -854,7 +870,7 @@ const RightPanelAll = ({
 
         setIsPrintingPdf(true);
         try {
-            const orderId = await createOrderForPayment();
+            const orderId = await ensurePosOrderCreated();
             if (!orderId) {
                 pdfWindow.close();
                 return;
@@ -877,10 +893,59 @@ const RightPanelAll = ({
         }
     };
 
-    const handleGenerateBill = async () => {
+    const handleGenerateInvoice = async () => {
+        if (!validateOrderPrerequisites()) return;
+        setIsGeneratingInvoice(true);
+        try {
+            const orderId = await ensurePosOrderCreated();
+            if (!orderId) return;
+
+            const orderKey = String(orderId);
+            let preview = generatedInvoicesRef.current.get(orderKey);
+            if (!preview) {
+                const invoiceResponse = await invoiceService.generatePosInvoice(orderId);
+                if (invoiceResponse?.success === false) {
+                    throw new Error(invoiceResponse.message || t('invoiceGenerationError', 'Unable to generate the invoice.'));
+                }
+                const orderPayload = createdOrderPayloadRef.current;
+                if (!orderPayload) {
+                    throw new Error(t('invoicePreviewError', 'Unable to prepare the invoice preview.'));
+                }
+                const table = getActiveTable();
+                const tableName = table
+                    ? (typeof table === 'string'
+                        ? table
+                        : table?.table_id?.['Table-code'] ||
+                          table?.table_id?.['Table-name'] ||
+                          table?.['Table-code'] ||
+                          table?.['Table-name'] ||
+                          table?.table_name ||
+                          table?.table_number ||
+                          (table?.Table_No ? `Table ${table.Table_No}` : t('noTableAssigned', 'No table assigned')))
+                    : t('noTableAssigned', 'No table assigned');
+                preview = buildGeneratedPosInvoicePreview({
+                    invoiceResponse,
+                    orderId,
+                    orderPayload,
+                    customer: getActiveCustomer(),
+                    tableName,
+                    walkInLabel: t('walkInCustomer', 'Walk-in Customer'),
+                    noTableLabel: t('noTableAssigned', 'No table assigned')
+                });
+                generatedInvoicesRef.current.set(orderKey, preview);
+            }
+            setInvoicePreview(preview);
+        } catch (error) {
+            toast.error(error.message || t('invoiceGenerationError', 'Unable to generate the invoice.'));
+        } finally {
+            setIsGeneratingInvoice(false);
+        }
+    };
+
+    const handleTakePayment = async () => {
         if (!validateOrderPrerequisites()) return;
         await loadPaymentOptions();
-        const orderCreated = await createOrderForPayment();
+        const orderCreated = await ensurePosOrderCreated();
         if (orderCreated) {
             setShowPaymentModal(true);
         }
@@ -905,8 +970,10 @@ const RightPanelAll = ({
         };
         setPaymentReceipt(receiptData);
         setShowReceiptModal(true);
+        setInvoicePreview(null);
         setCreatedOrderId(null);
         createdOrderSignatureRef.current = null;
+        createdOrderPayloadRef.current = null;
         clearPosOrderRequest();
         setOrderTotal(0);
         setCreatedOrderTotals(null);
@@ -973,16 +1040,19 @@ const RightPanelAll = ({
     };
 
     const handleSendToKitchen = async () => {
-        if (!selectedCustomer) {
-            toast.error('Please select a customer');
+        const dining = getActiveDiningOption();
+        const customer = getActiveCustomer();
+        const table = getActiveTable();
+        if (!customer) {
+            toast.error(t('selectCustomerPrompt', 'Please select or add a customer'));
             return;
         }
-        if (!selectedDining) {
-            toast.error('Please select a dining option');
+        if (!dining) {
+            toast.error(t('selectDiningOption', 'Please select a dining option'));
             return;
         }
-        if (selectedDining === 'Dine in' && !selectedTable) {
-            toast.error('Please select a table for dine-in');
+        if (dining === 'Dine in' && !table) {
+            toast.error(t('selectTablePrompt', 'Please select a table for Dine-in'));
             return;
         }
         if (!kitchen) {
@@ -1002,9 +1072,9 @@ const RightPanelAll = ({
 
             const orderPayload = buildPosOrderPayload({
                 cartItems,
-                selectedCustomer,
-                diningOption: selectedDining,
-                selectedTable,
+                selectedCustomer: customer,
+                diningOption: dining,
+                selectedTable: table,
                 kitchenId: kitchen.Kitchen_id,
                 taxAmount: calculateTax(),
                 slot: selectedSlot,
@@ -1086,6 +1156,7 @@ const RightPanelAll = ({
     const billNumber = paymentReceipt?.Order_id || createdOrderId || `BILL-${Date.now().toString().slice(-6)}`;
     const billDate = formatReceiptDate(paymentReceipt?.CreateAt || new Date().toISOString());
     const activeTableObj = useNewProps ? selectedTableProp : selectedTable;
+    const effectiveDiningOption = getActiveDiningOption();
     const tableDisplay = (typeof activeTableObj === 'string' ? activeTableObj : (
         activeTableObj?.table_id?.['Table-code']
         || activeTableObj?.table_id?.['Table-name']
@@ -1095,9 +1166,8 @@ const RightPanelAll = ({
         || activeTableObj?.table_number
         || (activeTableObj?.Table_No ? `Table ${activeTableObj.Table_No}` : null)
     ))
-        || (useNewProps ? diningOptionProp : selectedDining)
-        || 'Dine in';
-    const diningOptionDisplay = (useNewProps ? diningOptionProp : selectedDining) || t('dineIn', 'Dine in');
+        || t('noTableAssigned', 'No table assigned');
+    const diningOptionDisplay = effectiveDiningOption;
     const currentCustomer = useNewProps ? selectedCustomerProp : selectedCustomer;
     const customerName = currentCustomer?.Name || t('walkInCustomer', 'Walk-in Customer');
     const customerPhone = currentCustomer?.phone || currentCustomer?.Phone_Number || '';
@@ -1271,7 +1341,7 @@ const RightPanelAll = ({
                         <div className="mb-3 relative ">
                             <Dropdown
                                 options={['Dine in', 'Take away']}
-                                value={useNewProps ? diningOptionProp : selectedDining}
+                                value={effectiveDiningOption}
                                 onChange={(val) => handleOptionClick(val)}
                                 onOpenChange={(open) => {
                                     if (onDropdownToggle) onDropdownToggle(open);
@@ -1549,7 +1619,11 @@ const RightPanelAll = ({
                             )}
                             <button
                                 onClick={() => {
-                                    if (!validateOrderPrerequisites()) return;
+                                    if (!validateOrderPrerequisites({
+                                        requireCustomer: true,
+                                        requireDineInTable: true,
+                                        requireDineInSlot: true
+                                    })) return;
                                     if (useNewProps && handleSendToKitchenProp) {
                                         handleSendToKitchenProp();
                                     } else {
@@ -1696,9 +1770,10 @@ const RightPanelAll = ({
                             )}
                         </div>
                         <button
-                            onClick={handleGenerateBill}
+                            onClick={handleGenerateInvoice}
                             disabled={
                                 isCreatingOrder ||
+                                isGeneratingInvoice ||
                                 (useNewProps ? isSubmittingProp : false) ||
                                 cartItems.length === 0
                             }
@@ -1710,13 +1785,29 @@ const RightPanelAll = ({
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
-                                    Creating Order...
+                                    {t('creatingOrder', 'Creating order...')}
                                 </>
                             ) : (
                                 <>
-                                    <img src={bill} alt="bill" /> {t('generateBill', 'Generate Bill')}
+                                    <img src={bill} alt="bill" /> {isGeneratingInvoice
+                                        ? t('generatingInvoice', 'Generating invoice...')
+                                        : t('generateInvoice', 'Generate invoice')}
                                 </>
                             )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleTakePayment}
+                            disabled={
+                                isCreatingOrder ||
+                                (useNewProps ? isSubmittingProp : false) ||
+                                cartItems.length === 0
+                            }
+                            className="mt-2 w-full border border-brand-primary text-brand-primary bg-white py-3 rounded-lg text-[15px] font-manrope font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-purple-50 transition-colors"
+                        >
+                            {isCreatingOrder
+                                ? t('creatingOrder', 'Creating order...')
+                                : t('takePayment', 'Take payment')}
                         </button>
                     </div>
                 </div>
@@ -1733,6 +1824,17 @@ const RightPanelAll = ({
                 paymentOptions={paymentOptions}
                 onPaymentSuccess={handlePosPaymentSuccess}
             />
+
+            {invoicePreview && (
+                <InvoiceViewModal
+                    isOpen
+                    onClose={() => setInvoicePreview(null)}
+                    invoice={invoicePreview}
+                    currency={currency}
+                    restaurantData={restaurantObj}
+                    onPrint={() => window.print()}
+                />
+            )}
 
             {showReceiptModal && paymentReceipt && (
                 <>

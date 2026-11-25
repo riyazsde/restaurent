@@ -276,13 +276,16 @@ export const buildPosOrderPayload = ({
         Total: finalTotal,
         Grand_Total: finalTotal,
         total_amount: finalTotal,
-        Customer_id: customerId,
         Dining_Option: diningOption,
         Order_Type: posType,
         Restaurant_id: restaurantId,
         Kitchen_id: kitchenId,
         Status: true
     };
+
+    if (customerId !== undefined && customerId !== null) {
+        payload.Customer_id = customerId;
+    }
 
     if (diningOption === 'Dine in' && tableId) {
         payload.Table_id = tableId;

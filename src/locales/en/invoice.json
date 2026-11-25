@@ -28,6 +28,7 @@
     "orderId": "Order ID",
     "paymentMethod": "Payment Method",
     "paymentStatus": "Payment Status",
+    "unpaid": "Unpaid",
     "orderStatus": "Order Status",
     "diningOption": "Dining Option",
     "tableId": "Table ID"
@@ -59,6 +60,7 @@
     "addons": "Add-ons",
     "officialReceipt": "Official Invoice Receipt",
     "customer": "Customer",
+    "walkInGuest": "Walk-in Guest",
     "orderedItems": "Ordered Items",
     "noItems": "Order item details summarized in total",
     "thankYou": "Thank you for your visit!"

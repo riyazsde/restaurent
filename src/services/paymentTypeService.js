@@ -85,6 +85,8 @@ class PaymentTypeService {
         try {
           await api.post('/restaurant/payment_options/create', {
             PaymentOption: paymentData.PaymentOption,
+            Details: paymentData.Details,
+            nodes: paymentData.nodes,
             Status: paymentData.Status !== false
           });
         } catch (syncErr) {
@@ -102,6 +104,18 @@ class PaymentTypeService {
   async updatePaymentType(paymentData) {
     try {
       const response = await api.put('/restaurant/payment_type/update', paymentData);
+
+      if (paymentData.PaymentOption && Array.isArray(paymentData.PaymentOption)) {
+        try {
+          await api.put('/restaurant/payment_options/update', {
+            ...paymentData,
+            id: paymentData.id || paymentData.payment_type_id,
+            PaymentOption: paymentData.PaymentOption
+          });
+        } catch (syncErr) {
+          console.warn('payment_options update sync skipped:', syncErr?.message);
+        }
+      }
       return response.data;
     } catch (error) {
       throw this.handleError(error);

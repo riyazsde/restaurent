@@ -36,7 +36,11 @@ export const useUpdatePaymentType = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, data }) => {
-            const res = await paymentTypeService.updatePaymentType(id, data);
+            const res = await paymentTypeService.updatePaymentType({
+                ...data,
+                id,
+                payment_type_id: id
+            });
             if (res && res.success === false) {
                 throw new Error(res.message || 'Failed to update payment type');
             }

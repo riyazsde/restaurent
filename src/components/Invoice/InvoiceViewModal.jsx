@@ -38,12 +38,13 @@ const InvoiceViewModal = ({
     const storeAddress = restaurantData?.address || restaurantData?.Store_address || '';
     const storePhone = restaurantData?.phone_number || restaurantData?.phone || '';
 
-    const customerName = raw.order?.Customer?.Name || raw.Customer?.Name || raw.customer_name || invoice.customerType || 'Walk-in Guest';
+    const customerName = raw.order?.Customer?.Name || raw.Customer?.Name || raw.customer_name || invoice.customerType || t('modal.walkInGuest', 'Walk-in Guest');
     const customerPhone = raw.order?.Customer?.phone || raw.Customer?.phone || '';
     const diningOption = invoice.deliveryType || raw.Delivery_Type || raw.Dining_Option || raw.order?.Dining_Option || 'Dine in';
-    const tableInfo = invoice.table || raw.Table?.Table_name || raw.Table_name || (raw.Table_id ? `Table ${raw.Table_id}` : 'N/A');
-    const paymentStatus = raw.payment_status || raw.order?.payment_status || 'Paid';
-    const paymentMethod = raw.payment_method || raw.order?.payment_method || 'Cash';
+    const tableInfo = invoice.table || raw.Table?.Table_name || raw.Table_name || (raw.Table_id ? `Table ${raw.Table_id}` : t('na', 'N/A'));
+    const paymentStatus = raw.payment_status || raw.order?.payment_status || t('table.unpaid', 'Unpaid');
+    const isPaid = String(paymentStatus).toLowerCase() === 'paid';
+    const paymentMethod = raw.payment_method || raw.order?.payment_method || t('na', 'N/A');
 
     // Extract items list
     const itemsList = [
@@ -244,7 +245,7 @@ const InvoiceViewModal = ({
                         <div>
                             <span className="text-gray-500 mr-1">{t('table.paymentStatus', 'Status')}:</span>
                             <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                                paymentStatus === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                                isPaid ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                             }`}>
                                 {paymentStatus}
                             </span>

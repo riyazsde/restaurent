@@ -28,6 +28,10 @@ import {
     canonicalReservationTableId,
     getReservationTableOptions
 } from '../../utils/reservationTableUtils';
+import {
+    getReservationDisplayDate,
+    getReservationDisplayTime
+} from '../../utils/reservationDisplayUtils';
 import cancel from '../assets/cancel.svg';
 import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
@@ -126,20 +130,15 @@ const getReservationDateValue = (value) => {
 const ReservationCard = ({ reservation, onEdit, onDelete, customers, tables }) => {
     const { t } = useTranslation('reservation');
 
-    const dateObj = reservation?.Date_time ? new Date(reservation.Date_time) : new Date();
-    const isValidDate = !isNaN(dateObj.getTime());
+    const dateObj = getReservationDisplayDate(reservation?.Date_time);
+    const isValidDate = Boolean(dateObj);
     const safeDate = isValidDate ? dateObj : new Date();
 
     const monthShort = safeDate.toLocaleDateString('en-US', { month: 'short' });
     const dayNum = safeDate.getDate();
     const yearNum = safeDate.getFullYear();
 
-    const formatTime = () => {
-        if (isValidDate) {
-            return safeDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        }
-        return reservation?.slots_time || '';
-    };
+    const formatTime = () => getReservationDisplayTime(reservation?.slots_time, reservation?.Date_time);
 
     const formatCreatedAt = (dateString) => {
         if (!dateString) return 'N/A';
@@ -986,6 +985,7 @@ const Reservations = () => {
             const reservationData = {
                 Reservations_online: activeTab === 'online',
                 Customer_id: parseInt(selectedCustomer, 10),
+                slot_id: selectedSlotData.slot_id,
                 slots: selectedSlotData.slots,
                 slots_time: selectedSlotData.slots_time,
                 title: defaultTitle,
@@ -1081,7 +1081,10 @@ const Reservations = () => {
             (reservationDate && !isNaN(reservationDate.getTime())
                 ? convertSlotTimeTo12Hour(`${String(reservationDate.getHours()).padStart(2, '0')}:${String(reservationDate.getMinutes()).padStart(2, '0')}`)
                 : '');
-        const matchingSlot = slots.find(
+        const matchingSlotById = slots.find(
+            (slot) => slot.isPersisted && String(slot.slot_id) === String(reservation.slot_id)
+        );
+        const matchingSlot = matchingSlotById || slots.find(
             (slot) =>
                 slot.isPersisted &&
                 slot.slots === normalizeSlotCategory(reservation.slots) &&
@@ -1146,6 +1149,7 @@ const Reservations = () => {
 
             const reservationData = {
                 id: selectedReservation.Reservations_id || selectedReservation.id || selectedReservation._id,
+                slot_id: selectedSlotData?.slot_id || selectedReservation.slot_id,
                 Reservations_online: Boolean(selectedReservation.Reservations_online),
                 Customer_id: parseInt(selectedCustomer || selectedReservation.Customer_id, 10),
                 slots: selectedSlotData?.slots || inferredCategory,

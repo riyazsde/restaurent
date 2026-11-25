@@ -28,6 +28,7 @@
     "orderId": "ID de commande",
     "paymentMethod": "Méthode de paiement",
     "paymentStatus": "Statut de paiement",
+    "unpaid": "Impayée",
     "orderStatus": "Statut de commande",
     "diningOption": "Option de repas",
     "tableId": "ID de table"
@@ -59,6 +60,7 @@
     "addons": "Suppléments",
     "officialReceipt": "Reçu de facture officiel",
     "customer": "Client",
+    "walkInGuest": "Client de passage",
     "orderedItems": "Articles commandés",
     "noItems": "Détails des articles résumés dans le total",
     "thankYou": "Merci de votre visite !"

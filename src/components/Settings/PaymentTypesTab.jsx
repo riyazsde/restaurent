@@ -12,6 +12,12 @@ import {
 } from '../../hooks/queries/usePaymentTypes';
 import GradientOutlineButton from '../common/GradientOutlineButton';
 import MerchantGatewaysSection from './MerchantGatewaysSection';
+import {
+    buildPaymentTypePayload,
+    getPaymentTypeDescription,
+    getPaymentTypeId,
+    getPaymentTypeName
+} from '../../utils/paymentTypeUtils';
 
 const PaymentTypesTab = () => {
     const { t } = useTranslation('settings');
@@ -63,15 +69,11 @@ const PaymentTypesTab = () => {
         }
 
         try {
-            const requestData = {
+            const requestData = buildPaymentTypePayload({
                 Name: newPaymentForm.option,
-                image: '',
-                Status: true,
-                PaymentOption: [{
-                    option: newPaymentForm.option,
-                    Details: newPaymentForm.Details
-                }]
-            };
+                Details: newPaymentForm.Details,
+                Status: true
+            });
             const response = await createPaymentMutation.mutateAsync(requestData);
             if (response && response.success !== false) {
                 toast.success(response?.message || t('paymentTypes.createSuccess'));
@@ -94,16 +96,14 @@ const PaymentTypesTab = () => {
         }
 
         try {
-            const requestData = {
-                id: editPaymentForm.id,
+            const requestData = buildPaymentTypePayload({
+                ...selectedPayment,
                 Name: editPaymentForm.option,
-                Status: true,
-                PaymentOption: [{
-                    option: editPaymentForm.option,
-                    Details: editPaymentForm.Details,
-                    _id: selectedPayment?.PaymentOption?.[0]?._id
-                }]
-            };
+                Details: editPaymentForm.Details,
+                Status: true
+            });
+            requestData.id = editPaymentForm.id;
+            requestData.payment_type_id = editPaymentForm.id;
             const response = await updatePaymentMutation.mutateAsync({
                 id: editPaymentForm.id,
                 data: requestData
@@ -122,7 +122,7 @@ const PaymentTypesTab = () => {
     const handleDeletePayment = async () => {
         if (!selectedPayment) return;
 
-        const id = selectedPayment.payment_type_id || selectedPayment.Payment_Options_id || selectedPayment.id || selectedPayment._id;
+        const id = getPaymentTypeId(selectedPayment);
         try {
             const response = await deletePaymentMutation.mutateAsync(id);
             if (response && response.success !== false) {
@@ -138,9 +138,9 @@ const PaymentTypesTab = () => {
     };
 
     const openEditModal = (payment) => {
-        const id = payment.payment_type_id || payment.Payment_Options_id || payment.id || payment._id;
-        const option = payment.Name || payment.PaymentOption?.[0]?.option || payment.option || '';
-        const details = payment.nodes || payment.Details || payment.PaymentOption?.[0]?.Details || '';
+        const id = getPaymentTypeId(payment);
+        const option = getPaymentTypeName(payment);
+        const details = getPaymentTypeDescription(payment);
 
         setEditPaymentForm({
             id,
@@ -223,9 +223,9 @@ const PaymentTypesTab = () => {
                             <tbody>
                                 {paymentTypes.length > 0 ? (
                                     paymentTypes.map((item, index) => {
-                                        const id = item.payment_type_id || item.Payment_Options_id || item.id || item._id;
-                                        const optionName = item.Name || item.PaymentOption?.[0]?.option || item.option || '-';
-                                        const optionDetails = item.nodes || item.Details || item.PaymentOption?.[0]?.Details || '-';
+                                        const id = getPaymentTypeId(item);
+                                        const optionName = getPaymentTypeName(item) || '-';
+                                        const optionDetails = getPaymentTypeDescription(item) || '-';
 
                                         return (
                                             <tr key={id || index}>
