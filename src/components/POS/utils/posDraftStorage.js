@@ -1,4 +1,52 @@
 const POS_DRAFT_STORAGE_KEY = 'pos_draft';
+const POS_ORDER_REQUEST_STORAGE_KEY = 'pos_order_request';
+let cachedPosOrderRequest = null;
+
+const createClientOrderId = () => (
+    `pos-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+);
+
+export const preparePosOrderRequest = (orderPayload) => {
+    const signature = JSON.stringify(orderPayload);
+    let clientOrderId;
+
+    try {
+        const savedRequest = JSON.parse(sessionStorage.getItem(POS_ORDER_REQUEST_STORAGE_KEY) || 'null');
+        if (savedRequest?.signature === signature && savedRequest.clientOrderId) {
+            clientOrderId = savedRequest.clientOrderId;
+        }
+    } catch (error) {
+        console.error('Failed to restore POS order request identity:', error);
+    }
+
+    if (!clientOrderId && cachedPosOrderRequest?.signature === signature) {
+        clientOrderId = cachedPosOrderRequest.clientOrderId;
+    }
+    if (!clientOrderId) {
+        clientOrderId = createClientOrderId();
+    }
+
+    cachedPosOrderRequest = { signature, clientOrderId };
+    try {
+        sessionStorage.setItem(POS_ORDER_REQUEST_STORAGE_KEY, JSON.stringify(cachedPosOrderRequest));
+    } catch (error) {
+        console.error('Failed to persist POS order request identity:', error);
+    }
+
+    return {
+        signature,
+        payload: { ...orderPayload, client_order_id: clientOrderId }
+    };
+};
+
+export const clearPosOrderRequest = () => {
+    cachedPosOrderRequest = null;
+    try {
+        sessionStorage.removeItem(POS_ORDER_REQUEST_STORAGE_KEY);
+    } catch (error) {
+        console.error('Failed to clear POS order request identity:', error);
+    }
+};
 
 export const loadPosDraft = () => {
     try {

@@ -6,7 +6,12 @@ import { Plus, QrCode, FileText, Armchair, LayoutGrid, Search, AlertCircle, Refr
 // Custom Hooks & Utils
 import { useDragScroll } from './hooks/useDragScroll';
 import { usePosWorkflow } from './hooks/usePosWorkflow';
-import { getImageUrl, formatCurrency } from './utils/posHelpers';
+import {
+    getImageUrl,
+    formatCurrency,
+    getVariantOptionId,
+    getVariantSurcharge
+} from './utils/posHelpers';
 import { useSearchStore } from '../../store/searchStore';
 
 // Subcomponents & Modals
@@ -479,21 +484,22 @@ const POS = () => {
                                     </h3>
                                     <div className="space-y-2">
                                         {pos.availableVariants.length > 0 ? (
-                                            pos.availableVariants.map((variant) => (
-                                                <label key={variant.item_map_Variants_id} className="flex items-center">
-                                                    <input
-                                                        type="checkbox"
-                                                        className="mr-2 text-[14px] sm:text-[16px]"
-                                                        checked={pos.selectedVariant === variant.item_Variants_id?.item_Variants_id}
-                                                        onChange={() => pos.setSelectedVariant(
-                                                            pos.selectedVariant === variant.item_Variants_id?.item_Variants_id
-                                                                ? null
-                                                                : variant.item_Variants_id?.item_Variants_id
-                                                        )}
-                                                    />
-                                                    {variant.item_Variants_id?.Variants} (+{formatCurrency(variant.Item_prices, pos.currency)})
-                                                </label>
-                                            ))
+                                            pos.availableVariants.map((variant) => {
+                                                const variantId = getVariantOptionId(variant);
+                                                const isSelected = pos.selectedVariant != null
+                                                    && String(pos.selectedVariant) === String(variantId);
+                                                return (
+                                                    <label key={variant.item_map_Variants_id} className="flex items-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="mr-2 text-[14px] sm:text-[16px]"
+                                                            checked={isSelected}
+                                                            onChange={() => pos.setSelectedVariant(isSelected ? null : variantId)}
+                                                        />
+                                                        {variant.item_Variants_id?.Variants} (+{formatCurrency(getVariantSurcharge(variant), pos.currency)})
+                                                    </label>
+                                                );
+                                            })
                                         ) : (
                                             <p className="text-sm text-gray-500">{t('noVariants', 'No variants available')}</p>
                                         )}

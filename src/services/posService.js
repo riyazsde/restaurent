@@ -24,8 +24,54 @@ class PosService {
       const response = await api.post(API_ENDPOINTS.POS_ORDER_CREATE, payload);
       return response.data;
     } catch (error) {
+      if (error.response) {
+        throw this.createOrderError(error.response.data, error.response.status);
+      }
       throw this.handleError(error);
     }
+  }
+
+  createOrderError(data, status = 0) {
+    const rawErrors = data?.field_errors
+      ?? data?.data?.field_errors
+      ?? data?.errors
+      ?? data?.validationErrors
+      ?? data?.details
+      ?? data?.data?.errors;
+    let validationErrors = [];
+
+    if (typeof rawErrors === 'string') {
+      validationErrors = [rawErrors];
+    } else if (Array.isArray(rawErrors)) {
+      validationErrors = rawErrors.map((entry) => {
+        if (typeof entry === 'string') return entry;
+        if (!entry || typeof entry !== 'object') return '';
+        const field = entry.path || entry.param || entry.field || entry.property;
+        const message = entry.msg || entry.message || entry.error;
+        if (!message) return '';
+        return field ? `${field}: ${message}` : String(message);
+      }).filter(Boolean);
+    } else if (rawErrors && typeof rawErrors === 'object') {
+      validationErrors = Object.entries(rawErrors).map(([field, value]) => {
+        const message = Array.isArray(value) ? value.join(', ') : String(value);
+        return message ? `${field}: ${message}` : '';
+      }).filter(Boolean);
+    }
+
+    const message = typeof data?.message === 'string' && data.message.trim()
+      ? data.message.trim()
+      : 'An error occurred';
+
+    return {
+      message,
+      status,
+      data,
+      validationErrors,
+      isValidationError: status === 400
+        || status === 422
+        || validationErrors.length > 0
+        || /validation/i.test(message)
+    };
   }
 
   // Get my orders (for kitchen & orders: GET /api/v1/restaurant/pos_order/my-orders)
@@ -71,6 +117,9 @@ class PosService {
       const response = await api.patch(API_ENDPOINTS.POS_ORDER_SEND_TO_KITCHEN, body);
       return response.data;
     } catch (error) {
+      if (error.response) {
+        throw this.createOrderError(error.response.data, error.response.status);
+      }
       throw this.handleError(error);
     }
   }

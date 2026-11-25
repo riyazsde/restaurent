@@ -1,4 +1,11 @@
-import { buildPosOrderPayload, calculateCartTotals } from './posHelpers';
+import {
+    buildPosOrderPayload,
+    calculateCartTotals,
+    calculateItemPrices,
+    getPosOrderErrorMessage,
+    getVariantOptionId,
+    getVariantSurcharge
+} from './posHelpers';
 
 describe('POS bill and checkout amounts', () => {
     const cartItems = [{
@@ -16,6 +23,7 @@ describe('POS bill and checkout amounts', () => {
             taxAmount: 2.5,
             total: 27.5
         });
+
     });
 
     test('sends the same selected-item prices and tax used by the bill total', () => {
@@ -92,6 +100,43 @@ describe('POS bill and checkout amounts', () => {
         });
     });
 
+    describe('POS order creation errors', () => {
+        const translate = (key, fallback) => fallback;
+
+        test('shows backend field validation details', () => {
+            expect(getPosOrderErrorMessage({
+                status: 422,
+                validationErrors: ['items.0.item_id: is required']
+            }, translate)).toBe('Order could not be created: items.0.item_id: is required');
+        });
+
+        test('shows backend field_errors without replacing the field-specific message', () => {
+            expect(getPosOrderErrorMessage({
+                status: 400,
+                message: 'Validation error',
+                field_errors: {
+                    'items[0].item_Quentry': 'Item quantity is required for each item'
+                }
+            }, translate)).toBe(
+                'Order could not be created: items[0].item_Quentry: Item quantity is required for each item'
+            );
+        });
+
+        test('gives actionable guidance when the server omits field details', () => {
+            expect(getPosOrderErrorMessage({
+                status: 400,
+                message: 'Validation error'
+            }, translate)).toContain('Review the customer, dining option, table');
+        });
+
+        test('warns to check Orders before retrying an unconfirmed request', () => {
+            expect(getPosOrderErrorMessage({
+                status: 0,
+                message: 'No response from server'
+            }, translate)).toContain('Check Orders before retrying');
+        });
+    });
+
     test('rounds each line and the saved order total to the configured currency precision', () => {
         const fractionalCart = [{
             item_id: 18,
@@ -121,6 +166,86 @@ describe('POS bill and checkout amounts', () => {
             Grand_Total: 22,
             total_amount: 22,
             items: [{ unit_price: 10, line_total: 20 }]
+        });
+    });
+
+    test('uses the selected variant ID and its configured zero surcharge instead of a stale mapping price', () => {
+        const mappedVariant = {
+            item_map_Variants_id: 45,
+            Item_prices: 3250,
+            item_Variants_id: {
+                item_Variants_id: 19,
+                Variants: 'Regular Glass',
+                prices: 0
+            }
+        };
+        const cartItem = {
+            item_id: 31,
+            item_Quentry: 1,
+            item_Variants_id: getVariantOptionId(mappedVariant),
+            itemDetails: { Price: 3250, 'item-name': 'Fresh Lime Soda' },
+            variantDetails: mappedVariant
+        };
+
+        expect(getVariantOptionId(mappedVariant)).toBe(19);
+        expect(getVariantSurcharge(mappedVariant)).toBe(0);
+        expect(calculateItemPrices(cartItem)).toMatchObject({
+            basePrice: 3250,
+            variantPrice: 0,
+            singleItemPrice: 3250,
+            totalPrice: 3250
+        });
+        expect(calculateCartTotals([cartItem], 10)).toEqual({
+            subTotal: 3250,
+            taxRate: 10,
+            taxAmount: 325,
+            total: 3575
+        });
+
+        const payload = buildPosOrderPayload({
+            cartItems: [cartItem],
+            selectedCustomer: { Customer_id: 1 },
+            diningOption: 'Take Away',
+            kitchenId: 1,
+            taxAmount: 325
+        });
+        expect(payload.items[0]).toMatchObject({
+            item_Variants_id: 19,
+            variant_price: 0,
+            unit_price: 3250,
+            line_total: 3250
+        });
+        expect(payload.Total).toBe(3575);
+    });
+
+    test('builds the Fresh Lime QA order total using monetary tax and a zero-price variant', () => {
+        const payload = buildPosOrderPayload({
+            cartItems: [{
+                item_id: 101,
+                item_Quentry: 1,
+                item_Variants_id: 12,
+                itemDetails: { Price: 6500, 'item-name': 'Fresh Lime' },
+                variantDetails: {
+                    item_Variants_id: { item_Variants_id: 12, Variants: 'Regular Glass', prices: 0 }
+                }
+            }],
+            selectedCustomer: { Customer_id: 7 },
+            diningOption: 'Take away',
+            taxAmount: 325,
+            currency: 'XOF'
+        });
+
+        expect(payload).toMatchObject({
+            Dining_Option: 'Take away',
+            Tax: 325,
+            Total: 6825,
+            items: [{
+                item_id: 101,
+                item_Quentry: 1,
+                item_Variants_id: 12,
+                unit_price: 6500,
+                line_total: 6500
+            }]
         });
     });
 });

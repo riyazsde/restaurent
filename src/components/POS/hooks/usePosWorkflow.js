@@ -10,7 +10,7 @@ import {
     usePosItems,
     useCreatePosOrder
 } from '../../../hooks/queries/usePos';
-import { useKitchenStations } from '../../../hooks/queries/useKitchen';
+import { useKitchenStations, useSendToKitchen } from '../../../hooks/queries/useKitchen';
 import { useCategories } from '../../../hooks/queries/useCategories';
 import { useFloors } from '../../../hooks/queries/useFloorPlan';
 import { useCustomers, useCreateCustomer, useUpdateCustomer } from '../../../hooks/queries/useCustomers';
@@ -22,15 +22,23 @@ import {
     calculateCartTotals,
     buildPosOrderPayload,
     validateOrderPrerequisites,
-    formatCurrency
+    formatCurrency,
+    getVariantOptionId,
+    getPosOrderErrorMessage
 } from '../utils/posHelpers';
-import { clearPosDraft, loadPosDraft, savePosDraft } from '../utils/posDraftStorage';
+import {
+    clearPosDraft,
+    clearPosOrderRequest,
+    loadPosDraft,
+    preparePosOrderRequest,
+    savePosDraft
+} from '../utils/posDraftStorage';
 
 /**
  * Main workflow hook encapsulating state, data queries, and actions for POS
  */
 export const usePosWorkflow = () => {
-    const { i18n } = useTranslation();
+    const { i18n, t } = useTranslation(['pos']);
     const [initialPosDraft] = useState(loadPosDraft);
 
     // UI Mode & Segmented Tab
@@ -82,6 +90,7 @@ export const usePosWorkflow = () => {
     const { data: rawTables = [], isLoading: isTablesLoading } = useMappedTables();
     const { data: customers = [], isLoading: isCustomersLoading } = useCustomers();
     const createPosOrderMutation = useCreatePosOrder();
+    const sendToKitchenMutation = useSendToKitchen();
     const createCustomerMutation = useCreateCustomer();
     const updateCustomerMutation = useUpdateCustomer();
     const getItemOptionsMutation = useGetItemOptionsMutation();
@@ -309,6 +318,7 @@ export const usePosWorkflow = () => {
 
     // Submission Status
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const orderSubmissionInFlightRef = useRef(false);
 
     // Customer Dropdown Outside Click Ref
     const customerDropdownRef = useRef(null);
@@ -385,9 +395,10 @@ export const usePosWorkflow = () => {
     const handleAddToCart = () => {
         if (!selectedItem) return;
 
-        const variantDetails = availableVariants.find(v =>
-            v.item_Variants_id?.item_Variants_id === selectedVariant
-        );
+        const variantDetails = availableVariants.find((variant) => {
+            const variantId = getVariantOptionId(variant);
+            return variantId != null && selectedVariant != null && String(variantId) === String(selectedVariant);
+        });
 
         const addonDetails = availableAddons.find(a =>
             a.item_Addons_id?.item_Addons_id === selectedAddon
@@ -508,6 +519,7 @@ export const usePosWorkflow = () => {
             toast
         });
         if (!isValid) return;
+        if (orderSubmissionInFlightRef.current) return;
 
         const resolvedKitchenId = kitchenId || 1;
         const resolvedRestaurantId = restaurantId || undefined;
@@ -523,30 +535,53 @@ export const usePosWorkflow = () => {
             posType,
             currency
         });
+        const orderRequest = preparePosOrderRequest(orderPayload);
+
+        orderSubmissionInFlightRef.current = true;
 
         try {
             setIsSubmitting(true);
-            const response = await createPosOrderMutation.mutateAsync(orderPayload);
+            const response = await createPosOrderMutation.mutateAsync(orderRequest.payload);
 
-            if (response && response.success !== false) {
-                const orderId = response?.data?.POS_Order_id || response?.data?.Order_id || 'New';
+            if (response?.success === true) {
+                const orderId = response?.data?.POS_Order_id ?? response?.data?.Order_id;
+                if (orderId == null || orderId === '') {
+                    toast.error(getPosOrderErrorMessage({
+                        message: 'The server did not confirm the created order ID.',
+                        status: 0
+                    }, t), { autoClose: false });
+                    return;
+                }
+                const kitchenResponse = await sendToKitchenMutation.mutateAsync({
+                    id: orderId,
+                    items: orderPayload.items.map(item => ({
+                        item_id: item.item_id,
+                        item_note: item.notes || ''
+                    }))
+                });
+                if (kitchenResponse?.success === false) {
+                    toast.error(getPosOrderErrorMessage(kitchenResponse, t), { autoClose: false });
+                    return;
+                }
                 const totalVal = total;
                 toast.success(`Order #${orderId} created successfully!`);
                 toast.info(`Total: ${formatCurrency(totalVal, currency)}`);
                 resetPOS();
             } else {
-                toast.error(response?.message || 'Failed to create order');
+                toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });
             }
         } catch (error) {
             console.error('Error creating order:', error);
-            toast.error(error.message || 'Failed to create order');
+            toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
         } finally {
+            orderSubmissionInFlightRef.current = false;
             setIsSubmitting(false);
         }
     };
 
     const resetPOS = () => {
         clearPosDraft();
+        clearPosOrderRequest();
         setCartItems([]);
         setSelectedDining(null);
         setSelectedCustomer(null);

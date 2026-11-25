@@ -15,8 +15,9 @@ import { usePaymentOptions, useCreatePayment, useCreatePosOrder, useTaxSetup, us
 import useAuthStore from '../../store/authStore';
 import { useCustomers, useCreateCustomer, useUpdateCustomer, useSearchCustomersMutation } from '../../hooks/queries/useCustomers';
 import { useTables } from '../../hooks/queries/useTables';
-import { useKitchenStations } from '../../hooks/queries/useKitchen';
+import { useKitchenStations, useSendToKitchen } from '../../hooks/queries/useKitchen';
 import posService from '../../services/posService';
+import { clearPosOrderRequest, preparePosOrderRequest } from './utils/posDraftStorage';
 import Dropdown from '../common/Dropdown';
 import { useTranslation } from 'react-i18next';
 import { useDragScroll } from './hooks/useDragScroll';
@@ -26,7 +27,8 @@ import {
     calculateItemPrices,
     calculateCartTotals,
     buildPosOrderPayload,
-    formatCurrency
+    formatCurrency,
+    getPosOrderErrorMessage
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
@@ -244,6 +246,7 @@ const RightPanelAll = ({
     const { data: remotePaymentOptions = [], refetch: refetchPaymentOptions } = usePaymentOptions();
     const createPaymentMutation = useCreatePayment();
     const createPosOrderMutation = useCreatePosOrder();
+    const sendToKitchenMutation = useSendToKitchen();
     const createCustomerMutation = useCreateCustomer();
     const updateCustomerMutation = useUpdateCustomer();
     const searchCustomersMutation = useSearchCustomersMutation();
@@ -256,6 +259,7 @@ const RightPanelAll = ({
     const [paymentOptions, setPaymentOptions] = useState([]);
     const [createdOrderId, setCreatedOrderId] = useState(null);
     const createdOrderSignatureRef = useRef(null);
+    const createOrderInFlightRef = useRef(false);
     const [orderTotal, setOrderTotal] = useState(0);
     const [createdOrderTotals, setCreatedOrderTotals] = useState(null);
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
@@ -740,15 +744,17 @@ const RightPanelAll = ({
     };
 
     const createOrderForPayment = async () => {
-        const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
-        const dining = useNewProps ? diningOptionProp : selectedDining;
-        const table = useNewProps ? selectedTableProp : selectedTable;
+        if (createOrderInFlightRef.current) return false;
+        createOrderInFlightRef.current = true;
 
-        const kitchenData = kitchen || (defaultKitchenStations.length > 0 ? defaultKitchenStations[0] : { Kitchen_id: 1 });
-
-        setIsCreatingOrder(true);
         try {
-            const orderData = buildPosOrderPayload({
+            const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
+            const dining = useNewProps ? diningOptionProp : selectedDining;
+            const table = useNewProps ? selectedTableProp : selectedTable;
+            const kitchenData = kitchen || (defaultKitchenStations.length > 0 ? defaultKitchenStations[0] : { Kitchen_id: 1 });
+            setIsCreatingOrder(true);
+
+            const orderPayload = buildPosOrderPayload({
                 cartItems,
                 selectedCustomer: customer,
                 diningOption: dining,
@@ -759,7 +765,9 @@ const RightPanelAll = ({
                 slot: selectedSlot,
                 currency,
             });
-            const orderSignature = JSON.stringify(orderData);
+            const orderRequest = preparePosOrderRequest(orderPayload);
+            const orderData = orderRequest.payload;
+            const orderSignature = orderRequest.signature;
             if (createdOrderId && createdOrderSignatureRef.current === orderSignature) {
                 return createdOrderId;
             }
@@ -772,7 +780,7 @@ const RightPanelAll = ({
 
             const response = await createPosOrderMutation.mutateAsync(orderData);
 
-            if (response.success) {
+            if (response.success === true) {
                 const posOrderId = response.data?.POS_Order_id || response.data?.Order_id;
                 if (!posOrderId) {
                     throw new Error('The created order response did not include an order ID.');
@@ -792,14 +800,15 @@ const RightPanelAll = ({
                 }
                 return posOrderId;
             } else {
-                toast.error('Failed to create order: ' + (response.message || 'Unknown error'));
+                toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });
                 return false;
             }
         } catch (error) {
             console.error('Error creating order:', error);
-            toast.error('Error creating order: ' + (error.message || 'Unknown error'));
+            toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
             return false;
         } finally {
+            createOrderInFlightRef.current = false;
             setIsCreatingOrder(false);
         }
     };
@@ -898,6 +907,7 @@ const RightPanelAll = ({
         setShowReceiptModal(true);
         setCreatedOrderId(null);
         createdOrderSignatureRef.current = null;
+        clearPosOrderRequest();
         setOrderTotal(0);
         setCreatedOrderTotals(null);
         setSelectedPaymentMethod(null);
@@ -943,6 +953,7 @@ const RightPanelAll = ({
 
                 setCreatedOrderId(null);
                 createdOrderSignatureRef.current = null;
+                clearPosOrderRequest();
                 setOrderTotal(0);
                 setCreatedOrderTotals(null);
                 setSelectedPaymentMethod(null);
@@ -983,10 +994,13 @@ const RightPanelAll = ({
             return;
         }
 
+        if (createOrderInFlightRef.current) return;
+        createOrderInFlightRef.current = true;
+
         try {
             setLoading(true);
 
-            const orderData = buildPosOrderPayload({
+            const orderPayload = buildPosOrderPayload({
                 cartItems,
                 selectedCustomer,
                 diningOption: selectedDining,
@@ -996,19 +1010,37 @@ const RightPanelAll = ({
                 slot: selectedSlot,
                 currency
             });
+            const orderRequest = preparePosOrderRequest(orderPayload);
 
-            const response = await createPosOrderMutation.mutateAsync(orderData);
+            const response = await createPosOrderMutation.mutateAsync(orderRequest.payload);
 
-            if (response.success) {
+            if (response?.success === true && (response.data?.POS_Order_id || response.data?.Order_id)) {
+                const orderId = response.data.POS_Order_id || response.data.Order_id;
+                const kitchenResponse = await sendToKitchenMutation.mutateAsync({
+                    id: orderId,
+                    items: orderPayload.items.map(item => ({
+                        item_id: item.item_id,
+                        item_note: item.notes || ''
+                    }))
+                });
+                if (kitchenResponse?.success === false) {
+                    toast.error(getPosOrderErrorMessage(kitchenResponse, t), { autoClose: false });
+                    return;
+                }
+                clearPosOrderRequest();
                 setShowSuccessModal(true);
                 setIsModalOpen(false);
             } else {
-                alert('Failed to create order');
+                toast.error(getPosOrderErrorMessage(
+                    response?.success === true ? { status: 0 } : response || {},
+                    t
+                ), { autoClose: false });
             }
         } catch (error) {
             console.error('Error creating order:', error);
-            alert('Error creating order: ' + (error.message || 'Unknown error'));
+            toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
         } finally {
+            createOrderInFlightRef.current = false;
             setLoading(false);
         }
     };

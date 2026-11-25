@@ -104,7 +104,7 @@ export const useCreatePosOrder = () => {
         mutationFn: async (orderPayload) => {
             const response = await posService.createPosOrder(orderPayload);
             if (response && response.success === false) {
-                throw new Error(response.message || 'Failed to create order');
+                throw posService.createOrderError(response, response.status || 200);
             }
             return response;
         },

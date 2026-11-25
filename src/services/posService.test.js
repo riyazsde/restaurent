@@ -14,6 +14,77 @@ describe('POS Stripe payment endpoints', () => {
     useAuthStore.setState({ userRole: 'Restaurant' });
   });
 
+  describe('POS order creation errors', () => {
+    beforeEach(() => {
+      api.post.mockReset();
+    });
+
+    it('sends the client order ID and normalized dining option to the create endpoint', async () => {
+      api.post.mockResolvedValue({ data: { success: true } });
+      const request = {
+        client_order_id: 'qa-rst022-fresh-lime-001',
+        Dining_Option: 'take-away',
+        Tax: 325,
+        items: [{ item_id: 101, item_Quentry: 1, item_Variants_id: 12 }]
+      };
+
+      await posService.createPosOrder(request);
+
+      expect(api.post).toHaveBeenCalledWith(
+        '/restaurant/pos_order/create',
+        expect.objectContaining({
+          client_order_id: request.client_order_id,
+          Dining_Option: 'Take Away',
+          Tax: 325,
+          items: request.items
+        })
+      );
+    });
+
+    it('preserves backend validation details for the checkout UI', async () => {
+      api.post.mockRejectedValue({
+        response: {
+          status: 400,
+          data: {
+            message: 'Validation error',
+            errors: [{ path: 'items.0.item_id', msg: 'is required' }]
+          }
+        }
+      });
+
+      await expect(posService.createPosOrder({ items: [] })).rejects.toMatchObject({
+        message: 'Validation error',
+        status: 400,
+        validationErrors: ['items.0.item_id: is required'],
+        isValidationError: true
+      });
+    });
+
+    it('preserves backend field_errors for the checkout UI', async () => {
+      api.post.mockRejectedValue({
+        response: {
+          status: 400,
+          data: {
+            success: false,
+            code: 'VALIDATION_ERROR',
+            message: 'items[0].item_Quentry: Item quantity is required for each item',
+            field_errors: {
+              'items[0].item_Quentry': 'Item quantity is required for each item'
+            }
+          }
+        }
+      });
+
+      await expect(posService.createPosOrder({ items: [] })).rejects.toMatchObject({
+        status: 400,
+        validationErrors: [
+          'items[0].item_Quentry: Item quantity is required for each item'
+        ],
+        isValidationError: true
+      });
+    });
+  });
+
   it('uses the restaurant payment routes by default', async () => {
     api.post.mockResolvedValue({ data: { success: true } });
 

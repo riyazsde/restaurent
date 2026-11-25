@@ -53,6 +53,31 @@ export const validatePhoneNumber = (phone) => {
     return { isValid: true, cleanedPhone };
 };
 
+export const getVariantOptionId = (variant) => {
+    const variantReference = variant?.item_Variants_id;
+    if (variantReference && typeof variantReference === 'object') {
+        return variantReference.item_Variants_id
+            ?? variantReference.Variants_id
+            ?? variantReference.id
+            ?? null;
+    }
+
+    return variantReference ?? variant?.variant_id ?? variant?.Variants_id ?? null;
+};
+
+export const getVariantSurcharge = (variant) => {
+    const configuredPrice =
+        variant?.item_Variants_id?.prices
+        ?? variant?.item_Variants_id?.price
+        ?? variant?.item_Variants_id?.Item_prices
+        ?? variant?.prices
+        ?? variant?.price
+        ?? variant?.Item_prices
+        ?? 0;
+    const numericPrice = Number(configuredPrice);
+    return Number.isFinite(numericPrice) ? numericPrice : 0;
+};
+
 /**
  * Calculates item pricing details including base price, variants, addons, and total
  */
@@ -77,10 +102,9 @@ export const calculateItemPrices = (item) => {
 
     let variantPrice = 0;
     if (Array.isArray(item.selectedVariants) && item.selectedVariants.length > 0) {
-        variantPrice = item.selectedVariants.reduce((sum, v) => sum + Number(v.Item_prices || v.price || v.prices || 0), 0);
+        variantPrice = item.selectedVariants.reduce((sum, variant) => sum + getVariantSurcharge(variant), 0);
     } else if (item.variantDetails) {
-        const vd = item.variantDetails;
-        variantPrice = Number(vd.Item_prices ?? vd.price ?? vd.prices ?? vd.item_Variants_id?.prices ?? 0);
+        variantPrice = getVariantSurcharge(item.variantDetails);
     }
 
     let addonPrice = 0;
@@ -149,6 +173,39 @@ export const validateOrderPrerequisites = ({ cartItems, customer, dining, table,
         return false;
     }
     return true;
+};
+
+export const getPosOrderErrorMessage = (error, t) => {
+    const rawFieldErrors = error?.field_errors || error?.data?.field_errors;
+    const fieldErrors = rawFieldErrors && typeof rawFieldErrors === 'object'
+        ? Object.entries(rawFieldErrors).map(([field, message]) => `${field}: ${message}`)
+        : [];
+    const validationErrors = Array.isArray(error?.validationErrors)
+        ? error.validationErrors.filter(Boolean)
+        : [];
+    const details = validationErrors.length > 0 ? validationErrors : fieldErrors;
+    const status = Number(error?.status) || 0;
+    const message = typeof error?.message === 'string' ? error.message.trim() : '';
+
+    if (details.length > 0) {
+        return `${t('orderCreateRejected', 'Order could not be created')}: ${details.join('; ')}`;
+    }
+
+    if (error?.isValidationError || status === 400 || status === 422 || /validation/i.test(message)) {
+        return t(
+            'orderValidationHelp',
+            'The server rejected the order details. Review the customer, dining option, table, and item or variant selections, then try again.'
+        );
+    }
+
+    if (status === 0 || status >= 500) {
+        return t(
+            'orderCreateUnconfirmed',
+            'The server response did not confirm whether the order was saved. Check Orders before retrying to avoid creating a duplicate.'
+        );
+    }
+
+    return message || t('orderError', 'Failed to place order');
 };
 
 /**
