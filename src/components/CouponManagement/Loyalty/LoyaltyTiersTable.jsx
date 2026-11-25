@@ -2,10 +2,15 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 import { useLoyaltyTiers } from '../../../hooks/queries/useLoyalty';
+import { useRestaurant } from '../../../hooks/queries/usePos';
+import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
+import { formatLoyaltyThreshold } from '../../../utils/loyaltyTierValidation';
 
 const LoyaltyTiersTable = ({ onEdit, onDelete }) => {
     const { t } = useTranslation('common');
     const { data: response, isLoading } = useLoyaltyTiers();
+    const { data: restaurantData } = useRestaurant();
+    const currency = resolveCurrencySymbol(restaurantData?.currency);
     const tiers = response?.data || [];
 
     if (isLoading) {
@@ -70,7 +75,7 @@ const LoyaltyTiersTable = ({ onEdit, onDelete }) => {
 
                                     {/* Threshold */}
                                     <td className="px-6 py-5 text-sm text-gray-800 font-normal">
-                                        {tier.threshold}
+                                        {formatLoyaltyThreshold(tier.threshold, currency)}
                                     </td>
 
                                     {/* Multiplier */}

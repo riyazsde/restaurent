@@ -94,6 +94,8 @@
         "selectFloor": "Select Floor",
         "selectTables": "Select Tables",
         "selectTable": "Table*",
+        "tableOption": "{{floor}} — {{table}} (#{{id}}) ({{seats}}: {{capacity}})",
+        "floorFallback": "Floor {{id}}",
         "slot": "Time Slot",
         "title": "Reservation Title",
         "date": "Date*",

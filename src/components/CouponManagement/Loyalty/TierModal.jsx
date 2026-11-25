@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiX } from 'react-icons/fi';
-import { validateLoyaltyTierValues } from '../../../utils/loyaltyTierValidation';
+import { parseTierAmount, validateLoyaltyTierValues } from '../../../utils/loyaltyTierValidation';
 import { useRestaurant } from '../../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 
@@ -26,7 +26,10 @@ const TierModal = ({ isOpen, onClose, onSubmit, initialData = null, isSubmitting
                 id: initialData.id,
                 tier: initialData.tier || '',
                 emoji: initialData.emoji || '',
-                threshold: initialData.threshold ?? '',
+                threshold: (() => {
+                    const amount = parseTierAmount(initialData.threshold, 'threshold');
+                    return amount === null ? String(initialData.threshold ?? '') : String(amount);
+                })(),
                 multiplier: initialData.multiplier ?? '',
                 benefits: initialData.benefits || '',
                 status: initialData.status ?? true

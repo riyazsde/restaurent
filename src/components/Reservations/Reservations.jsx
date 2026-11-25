@@ -24,6 +24,10 @@ import {
 import { useCustomers, useCreateCustomer } from '../../hooks/queries/useCustomers';
 import { useFloors } from '../../hooks/queries/useFloorPlan';
 import { useTables } from '../../hooks/queries/useTables';
+import {
+    canonicalReservationTableId,
+    getReservationTableOptions
+} from '../../utils/reservationTableUtils';
 import cancel from '../assets/cancel.svg';
 import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
@@ -413,6 +417,14 @@ const Reservations = () => {
     const [peopleCount, setPeopleCount] = useState('');
     const [paymentStatus, setPaymentStatus] = useState('UnPaid');
     const [notes, setNotes] = useState('');
+    const reservationTableOptions = useMemo(
+        () => getReservationTableOptions(tables, floors, t),
+        [tables, floors, t]
+    );
+    const allReservationTableOptions = useMemo(
+        () => getReservationTableOptions(allTables, floors, t),
+        [allTables, floors, t]
+    );
 
     // Form Data - New Customer
     const [newPhone, setNewPhone] = useState('');
@@ -868,12 +880,16 @@ const Reservations = () => {
     };
 
     const handleTableSelect = async (e) => {
-        const tableId = parseInt(e.target.value, 10);
+        const tableId = e.target.value;
         if (tableId && !selectedTables.includes(tableId)) {
+            const pickedTableOption = allReservationTableOptions.find((option) => option.id === tableId);
+            if (!pickedTableOption) {
+                toast.error(t('validation.selectTable'));
+                return;
+            }
             setSelectedTables([...selectedTables, tableId]);
-            const pickedTable = allTables.find((tb) => tb.Table_id === tableId);
-            if (pickedTable?.Floor_id && !selectedFloor) {
-                setSelectedFloor(String(pickedTable.Floor_id));
+            if (pickedTableOption.floorId && !selectedFloor) {
+                setSelectedFloor(pickedTableOption.floorId);
             }
             try {
                 // Fetch generated slots specific to this table (GET /restaurant/restaurant_slot/generated?table_id=...)
@@ -908,8 +924,8 @@ const Reservations = () => {
 
     const getTotalCapacity = () => {
         return selectedTables.reduce((total, tableId) => {
-            const table = allTables.find((tb) => tb.Table_id === tableId) || tables.find((tb) => tb.Table_id === tableId);
-            return total + (table ? Number(table['Seating-Persons_Count'] || 4) : 4);
+            const option = allReservationTableOptions.find((item) => item.id === String(tableId));
+            return total + (option?.capacity || 0);
         }, 0);
     };
 
@@ -926,6 +942,10 @@ const Reservations = () => {
             return;
         }
         if (selectedTables.length === 0) {
+            toast.error(t('validation.selectTable'));
+            return;
+        }
+        if (selectedTables.some((tableId) => !allReservationTableOptions.some((option) => option.id === String(tableId)))) {
             toast.error(t('validation.selectTable'));
             return;
         }
@@ -955,10 +975,10 @@ const Reservations = () => {
 
         setIsLoading(true);
         try {
-            const tableData = allTables.find((tb) => tb.Table_id === selectedTables[0]) || tables.find((tb) => tb.Table_id === selectedTables[0]);
+            const tableData = allReservationTableOptions.find((option) => option.id === String(selectedTables[0]));
             const floorId = selectedFloor
                 ? parseInt(selectedFloor, 10)
-                : tableData?.Floor_id || floors[0]?.Floor_id || 1;
+                : Number(tableData?.floorId) || floors[0]?.Floor_id || 1;
 
             const customerObj = customers.find((c) => Number(c.Customer_id) === Number(selectedCustomer));
             const defaultTitle = reservationTitle.trim() || (customerObj?.Name ? `${customerObj.Name} Reservation` : 'Reservation');
@@ -973,13 +993,14 @@ const Reservations = () => {
                 Capacity_count: getTotalCapacity() || parseInt(peopleCount, 10),
                 people_count: parseInt(peopleCount, 10),
                 PaymentStatus: paymentStatus,
-                Table_id: selectedTables[0],
+                Table_id: tableData?.tableId ?? selectedTables[0],
                 Date_time: reservationDate,
                 Notes: notes
             };
 
             if (selectedTables[1]) {
-                reservationData.Addone_Table_id = selectedTables[1];
+                const secondTable = allReservationTableOptions.find((option) => option.id === String(selectedTables[1]));
+                reservationData.Addone_Table_id = secondTable?.tableId ?? selectedTables[1];
             }
 
             const response = await createReservationMutation.mutateAsync(reservationData);
@@ -1048,7 +1069,11 @@ const Reservations = () => {
         setSelectedReservation(reservation);
         setSelectedCustomer(reservation.Customer_id?.toString() || '');
         setSelectedFloor(reservation.Floor?.toString() || '');
-        setSelectedTables([reservation.Table_id, reservation.Addone_Table_id].filter(Boolean));
+        setSelectedTables(
+            [reservation.Table_id, reservation.Addone_Table_id]
+                .filter(Boolean)
+                .map(canonicalReservationTableId)
+        );
         setReservationTitle(reservation.title || '');
         const reservationDate = reservation.Date_time ? new Date(reservation.Date_time) : null;
         const reservationStartTime =
@@ -1132,14 +1157,19 @@ const Reservations = () => {
                 Capacity_count: getTotalCapacity() || parseInt(peopleCount || selectedReservation.Capacity_count || 4, 10),
                 people_count: parseInt(peopleCount || selectedReservation.people_count || 1, 10),
                 PaymentStatus: paymentStatus || selectedReservation.PaymentStatus || 'UnPaid',
-                Table_id: selectedTables[0] || selectedReservation.Table_id,
+                Table_id:
+                    allReservationTableOptions.find((option) => option.id === canonicalReservationTableId(selectedTables[0]))?.tableId ||
+                    selectedTables[0] ||
+                    selectedReservation.Table_id,
                 Date_time: reservationDate || getReservationDateValue(selectedReservation.Date_time),
                 Notes: notes !== undefined ? notes : selectedReservation.Notes || '',
                 Status: true
             };
 
             if (selectedTables[1]) {
-                reservationData.Addone_Table_id = selectedTables[1];
+                reservationData.Addone_Table_id =
+                    allReservationTableOptions.find((option) => option.id === canonicalReservationTableId(selectedTables[1]))?.tableId ||
+                    selectedTables[1];
             }
 
             const response = await updateReservationMutation.mutateAsync(reservationData);
@@ -1597,11 +1627,11 @@ const Reservations = () => {
                                             className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
                                         >
                                             <option value="">{t('form.options.selectTable')}</option>
-                                            {tables
-                                                .filter((tb) => !selectedTables.includes(tb.Table_id))
-                                                .map((table) => (
-                                                    <option key={table.Table_id} value={table.Table_id}>
-                                                        {table['Table-name']} ({t('form.seats')}: {table['Seating-Persons_Count']})
+                                            {reservationTableOptions
+                                                .filter((option) => !selectedTables.includes(option.id))
+                                                .map((option) => (
+                                                    <option key={option.id} value={option.id}>
+                                                        {option.label}
                                                     </option>
                                                 ))}
                                         </select>
@@ -1610,13 +1640,13 @@ const Reservations = () => {
                                     {selectedTables.length > 0 && (
                                         <div className="mt-2 flex flex-wrap gap-2">
                                             {selectedTables.map((tableId) => {
-                                                const table = allTables.find((tb) => tb.Table_id === tableId) || tables.find((tb) => tb.Table_id === tableId);
-                                                return table ? (
+                                                const tableOption = allReservationTableOptions.find((option) => option.id === String(tableId));
+                                                return tableOption ? (
                                                     <div
                                                         key={tableId}
                                                         className="bg-purple-100 px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5"
                                                     >
-                                                        <span>{table['Table-name']}</span>
+                                                        <span>{tableOption.label}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => removeTable(tableId)}

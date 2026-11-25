@@ -1,3 +1,5 @@
+import { formatCurrency } from './currencyUtils';
+
 const normalizeNumericInput = (value) => {
     let normalized = String(value ?? '').trim();
     if (!normalized) return null;
@@ -12,8 +14,16 @@ const normalizeNumericInput = (value) => {
     return normalized;
 };
 
-const parseTierAmount = (value, kind) => {
-    const normalized = normalizeNumericInput(value);
+export const parseTierAmount = (value, kind) => {
+    let normalized = String(value ?? '').trim();
+    if (kind === 'threshold') {
+        normalized = normalized
+            .replace(/\+$/, '')
+            .replace(/^\s*(?:[$€£¥]|[A-Za-z]{3})\s*/, '')
+            .replace(/\s*(?:[$€£¥]|[A-Za-z]{3})\s*$/, '')
+            .trim();
+    }
+    normalized = normalizeNumericInput(normalized);
     if (normalized === null) return null;
 
     const numberPattern = '([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))';
@@ -35,4 +45,10 @@ export const validateLoyaltyTierValues = ({ threshold, multiplier }) => {
         threshold: thresholdAmount !== null && thresholdAmount >= 0,
         multiplier: multiplierAmount !== null && multiplierAmount > 0
     };
+};
+
+export const formatLoyaltyThreshold = (value, currency) => {
+    const amount = parseTierAmount(value, 'threshold');
+    if (amount === null) return String(value ?? '');
+    return `${formatCurrency(amount, currency)}+`;
 };

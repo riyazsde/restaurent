@@ -5,10 +5,10 @@ const TIERS_STORAGE_KEY = 'loyalty_tiers_data';
 const HAPPY_HOUR_STORAGE_KEY = 'loyalty_happy_hour_data';
 
 const DEFAULT_TIERS = [
-    { id: 1, tier: 'Platinum', emoji: '💎', threshold: '$0.00+', multiplier: '1X', benefits: 'Free Birthday Drink', status: true },
-    { id: 2, tier: 'Gold', emoji: '🥇', threshold: '$250.00+', multiplier: '1.25X', benefits: '10% Off Entire Bill', status: true },
-    { id: 3, tier: 'Sliver', emoji: '🥈', threshold: '$750.00+', multiplier: '1.5X', benefits: '15% Off Entire Bill, Special Event', status: true },
-    { id: 4, tier: 'Bronze', emoji: '🥉', threshold: '$1,500.00+', multiplier: '2X', benefits: '15% Off Entire Bill, Priority Service', status: true },
+    { id: 1, tier: 'Platinum', emoji: '💎', threshold: '0', multiplier: '1X', benefits: 'Free Birthday Drink', status: true },
+    { id: 2, tier: 'Gold', emoji: '🥇', threshold: '250', multiplier: '1.25X', benefits: '10% Off Entire Bill', status: true },
+    { id: 3, tier: 'Sliver', emoji: '🥈', threshold: '750', multiplier: '1.5X', benefits: '15% Off Entire Bill, Special Event', status: true },
+    { id: 4, tier: 'Bronze', emoji: '🥉', threshold: '1500', multiplier: '2X', benefits: '15% Off Entire Bill, Priority Service', status: true },
 ];
 
 const DEFAULT_HAPPY_HOUR = {
@@ -88,7 +88,7 @@ class LoyaltyService {
             id: Date.now(),
             tier: data.tier || 'New Tier',
             emoji: data.emoji || this.getEmojiForTier(data.tier),
-            threshold: data.threshold || '$0.00+',
+            threshold: data.threshold || '0',
             multiplier: data.multiplier || '1X',
             benefits: data.benefits || '',
             status: data.status !== undefined ? Boolean(data.status) : true

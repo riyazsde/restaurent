@@ -1,4 +1,4 @@
-import { validateLoyaltyTierValues } from './loyaltyTierValidation';
+import { formatLoyaltyThreshold, validateLoyaltyTierValues } from './loyaltyTierValidation';
 
 describe('validateLoyaltyTierValues', () => {
     test.each([
@@ -11,5 +11,17 @@ describe('validateLoyaltyTierValues', () => {
         ['100', '-1X', { threshold: true, multiplier: false }]
     ])('validates threshold %s and multiplier %s', (threshold, multiplier, expected) => {
         expect(validateLoyaltyTierValues({ threshold, multiplier })).toEqual(expected);
+    });
+});
+
+describe('formatLoyaltyThreshold', () => {
+    it('formats legacy dollar thresholds using the configured XOF currency', () => {
+        expect(formatLoyaltyThreshold('$250.00+', 'XOF')).toBe('250 XOF+');
+        expect(formatLoyaltyThreshold('$1,500.00+', 'XOF')).toBe('1500 XOF+');
+    });
+
+    it('formats numeric thresholds using the configured currency', () => {
+        expect(formatLoyaltyThreshold('0', 'XOF')).toBe('0 XOF+');
+        expect(formatLoyaltyThreshold('250', 'EUR')).toBe('250.00 EUR+');
     });
 });

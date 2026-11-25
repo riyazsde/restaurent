@@ -94,6 +94,8 @@
         "selectFloor": "Sélectionner un étage",
         "selectTables": "Sélectionner des tables",
         "selectTable": "Table*",
+        "tableOption": "{{floor}} — {{table}} (n° {{id}}) ({{seats}} : {{capacity}})",
+        "floorFallback": "Étage {{id}}",
         "slot": "Créneau horaire",
         "title": "Titre de la réservation",
         "date": "Date*",
