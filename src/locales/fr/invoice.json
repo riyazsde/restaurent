@@ -16,6 +16,7 @@
     "invoiceId": "ID de facture",
     "tokens": "Jetons",
     "date": "Date",
+    "localTime": "Heure locale de l'appareil",
     "tax": "Taxe",
     "subtotal": "Sous-total",
     "serviceCharge": "Frais de service",

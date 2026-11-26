@@ -16,6 +16,7 @@
     "invoiceId": "Invoice ID",
     "tokens": "Tokens",
     "date": "Date",
+    "localTime": "Device local time",
     "tax": "Tax",
     "subtotal": "Subtotal",
     "serviceCharge": "Service Charge",

@@ -30,6 +30,8 @@ import {
     calculateCartTotals,
     buildPosOrderPayload,
     formatCurrency,
+    getVariantName,
+    getAddonName,
     getPosOrderErrorMessage
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
@@ -1413,6 +1415,10 @@ const RightPanelAll = ({
                         cartItems.map((item, index) => {
                             const { basePrice, variantPrice, addonPrice, totalPrice } = calculateItemPrices(item);
                             const itemName = item.itemDetails?.['item-name'] || item.itemDetails?.item_name || item.itemDetails?.Title || item.itemDetails?.Name || item.itemDetails?.name || item.item_name || item.name || 'Dish';
+                            const variantName = item.selectedVariants?.map(getVariantName).filter(Boolean).join(', ')
+                                || getVariantName(item.variantDetails);
+                            const addonName = item.selectedAddons?.map(getAddonName).filter(Boolean).join(', ')
+                                || getAddonName(item.addonDetails);
 
                             return (
                                 <div key={index} style={{ fontFamily: 'Manrope' }} className={`${index > 0 ? 'mt-4' : ''} relative border border-[#D95A82] rounded-2xl p-4 bg-white shadow-md`}>
@@ -1438,15 +1444,15 @@ const RightPanelAll = ({
                                                 {t('base', 'Base')}: {formatCurrency(basePrice, currency)}
                                             </p>
 
-                                            {variantPrice > 0 && (
+                                            {(variantName || item.variantDetails || item.item_Variants_id != null || variantPrice > 0) && (
                                                 <p className="text-[11px] text-gray-500 pl-2">
-                                                    + {t('variant', 'Variant')} ({item.selectedVariants ? item.selectedVariants.map(v => v.Variants).join(', ') : item.variantDetails?.item_Variants_id?.Variants}): {formatCurrency(variantPrice, currency)}
+                                                    + {t('variant', 'Variant')} ({variantName || t('variant', 'Variant')}): {formatCurrency(variantPrice, currency)}
                                                 </p>
                                             )}
 
-                                            {addonPrice > 0 && (
+                                            {(addonName || item.addonDetails || item.item_Addons_id != null || addonPrice > 0) && (
                                                 <p className="text-[11px] text-gray-500 pl-2">
-                                                    + {t('addon', 'Addon')} ({item.selectedAddons ? item.selectedAddons.map(a => a.Addons).join(', ') : item.addonDetails?.item_Addons_id?.Addons}): {formatCurrency(addonPrice, currency)}
+                                                    + {t('addon', 'Addon')} ({addonName || t('addon', 'Addon')}): {formatCurrency(addonPrice, currency)}
                                                 </p>
                                             )}
 
@@ -1670,12 +1676,10 @@ const RightPanelAll = ({
                                             <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1 mb-4">
                                                 {cartItems.map((item, index) => {
                                                     const { totalPrice, quantity } = calculateItemPrices(item);
-                                                    const addonNames = item.selectedAddons?.map(addon => addon.Addons).join(', ')
-                                                        || item.addonDetails?.item_Addons_id?.Addons
-                                                        || item.addonDetails?.Addons;
-                                                    const variantNames = item.selectedVariants?.map(variant => variant.Variants).join(', ')
-                                                        || item.variantDetails?.item_Variants_id?.Variants
-                                                        || item.variantDetails?.Variants;
+                                                    const addonNames = item.selectedAddons?.map(getAddonName).filter(Boolean).join(', ')
+                                                        || getAddonName(item.addonDetails);
+                                                    const variantNames = item.selectedVariants?.map(getVariantName).filter(Boolean).join(', ')
+                                                        || getVariantName(item.variantDetails);
 
                                                     return (
                                                         <div key={index} className="border-b border-gray-200 pb-3">
@@ -2178,8 +2182,8 @@ const RightPanelAll = ({
                                             {cartItems.map((item, idx) => {
                                                 const { totalPrice, quantity } = calculateItemPrices(item);
                                                 const itemName = item.itemDetails?.['item-name'] || item.itemDetails?.Title || item.itemDetails?.Name || item.itemDetails?.name || item.name || item.Item_name || `Item ${idx + 1}`;
-                                                const variantText = item.selectedVariants?.map(v => v.Variants).join(', ') || item.variantDetails?.item_Variants_id?.Variants || '';
-                                                const addonText = item.selectedAddons?.map(a => a.Addons).join(', ') || item.addonDetails?.item_Addons_id?.Addons || '';
+                                                const variantText = item.selectedVariants?.map(getVariantName).filter(Boolean).join(', ') || getVariantName(item.variantDetails);
+                                                const addonText = item.selectedAddons?.map(getAddonName).filter(Boolean).join(', ') || getAddonName(item.addonDetails);
 
                                                 return (
                                                     <div key={idx} className="py-1 text-[11px]">
@@ -2309,8 +2313,8 @@ const RightPanelAll = ({
                         {cartItems.map((item, idx) => {
                             const { totalPrice, quantity } = calculateItemPrices(item);
                             const itemName = item.itemDetails?.['item-name'] || item.itemDetails?.Title || item.itemDetails?.Name || item.itemDetails?.name || item.name || item.Item_name || `Item ${idx + 1}`;
-                            const variantText = item.selectedVariants?.map(v => v.Variants).join(', ') || item.variantDetails?.item_Variants_id?.Variants || '';
-                            const addonText = item.selectedAddons?.map(a => a.Addons).join(', ') || item.addonDetails?.item_Addons_id?.Addons || '';
+                            const variantText = item.selectedVariants?.map(getVariantName).filter(Boolean).join(', ') || getVariantName(item.variantDetails);
+                            const addonText = item.selectedAddons?.map(getAddonName).filter(Boolean).join(', ') || getAddonName(item.addonDetails);
 
                             return (
                                 <div key={idx} className="py-1 text-xs">

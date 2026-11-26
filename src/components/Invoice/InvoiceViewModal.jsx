@@ -12,6 +12,7 @@ import {
     getInvoiceCustomerName,
     isPlaceholderInvoiceCustomerLabel
 } from './invoiceCustomer';
+import { formatInvoiceDate } from './invoiceDate';
 
 const InvoiceViewModal = ({
     isOpen,
@@ -40,8 +41,8 @@ const InvoiceViewModal = ({
     const raw = invoice.rawItem || invoice;
     const invId = invoice.invoiceId || raw.Invoices_id || raw.invoice_id || raw.id || 'N/A';
     const orderId = raw.POS_Order_id || raw.order?.POS_Order_id || raw.order_id || invoice.tokens || 'N/A';
-    const rawDate = invoice.date || raw.Date || raw.invoice_date || raw.CreateAt || new Date().toISOString();
-    const formattedDate = !isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toLocaleString() : String(rawDate);
+    const rawDate = raw.Date || raw.date || raw.invoice_date || raw.CreateAt || invoice.date || new Date().toISOString();
+    const formattedDate = formatInvoiceDate(rawDate);
 
     const storeName = restaurantData?.store_name || restaurantData?.Name || 'Restaurant Clement';
     const storeAddress = restaurantData?.address || restaurantData?.Store_address || '';
@@ -152,6 +153,7 @@ const InvoiceViewModal = ({
                         <div>
                             <span className="text-gray-500 block">{t('table.date', 'Date & Time')}</span>
                             <span className="font-medium text-gray-800">{formattedDate}</span>
+                            <span className="text-[10px] text-gray-500 block">{t('table.localTime', 'Device local time')}</span>
                         </div>
                         <div>
                             <span className="text-gray-500 block">{t('table.deliveryType', 'Delivery / Dining')}</span>

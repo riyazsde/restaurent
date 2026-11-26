@@ -11,6 +11,7 @@ import { useRestaurant } from "../../hooks/queries/usePos";
 import { usePayments } from "../../hooks/queries/useInvoice";
 import invoiceService from "../../services/invoiceService";
 import { getInvoiceCustomerName } from "./invoiceCustomer";
+import { formatInvoiceDate } from "./invoiceDate";
 
 const ReservationsHeader = () => {
   const { t } = useTranslation("invoice");
@@ -55,16 +56,7 @@ const ReservationsHeader = () => {
   };
 
   const formatDate = (dateString) => {
-    if (!dateString) return "N/A";
-    const date = new Date(dateString);
-    return date.toLocaleString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      hour12: true,
-    });
+    return formatInvoiceDate(dateString, "en-US") || "N/A";
   };
 
   if (isLoading) {
@@ -260,6 +252,7 @@ const ReservationsHeader = () => {
                     </td>
                     <td className="px-4 py-2 border border-gray-300">
                       {formatDate(payment.Date || payment.CreateAt)}
+                      <span className="block text-xs text-gray-500">{t("table.localTime", "Device local time")}</span>
                     </td>
                     <td className="px-4 py-2 border border-gray-300">
                       {formatCurrency(payment.Total ?? payment.total_price ?? payment.Order_id?.Total, currency)}
@@ -341,6 +334,7 @@ const ReservationsHeader = () => {
                 <div>
                   <span className="font-medium">Date:</span>{" "}
                   {formatDate(payment.CreateAt)}
+                  <span className="ml-1 text-gray-500">({t("table.localTime", "Device local time")})</span>
                 </div>
                 <div>
                   <span className="font-medium">{t("table.total")}:</span>{" "}
@@ -507,6 +501,7 @@ const ReservationsHeader = () => {
                     <p className="font-semibold text-xs">
                       {formatDate(selectedPayment.CreateAt)}
                     </p>
+                    <p className="text-[10px] text-gray-500">{t("table.localTime", "Device local time")}</p>
                   </div>
                   <div className="bg-gray-50 p-2.5 rounded-lg">
                     <p className="text-xs text-gray-500 mb-1">Payment Type</p>

@@ -18,6 +18,7 @@ import useSearchStore from '../../store/searchStore';
 import { extractOrder } from '../FloorPlan/floorPlanPayment';
 import InvoiceViewModal from './InvoiceViewModal';
 import { getInvoiceCustomerName, getInvoiceOrderId } from './invoiceCustomer';
+import { formatInvoiceDate } from './invoiceDate';
 
 const INVOICES_PER_PAGE = 10;
 
@@ -62,9 +63,7 @@ const ReservationsHeader = () => {
         const invId = item.Invoices_id ?? item.invoice_id ?? item.invoiceId ?? item.id ?? item.PaymentByRestaurant_id ?? t('na');
         const tokenVal = item.Tokens ?? item.tokens ?? t('na');
         const rawDate = item.Date || item.date || item.CreateAt || item.createdAt;
-        const formattedDate = rawDate
-            ? (!isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toLocaleString() : String(rawDate))
-            : t('na');
+        const formattedDate = formatInvoiceDate(rawDate) || t('na');
         const itemCurrency = item.currency || currency;
         const rawTax = item.Tax ?? item.tax ?? item.Order_id?.Tax ?? 0;
         const rawSubtotal = item.SubTotal ?? item.subtotal ?? item.Order_id?.SubTotal ?? 0;
@@ -423,7 +422,10 @@ const ReservationsHeader = () => {
                                     >
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.invoiceId}</td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.tokens}</td>
-                                        <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.date}</td>
+                                        <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">
+                                            {row.date}
+                                            {row.date !== t('na') && <span className="block text-[10px] font-normal text-gray-500">{t('table.localTime', 'Device local time')}</span>}
+                                        </td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.tax}</td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.subtotal}</td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.serviceCharge}</td>
@@ -498,6 +500,7 @@ const ReservationsHeader = () => {
                                     </div>
                                     <div>
                                         <span className="font-medium">{t('table.date')}:</span> {row.date}
+                                        {row.date !== t('na') && <span className="ml-1 text-gray-500">({t('table.localTime', 'Device local time')})</span>}
                                     </div>
                                     <div>
                                         <span className="font-medium">{t('table.tax')}:</span> {row.tax}

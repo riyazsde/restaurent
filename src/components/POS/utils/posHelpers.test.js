@@ -2,12 +2,31 @@ import {
     buildPosOrderPayload,
     calculateCartTotals,
     calculateItemPrices,
+    getAddonName,
     getPosOrderErrorMessage,
     getVariantOptionId,
+    getVariantName,
     getVariantSurcharge
 } from './posHelpers';
 
 describe('POS bill and checkout amounts', () => {
+    test('resolves variant and add-on names from either root or populated relation fields', () => {
+        expect(getVariantName({
+            Variants: 'Regular Glass',
+            item_Variants_id: { item_Variants_id: 12 }
+        })).toBe('Regular Glass');
+        expect(getVariantName({
+            item_Variants_id: { Variants: 'Large' }
+        })).toBe('Large');
+        expect(getAddonName({
+            Addons: 'Extra Cheese',
+            item_Addons_id: { item_Addons_id: 24 }
+        })).toBe('Extra Cheese');
+        expect(getAddonName({
+            item_Addons_id: { Addons: 'Oat Milk' }
+        })).toBe('Oat Milk');
+    });
+
     const cartItems = [{
         item_id: 12,
         item_Quentry: 2,

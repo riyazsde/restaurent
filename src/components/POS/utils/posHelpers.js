@@ -66,6 +66,45 @@ export const getVariantOptionId = (variant) => {
     return variantReference ?? variant?.variant_id ?? variant?.Variants_id ?? null;
 };
 
+const getOptionName = (...values) => {
+    const name = values.find(value => typeof value === 'string' && value.trim());
+    return name ? name.trim() : '';
+};
+
+export const getVariantName = (variant) => getOptionName(
+    variant?.item_Variants_id?.Variants,
+    variant?.item_Variants_id?.variant_name,
+    variant?.item_Variants_id?.Variant_name,
+    variant?.item_Variants_id?.Name,
+    variant?.item_Variants_id?.name,
+    variant?.item_Variants_id?.item_Variants_id?.Variants,
+    variant?.Variants,
+    variant?.variant_name,
+    variant?.Variant_name,
+    variant?.Variant,
+    variant?.Name,
+    variant?.name,
+    variant?.Title,
+    variant?.title
+);
+
+export const getAddonName = (addon) => getOptionName(
+    addon?.item_Addons_id?.Addons,
+    addon?.item_Addons_id?.addon_name,
+    addon?.item_Addons_id?.Addon_name,
+    addon?.item_Addons_id?.Name,
+    addon?.item_Addons_id?.name,
+    addon?.item_Addons_id?.item_Addons_id?.Addons,
+    addon?.Addons,
+    addon?.addon_name,
+    addon?.Addon_name,
+    addon?.Addon,
+    addon?.Name,
+    addon?.name,
+    addon?.Title,
+    addon?.title
+);
+
 export const getVariantSurcharge = (variant) => {
     const configuredPrice =
         variant?.item_Variants_id?.prices

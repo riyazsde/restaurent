@@ -109,4 +109,39 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('QA RETEST1116')).toBeInTheDocument();
         expect(screen.queryByText('N/D')).not.toBeInTheDocument();
     });
+
+    it('labels invoice timestamps as device-local time and includes the timezone', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 77,
+                    rawItem: {
+                        Invoices_id: 77,
+                        POS_Order_id: 383,
+                        Date: '2026-11-16T09:57:55.000Z',
+                        items: [{ item_id: 1, item_name: 'Tea', line_total: 500 }],
+                        Total: 500
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('Device local time')).toBeInTheDocument();
+        expect(screen.getByText(formatExpectedLocalTime())).toBeInTheDocument();
+    });
 });
+
+const formatExpectedLocalTime = () => new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'short'
+}).format(new Date('2026-11-16T09:57:55.000Z'));

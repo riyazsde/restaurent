@@ -10,6 +10,8 @@ import {
     getImageUrl,
     formatCurrency,
     getVariantOptionId,
+    getVariantName,
+    getAddonName,
     getVariantSurcharge
 } from './utils/posHelpers';
 import { useSearchStore } from '../../store/searchStore';
@@ -496,7 +498,7 @@ const POS = () => {
                                                             checked={isSelected}
                                                             onChange={() => pos.setSelectedVariant(isSelected ? null : variantId)}
                                                         />
-                                                        {variant.item_Variants_id?.Variants} (+{formatCurrency(getVariantSurcharge(variant), pos.currency)})
+                                                        {getVariantName(variant) || t('variant', 'Variant')} (+{formatCurrency(getVariantSurcharge(variant), pos.currency)})
                                                     </label>
                                                 );
                                             })
@@ -526,7 +528,7 @@ const POS = () => {
                                                                 : addon.item_Addons_id?.item_Addons_id
                                                         )}
                                                     />
-                                                    {addon.item_Addons_id?.Addons} (+{formatCurrency(addon.Item_prices, pos.currency)})
+                                                    {getAddonName(addon) || t('addon', 'Addon')} (+{formatCurrency(addon.Item_prices ?? addon.price ?? addon.prices, pos.currency)})
                                                 </label>
                                             ))
                                         ) : (
