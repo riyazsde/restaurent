@@ -1,5 +1,3 @@
-import { calculateOrderItemsSubtotal } from '../FloorPlan/floorPlanPayment';
-
 const readAmount = (order, fields) => {
     for (const field of fields) {
         const value = order?.[field];
@@ -32,28 +30,64 @@ const PAYMENT_TOTAL_FIELDS = [
     'total_price'
 ];
 
-const hasItemPriceBreakdown = (item) => {
-    const hasBasePrice = readAmount(item, ['item_price', 'Item_price', 'itemPrice'])
-        !== null
-        || readAmount(item?.Item, ['item-price', 'item_price', 'Price', 'prices', 'price'])
-        !== null;
-    const hasVariantPrice = readAmount(item, ['variant_price', 'variantPrice'])
-        !== null
-        || readAmount(item?.Variant, ['Item_prices', 'prices', 'price'])
-        !== null
-        || readAmount(item?.item_Variants_id, ['Item_prices', 'prices', 'price'])
-        !== null
-        || item?.item_Variants_id == null;
-    const hasAddonPrice = readAmount(item, ['addon_price', 'addonPrice'])
-        !== null
-        || readAmount(item?.Addon, ['Item_prices', 'prices', 'price'])
-        !== null
-        || readAmount(item?.item_Addons_id, ['Item_prices', 'prices', 'price'])
-        !== null
-        || item?.item_Addons_id == null;
+const getItemPriceBreakdown = (item) => {
+    const basePrice = readAmount(item, ['item_price', 'Item_price', 'itemPrice'])
+        ?? readAmount(item?.Item, ['item-price', 'item_price', 'Price', 'prices', 'price']);
+    const variantPrice = readAmount(item, ['variant_price', 'variantPrice'])
+        ?? readAmount(item?.Variant, ['Item_prices', 'prices', 'price'])
+        ?? readAmount(item?.item_Variants_id, ['Item_prices', 'prices', 'price'])
+        ?? readAmount(item?.variantDetails, ['Item_prices', 'prices', 'price']);
+    const addonPrice = readAmount(item, ['addon_price', 'addonPrice'])
+        ?? readAmount(item?.Addon, ['Item_prices', 'prices', 'price'])
+        ?? readAmount(item?.item_Addons_id, ['Item_prices', 'prices', 'price'])
+        ?? readAmount(item?.addonDetails, ['Item_prices', 'prices', 'price']);
+    const hasVariant = variantPrice !== null || item?.item_Variants_id == null;
+    const hasAddon = addonPrice !== null || item?.item_Addons_id == null;
 
-    return hasBasePrice && hasVariantPrice && hasAddonPrice;
+    if (basePrice === null || !hasVariant || !hasAddon) return null;
+    return {
+        basePrice,
+        variantPrice: variantPrice ?? 0,
+        addonPrice: addonPrice ?? 0
+    };
 };
+
+const hasItemPriceBreakdown = (item) => getItemPriceBreakdown(item) !== null;
+
+export const getOrderItemSnapshotUnitPrice = (item) => {
+    const breakdown = getItemPriceBreakdown(item);
+    return breakdown
+        ? breakdown.basePrice + breakdown.variantPrice + breakdown.addonPrice
+        : null;
+};
+
+export const calculateOrderSnapshotSubtotal = (items = []) =>
+    Math.round(
+        items.reduce((sum, item) => {
+            const snapshotUnitPrice = getOrderItemSnapshotUnitPrice(item);
+            if (snapshotUnitPrice !== null) {
+                const rawQuantity = item?.item_Quentry ?? item?.quantity;
+                const quantity = rawQuantity === undefined || rawQuantity === null || rawQuantity === ''
+                    ? 1
+                    : Number(rawQuantity);
+                return sum + snapshotUnitPrice * (Number.isFinite(quantity) ? quantity : 1);
+            }
+
+            const lineTotal = readAmount(item, ['line_total', 'lineTotal']);
+            if (lineTotal !== null) return sum + lineTotal;
+
+            const unitPrice = readAmount(item, ['unit_price', 'unitPrice']);
+            if (unitPrice !== null) {
+                const rawQuantity = item?.item_Quentry ?? item?.quantity;
+                const quantity = rawQuantity === undefined || rawQuantity === null || rawQuantity === ''
+                    ? 1
+                    : Number(rawQuantity);
+                return sum + unitPrice * (Number.isFinite(quantity) ? quantity : 1);
+            }
+
+            return sum;
+        }, 0) * 100
+    ) / 100;
 
 export const getOrderTotalsCorrection = (order = {}) => {
     const items = Array.isArray(order.items) ? order.items : [];
@@ -64,7 +98,7 @@ export const getOrderTotalsCorrection = (order = {}) => {
         return null;
     }
 
-    const subtotal = calculateOrderItemsSubtotal(items);
+    const subtotal = calculateOrderSnapshotSubtotal(items);
     const tax = readAmount(order, ['Tax', 'tax', 'tax_amount']);
     if (subtotal <= 0 || tax === null) return null;
 
@@ -94,11 +128,16 @@ export const isStoredOrderTotalConsistent = (order, expectedTotal) => {
     return savedTotal !== null && Math.abs(savedTotal - expectedTotal) <= 0.01;
 };
 
+export const isStoredOrderSubtotalConsistent = (order, expectedSubtotal) => {
+    const savedSubtotal = readAmount(order, ['SubTotal', 'subtotal', 'sub_total', 'Sub_Total']);
+    return savedSubtotal !== null && Math.abs(savedSubtotal - expectedSubtotal) <= 0.01;
+};
+
 export const resolveOrderTotal = (order = {}) => {
     const subtotal = readAmount(order, ['SubTotal', 'subtotal', 'sub_total', 'Sub_Total']);
     const tax = readAmount(order, ['Tax', 'tax', 'tax_amount']);
     const items = Array.isArray(order.items) ? order.items : [];
-    const itemsSubtotal = calculateOrderItemsSubtotal(items);
+    const itemsSubtotal = calculateOrderSnapshotSubtotal(items);
     const savedTotal = readAmount(order, ORDER_TOTAL_FIELDS);
     const hasCompleteItemTotals = items.length > 0 && items.every((item) =>
         readAmount(item, ['line_total', 'lineTotal', 'unit_price', 'unitPrice']) !== null
@@ -129,4 +168,18 @@ export const resolveOrderTotal = (order = {}) => {
     if (itemsSubtotal > 0) return itemsSubtotal + (tax || 0);
     if (subtotal !== null) return subtotal + (tax || 0);
     return 0;
+};
+
+export const resolveOrderSubtotal = (order = {}) => {
+    const subtotal = readAmount(order, ['SubTotal', 'subtotal', 'sub_total', 'Sub_Total']);
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemsSubtotal = calculateOrderSnapshotSubtotal(items);
+    const hasCompleteItemTotals = items.length > 0 && items.every((item) =>
+        readAmount(item, ['line_total', 'lineTotal', 'unit_price', 'unitPrice']) !== null
+        || hasItemPriceBreakdown(item)
+    );
+
+    if (itemsSubtotal > 0 && hasCompleteItemTotals) return itemsSubtotal;
+    if (subtotal !== null) return subtotal;
+    return itemsSubtotal;
 };

@@ -1,6 +1,8 @@
 import {
     getOrderTotalsCorrection,
+    isStoredOrderSubtotalConsistent,
     isStoredOrderTotalConsistent,
+    resolveOrderSubtotal,
     resolveOrderTotal
 } from './orderTotals';
 
@@ -49,6 +51,16 @@ describe('resolveOrderTotal', () => {
             Total: 3910,
             Grand_Total: 3710
         }, 3910)).toBe(false);
+    });
+
+    test('verifies the corrected subtotal before a bill or payment uses stored totals', () => {
+        expect(isStoredOrderSubtotalConsistent({
+            SubTotal: 7500,
+            subtotal: 3750
+        }, 7500)).toBe(true);
+        expect(isStoredOrderSubtotalConsistent({
+            SubTotal: 3750
+        }, 7500)).toBe(false);
     });
 
     test('recalculates from item prices when the saved amount only contains tax', () => {
@@ -106,5 +118,32 @@ describe('resolveOrderTotal', () => {
             { Grand_Total: 6300 },
             6300
         )).toBe(true);
+    });
+
+    test('rebuilds stale saved totals from item components even when line totals omit variants', () => {
+        const order = {
+            SubTotal: 3750,
+            Tax: 375,
+            Total: 4125,
+            items: [{
+                item_Quentry: 1,
+                item_price: 3750,
+                variant_price: 3750,
+                addon_price: 0,
+                unit_price: 3750,
+                line_total: 3750,
+                item_Variants_id: 19
+            }]
+        };
+
+        expect(resolveOrderSubtotal(order)).toBe(7500);
+        expect(resolveOrderTotal(order)).toBe(7875);
+        expect(getOrderTotalsCorrection(order)).toEqual({
+            SubTotal: 7500,
+            Tax: 375,
+            Total: 7875,
+            Grand_Total: 7875,
+            total_amount: 7875
+        });
     });
 });

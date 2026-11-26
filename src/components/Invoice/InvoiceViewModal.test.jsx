@@ -37,4 +37,44 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getAllByText('N/A').length).toBeGreaterThan(0);
         expect(screen.getByText('Walk-in Guest')).toBeInTheDocument();
     });
+
+    it('reconciles an invoice from saved variant components instead of stale line totals', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 77,
+                    tokens: 383,
+                    rawItem: {
+                        POS_Order_id: 383,
+                        SubTotal: 3750,
+                        Tax: 375,
+                        Total: 4125,
+                        items: [{
+                            item_id: 25,
+                            item_name_snapshot: 'Fresh Lime Soda',
+                            item_Quentry: 1,
+                            item_price: 3750,
+                            variant_price: 3750,
+                            addon_price: 0,
+                            unit_price: 3750,
+                            line_total: 3750,
+                            item_Variants_id: 19,
+                            Variant: { Variants: 'Regular Glass' }
+                        }]
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('Variant: Regular Glass')).toBeInTheDocument();
+        expect(screen.getByText('Unit price: 7500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('Line total: 7500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('7500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('7875 XOF')).toBeInTheDocument();
+    });
 });

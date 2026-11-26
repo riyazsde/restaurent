@@ -1,5 +1,6 @@
 import { IMAGE_BASE_URL } from '../../../services/fileUploadService';
 import { roundCurrencyAmount } from '../../../utils/currencyUtils';
+import { normalizeDiningOption } from '../../../utils/diningOption';
 export { formatCurrency } from '../../../utils/currencyUtils';
 
 /**
@@ -225,6 +226,7 @@ export const buildPosOrderPayload = ({
 }) => {
     const customerId = selectedCustomer?.Customer_id || selectedCustomer?.id;
     const tableId = selectedTable?.table_id?.Table_id || selectedTable?.Table_id || selectedTable?.id;
+    const isDineIn = normalizeDiningOption(diningOption) === 'Dine in';
 
     const items = cartItems.map(item => {
         const { basePrice, variantPrice, addonPrice } = calculateItemPrices(item);
@@ -287,11 +289,11 @@ export const buildPosOrderPayload = ({
         payload.Customer_id = customerId;
     }
 
-    if (diningOption === 'Dine in' && tableId) {
+    if (isDineIn && tableId) {
         payload.Table_id = tableId;
     }
 
-    if (slot) {
+    if (isDineIn && slot) {
         payload.Restaurant_slot_id = slot._id;
         payload.Slot_Type = slot.slot_type;
         payload.Slot_Time = slot.time;

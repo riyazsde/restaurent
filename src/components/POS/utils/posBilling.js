@@ -30,9 +30,9 @@ export const buildGeneratedPosInvoicePreview = ({
         generatedInvoice.invoice_date ||
         generatedInvoice.CreateAt ||
         createdAt;
-    const items = Array.isArray(generatedInvoice.items) && generatedInvoice.items.length
-        ? generatedInvoice.items
-        : orderPayload.items;
+    const items = Array.isArray(orderPayload.items) && orderPayload.items.length
+        ? orderPayload.items
+        : generatedInvoice.items;
     const customerData = generatedInvoice.Customer || customer || null;
     const diningOption =
         generatedInvoice.Dining_Option ||
@@ -47,9 +47,9 @@ export const buildGeneratedPosInvoicePreview = ({
         ...(generatedInvoice.order || {}),
         POS_Order_id: orderId,
         items,
-        SubTotal: generatedInvoice.SubTotal ?? orderPayload.SubTotal,
-        Tax: generatedInvoice.Tax ?? orderPayload.Tax,
-        Total: generatedInvoice.Total ?? orderPayload.Total,
+        SubTotal: orderPayload.SubTotal ?? generatedInvoice.SubTotal,
+        Tax: orderPayload.Tax ?? generatedInvoice.Tax,
+        Total: orderPayload.Total ?? generatedInvoice.Total,
         Dining_Option: diningOption,
         Customer: customerData,
         ...(tableId !== undefined && tableId !== null ? { Table_id: tableId } : {}),
@@ -65,9 +65,9 @@ export const buildGeneratedPosInvoicePreview = ({
             orderId,
         POS_Order_id: orderId,
         Date: invoiceDate,
-        SubTotal: generatedInvoice.SubTotal ?? orderPayload.SubTotal,
-        Tax: generatedInvoice.Tax ?? orderPayload.Tax,
-        Total: generatedInvoice.Total ?? orderPayload.Total,
+        SubTotal: orderPayload.SubTotal ?? generatedInvoice.SubTotal,
+        Tax: orderPayload.Tax ?? generatedInvoice.Tax,
+        Total: orderPayload.Total ?? generatedInvoice.Total,
         Dining_Option: diningOption,
         Customer: customerData,
         ...(tableId !== undefined && tableId !== null ? { Table_id: tableId } : {}),

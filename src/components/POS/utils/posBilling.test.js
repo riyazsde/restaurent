@@ -43,4 +43,51 @@ describe('POS billing defaults and invoice preview', () => {
         expect(preview.rawItem).not.toHaveProperty('Customer_id');
         expect(preview.rawItem).not.toHaveProperty('Table_id');
     });
+
+    it('keeps the created order snapshot when generated invoice data is stale', () => {
+        const orderPayload = {
+            Dining_Option: 'Dine in',
+            items: [{
+                item_id: 25,
+                item_price: 3750,
+                variant_price: 3750,
+                addon_price: 0,
+                unit_price: 7500,
+                line_total: 7500
+            }],
+            SubTotal: 7500,
+            Tax: 375,
+            Total: 7875
+        };
+        const preview = buildGeneratedPosInvoicePreview({
+            invoiceResponse: {
+                success: true,
+                data: {
+                    Invoices_id: 77,
+                    items: [{ item_id: 25, item_price: 3750, line_total: 3750 }],
+                    SubTotal: 3750,
+                    Tax: 375,
+                    Total: 4125
+                }
+            },
+            orderId: 383,
+            orderPayload,
+            tableName: 'Table 1',
+            walkInLabel: 'Walk-in Customer',
+            noTableLabel: 'No table assigned'
+        });
+
+        expect(preview.rawItem).toMatchObject({
+            SubTotal: 7500,
+            Tax: 375,
+            Total: 7875,
+            items: orderPayload.items
+        });
+        expect(preview.rawItem.order).toMatchObject({
+            SubTotal: 7500,
+            Tax: 375,
+            Total: 7875,
+            items: orderPayload.items
+        });
+    });
 });

@@ -28,7 +28,9 @@ import { findPaymentOptionId } from '../../utils/paymentOptions';
 import { getOrderStatusKey, getPaymentStatusKey } from '../../utils/orderStatus';
 import {
     getOrderTotalsCorrection,
+    isStoredOrderSubtotalConsistent,
     isStoredOrderTotalConsistent,
+    resolveOrderSubtotal,
     resolveOrderTotal
 } from './orderTotals';
 import {
@@ -70,6 +72,25 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
 
         setDownloadingBill(true);
         try {
+            const totalsCorrection = getOrderTotalsCorrection(order);
+            if (totalsCorrection) {
+                const updateResponse = await posService.updateOrder({
+                    id: orderId,
+                    ...totalsCorrection
+                });
+                if (!updateResponse || updateResponse.success === false) {
+                    throw new Error(updateResponse?.message || t('messages.orderTotalSyncError'));
+                }
+
+                const refreshedOrder = extractOrder(await posService.getOrderById(orderId));
+                if (
+                    !isStoredOrderSubtotalConsistent(refreshedOrder, totalsCorrection.SubTotal)
+                    || !isStoredOrderTotalConsistent(refreshedOrder, totalsCorrection.Total)
+                ) {
+                    throw new Error(t('messages.orderTotalSyncError'));
+                }
+            }
+
             const pdfBlob = await posService.getOrderPdf(orderId);
             if (!(pdfBlob instanceof Blob) || pdfBlob.size === 0) {
                 throw new Error('The order PDF response was empty or invalid.');
@@ -243,7 +264,10 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
                 }
 
                 const refreshedOrder = extractOrder(await posService.getOrderById(orderId));
-                if (!isStoredOrderTotalConsistent(refreshedOrder, totalsCorrection.Total)) {
+                if (
+                    !isStoredOrderSubtotalConsistent(refreshedOrder, totalsCorrection.SubTotal)
+                    || !isStoredOrderTotalConsistent(refreshedOrder, totalsCorrection.Total)
+                ) {
                     throw new Error(t('messages.orderTotalSyncError'));
                 }
             } catch (error) {
@@ -387,7 +411,7 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
 
     const total = resolveOrderTotal(order);
     const tax = order?.Tax || 0;
-    const subtotal = order?.SubTotal || 0;
+    const subtotal = resolveOrderSubtotal(order);
     useEffect(() => {
         const handler = (e) => {
             if (menuRef.current && !menuRef.current.contains(e.target)) {

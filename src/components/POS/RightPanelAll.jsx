@@ -19,8 +19,10 @@ import { useKitchenStations, useSendToKitchen } from '../../hooks/queries/useKit
 import posService from '../../services/posService';
 import { clearPosOrderRequest, preparePosOrderRequest } from './utils/posDraftStorage';
 import Dropdown from '../common/Dropdown';
+import PosTablePicker from './PosTablePicker';
 import { useTranslation } from 'react-i18next';
 import { useDragScroll } from './hooks/useDragScroll';
+import { normalizeDiningOption } from '../../utils/diningOption';
 import {
     formatReceiptDate,
     validatePhoneNumber as helperValidatePhone,
@@ -209,6 +211,7 @@ const RightPanelAll = ({
     handleDiningOptionSelect: handleDiningOptionSelectProp,
     selectedTable: selectedTableProp,
     tables: tablesProp,
+    floors: floorsProp,
     showTableSelection: showTableSelectionProp,
     setShowTableSelection: setShowTableSelectionProp,
     handleTableSelect: handleTableSelectProp,
@@ -726,6 +729,10 @@ const RightPanelAll = ({
     };
 
     const handleOptionClick = (type) => {
+        if (normalizeDiningOption(type) !== 'Dine in') {
+            if (setSelectedSlotProp) setSelectedSlotProp(null);
+            if (!useNewProps) setSelectedTable(null);
+        }
         if (useNewProps && handleDiningOptionSelectProp) {
             handleDiningOptionSelectProp(type);
         } else if (onDiningTypeSelect) {
@@ -777,7 +784,7 @@ const RightPanelAll = ({
                 restaurantId: undefined,
                 kitchenId: kitchenData?.Kitchen_id || kitchenData?.[0]?.Kitchen_id || 1,
                 taxAmount: useNewProps ? taxAmountProp : calculateTax(),
-                slot: table ? selectedSlot : null,
+                slot: normalizeDiningOption(dining) === 'Dine in' && table ? selectedSlot : null,
                 currency,
             });
             const orderRequest = preparePosOrderRequest(orderPayload);
@@ -1157,6 +1164,7 @@ const RightPanelAll = ({
     const billDate = formatReceiptDate(paymentReceipt?.CreateAt || new Date().toISOString());
     const activeTableObj = useNewProps ? selectedTableProp : selectedTable;
     const effectiveDiningOption = getActiveDiningOption();
+    const showTableSlotControls = normalizeDiningOption(effectiveDiningOption) === 'Dine in';
     const tableDisplay = (typeof activeTableObj === 'string' ? activeTableObj : (
         activeTableObj?.table_id?.['Table-code']
         || activeTableObj?.table_id?.['Table-name']
@@ -1352,62 +1360,52 @@ const RightPanelAll = ({
                             />
                         </div>
 
-                        <div className="mb-3 relative">
-                            <Dropdown
-                                options={useNewProps ? tablesProp : tables}
-                                value={useNewProps ? selectedTableProp : selectedTable}
-                                onChange={(table) => {
-                                    if (useNewProps && handleTableSelectProp) {
-                                        handleTableSelectProp(table);
-                                    } else {
-                                        setSelectedTable(table);
-                                    }
+                        {showTableSlotControls && (
+                            <>
+                                <div className="mb-3 relative">
+                                    <PosTablePicker
+                                        tables={useNewProps ? tablesProp : tables}
+                                        floors={floorsProp}
+                                        value={useNewProps ? selectedTableProp : selectedTable}
+                                        onChange={(table) => {
+                                            if (useNewProps && handleTableSelectProp) {
+                                                handleTableSelectProp(table);
+                                            } else {
+                                                setSelectedTable(table);
+                                            }
 
-                                    const currentCust = useNewProps ? selectedCustomerProp : selectedCustomer;
-                                    const newTableId = table?.table_id?.Table_id || table?.Table_id || table?.id;
-                                    if (currentCust && (currentCust.Customer_id || currentCust.id) && newTableId) {
-                                        updateCustomerMutation.mutateAsync({
-                                            id: currentCust.Customer_id || currentCust.id,
-                                            Customer_id: currentCust.Customer_id || currentCust.id,
-                                            phone: currentCust.phone,
-                                            Name: currentCust.Name,
-                                            DOB: currentCust.DOB ? currentCust.DOB.split('T')[0] : undefined,
-                                            Table_id: parseInt(newTableId, 10),
-                                            Notes: currentCust.Notes || '',
-                                            Customer_type_id: currentCust.Customer_type_id || 1,
-                                            Status: currentCust.Status !== undefined ? currentCust.Status : true
-                                        }).catch(err => console.warn('Could not sync customer table in API:', err));
-                                    }
-                                }}
-                                onOpenChange={(open) => {
-                                    if (open && useNewProps && setShowCustomerDropdownProp) setShowCustomerDropdownProp(false);
-                                }}
-                                placeholder={t('selectTable', 'Select Table')}
-                                displayKey={(table) => {
-                                    if (!table) return '';
-                                    if (typeof table === 'string' || typeof table === 'number') return String(table);
-                                    if (table.table_id && typeof table.table_id === 'object') {
-                                        const code = table.table_id['Table-code'] || table.table_id['Table-name'] || table.table_id.table_name || `Table ${table.table_id.Table_id || ''}`;
-                                        const floor = table.floor_id?.Floor_Name || table.Floor_Name;
-                                        return floor ? `${code} - ${floor}` : code;
-                                    }
-                                    const code = table['Table-code'] || table['Table-name'] || table.table_name || table.table_number || (table.Table_No ? `Table ${table.Table_No}` : null) || `Table ${table.Table_id || table.table_id || table.id || ''}`;
-                                    const floor = table.floor_id?.Floor_Name || table.Floor_Name;
-                                    return floor ? `${code} - ${floor}` : code;
-                                }}
-                                ariaLabel="Select Table"
-                            />
-                        </div>
+                                            const currentCust = useNewProps ? selectedCustomerProp : selectedCustomer;
+                                            const newTableId = table?.table_id?.Table_id || table?.Table_id || table?.id;
+                                            if (currentCust && (currentCust.Customer_id || currentCust.id) && newTableId) {
+                                                updateCustomerMutation.mutateAsync({
+                                                    id: currentCust.Customer_id || currentCust.id,
+                                                    Customer_id: currentCust.Customer_id || currentCust.id,
+                                                    phone: currentCust.phone,
+                                                    Name: currentCust.Name,
+                                                    DOB: currentCust.DOB ? currentCust.DOB.split('T')[0] : undefined,
+                                                    Table_id: parseInt(newTableId, 10),
+                                                    Notes: currentCust.Notes || '',
+                                                    Customer_type_id: currentCust.Customer_type_id || 1,
+                                                    Status: currentCust.Status !== undefined ? currentCust.Status : true
+                                                }).catch(err => console.warn('Could not sync customer table in API:', err));
+                                            }
+                                        }}
+                                        onOpenChange={(open) => {
+                                            if (open && useNewProps && setShowCustomerDropdownProp) setShowCustomerDropdownProp(false);
+                                        }}
+                                    />
+                                </div>
 
-                        {/* -------------------- Time slot picker (replaces duplicate dropdown) -------------------- */}
-                        <SlotPicker
-                            response={slotsResponse}
-                            loading={slotsLoading}
-                            error={slotsError}
-                            tableId={activeTableId}
-                            selectedSlot={selectedSlot}
-                            onSelectSlot={setSelectedSlot}
-                        />
+                                <SlotPicker
+                                    response={slotsResponse}
+                                    loading={slotsLoading}
+                                    error={slotsError}
+                                    tableId={activeTableId}
+                                    selectedSlot={selectedSlot}
+                                    onSelectSlot={setSelectedSlot}
+                                />
+                            </>
+                        )}
                     </div>
                 </div>
                 <div ref={scrollRef} className="flex-1 min-h-[160px] max-h-[360px] overflow-y-auto hide-scrollbar mt-4 px-4 pb-4">

@@ -40,6 +40,12 @@ import {
     isTerminalFinalStatus
 } from '../../../utils/terminalStatus';
 import { validateCashSplitPayments } from '../../../utils/posSplitPayment';
+import {
+    getMobileMoneyAccountId,
+    getMobileMoneyProviderConfig,
+    getMobileMoneyProviderStatus,
+    MOBILE_MONEY_PROVIDERS
+} from '../../../utils/mobileMoneyProviders';
 
 export default function PosCheckoutModal({
     isOpen,
@@ -60,7 +66,11 @@ export default function PosCheckoutModal({
 
     // Devices & Merchant Accounts
     const { data: allDevices = [], isLoading: isLoadingDevices } = useDevices();
-    const { data: merchantConfigs = [] } = useMerchantPaymentConfigs();
+    const {
+        data: merchantConfigs = [],
+        isLoading: isLoadingMerchantConfigs,
+        isError: isMerchantConfigsError
+    } = useMerchantPaymentConfigs();
     // Mutations
     const startTerminalMutation = useStartTerminalPayment();
     const startMobileMoneyMutation = useStartMobileMoneyPayment();
@@ -242,20 +252,40 @@ export default function PosCheckoutModal({
     // -------------------------------------------------------------
     // MOBILE MONEY (MOMO) STATE
     // -------------------------------------------------------------
-    const momoConfigs = useMemo(() => {
-        return merchantConfigs.filter(
-            (c) => (c.provider || c.Provider || '').toUpperCase() !== 'ACQUIRING_BANK' && c.enabled !== false
-        );
-    }, [merchantConfigs]);
-
-    const [selectedMomoProvider, setSelectedMomoProvider] = useState(
-        momoConfigs[0]?.provider || 'MTN_MOMO'
+    const momoProviderOptions = useMemo(
+        () => MOBILE_MONEY_PROVIDERS.map((provider) => {
+            const config = getMobileMoneyProviderConfig(merchantConfigs, provider);
+            return {
+                provider,
+                config,
+                status: isLoadingMerchantConfigs
+                    ? 'loading'
+                    : isMerchantConfigsError
+                    ? 'unavailable'
+                    : getMobileMoneyProviderStatus(config)
+            };
+        }),
+        [merchantConfigs, isLoadingMerchantConfigs, isMerchantConfigsError]
     );
+    const availableMomoProviders = useMemo(
+        () => momoProviderOptions
+            .filter((option) => option.status === 'active')
+            .map((option) => option.provider),
+        [momoProviderOptions]
+    );
+    const [selectedMomoProvider, setSelectedMomoProvider] = useState('');
     const [customerPhone, setCustomerPhone] = useState(customer?.phone || '');
     const [momoActive, setMomoActive] = useState(false);
     const [momoCountdown, setMomoCountdown] = useState(120);
     const [momoErrorMessage, setMomoErrorMessage] = useState(null);
     const momoIntervalRef = useRef(null);
+    const selectedMomoConfig = getMobileMoneyProviderConfig(merchantConfigs, selectedMomoProvider);
+
+    useEffect(() => {
+        if (selectedMomoProvider && !availableMomoProviders.includes(selectedMomoProvider)) {
+            setSelectedMomoProvider('');
+        }
+    }, [availableMomoProviders, selectedMomoProvider]);
 
     useEffect(() => {
         if (customer?.phone && !customerPhone) {
@@ -317,10 +347,12 @@ export default function PosCheckoutModal({
             return;
         }
 
-        const activeMomo = momoConfigs.find(
-            (c) => (c.provider || '').toUpperCase() === selectedMomoProvider.toUpperCase()
-        );
-        const merchantAccountId = activeMomo?.merchant_account_id || `${selectedMomoProvider}-WALLET-001`;
+        const activeMomo = getMobileMoneyProviderConfig(merchantConfigs, selectedMomoProvider);
+        const merchantAccountId = getMobileMoneyAccountId(activeMomo);
+        if (getMobileMoneyProviderStatus(activeMomo) !== 'active' || !merchantAccountId) {
+            toast.error(t('checkoutModal.momoProviderUnavailable', 'Select a configured and enabled Mobile Money provider'));
+            return;
+        }
         const merchantReference = `momo-order-${orderId}-${Date.now()}`;
 
         setMomoErrorMessage(null);
@@ -982,28 +1014,46 @@ export default function PosCheckoutModal({
                                             {t('checkoutModal.selectMomoProvider', 'Mobile Money Provider')}
                                         </label>
                                         <div className="grid grid-cols-2 gap-2.5">
-                                            {['MTN_MOMO', 'ORANGE_MONEY', 'MOOV_MONEY', 'WAVE'].map((prov) => {
-                                                const isConfigured = momoConfigs.some((c) => (c.provider || '').toUpperCase() === prov);
+                                            {momoProviderOptions.map(({ provider: prov, status }) => {
+                                                const isConfigured = status === 'active';
                                                 const isSelected = selectedMomoProvider === prov;
+                                                const statusLabel = status === 'active'
+                                                    ? t('checkoutModal.momoConfigured', 'Configured')
+                                                    : status === 'disabled'
+                                                    ? t('checkoutModal.momoDisabled', 'Disabled')
+                                                    : status === 'loading'
+                                                    ? t('checkoutModal.checkingMomoAvailability', 'Checking availability')
+                                                    : status === 'unavailable'
+                                                    ? t('checkoutModal.momoUnavailable', 'Unavailable')
+                                                    : t('checkoutModal.momoNotConfigured', 'Not configured');
 
                                                 return (
                                                     <button
                                                         key={prov}
                                                         type="button"
                                                         onClick={() => setSelectedMomoProvider(prov)}
-                                                        className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
+                                                        disabled={!isConfigured}
+                                                        aria-pressed={isSelected}
+                                                        className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all ${
                                                             isSelected
                                                                 ? 'border-emerald-600 bg-emerald-50/50'
                                                                 : 'border-gray-200 hover:border-gray-300'
-                                                        }`}
+                                                        } ${isConfigured ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed hover:border-gray-200'}`}
                                                     >
                                                         <div>
                                                             <p className="text-xs font-bold text-gray-900">
                                                                 {prov.replace('_', ' ')}
                                                             </p>
-                                                            <span className="text-[10px] text-gray-400 font-mono">
-                                                                {isConfigured ? t('common:active', 'Active') : t('checkoutModal.defaultConfig', 'Default')}
-                                                            </span>
+                                                            <div className="flex items-center gap-2 mt-1">
+                                                                <span className={`text-[10px] font-medium ${isConfigured ? 'text-emerald-700' : 'text-gray-500'}`}>
+                                                                    {statusLabel}
+                                                                </span>
+                                                                {isSelected && (
+                                                                    <span className="text-[10px] font-semibold text-emerald-800">
+                                                                        {t('checkoutModal.selected', 'Selected')}
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </div>
                                                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
                                                             isSelected ? 'border-emerald-600' : 'border-gray-300'
@@ -1014,6 +1064,21 @@ export default function PosCheckoutModal({
                                                 );
                                             })}
                                         </div>
+                                        {isLoadingMerchantConfigs && (
+                                            <p role="status" className="mt-2 text-xs text-gray-600">
+                                                {t('checkoutModal.checkingMomoAvailability', 'Checking Mobile Money availability...')}
+                                            </p>
+                                        )}
+                                        {isMerchantConfigsError && (
+                                            <p role="alert" className="mt-2 text-xs text-red-700">
+                                                {t('checkoutModal.momoConfigLoadError', 'Unable to verify Mobile Money configuration. Try again before collecting payment.')}
+                                            </p>
+                                        )}
+                                        {!isLoadingMerchantConfigs && !isMerchantConfigsError && availableMomoProviders.length === 0 && (
+                                            <p role="status" className="mt-2 text-xs text-amber-800">
+                                                {t('checkoutModal.noConfiguredMomoProviders', 'No Mobile Money provider is configured and enabled. Configure a provider before entering payment details.')}
+                                            </p>
+                                        )}
                                     </div>
 
                                     {/* Customer Phone Input */}
@@ -1027,6 +1092,7 @@ export default function PosCheckoutModal({
                                             placeholder="e.g. +225 07 00 00 00 00"
                                             value={customerPhone}
                                             onChange={(e) => setCustomerPhone(e.target.value)}
+                                            disabled={!selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active'}
                                             className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-poppins"
                                         />
                                         <p className="text-[11px] text-gray-400 mt-1">
@@ -1034,10 +1100,28 @@ export default function PosCheckoutModal({
                                         </p>
                                     </div>
 
+                                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3" aria-live="polite">
+                                        <p className="text-xs font-semibold text-emerald-900">
+                                            {t('checkoutModal.momoRequestSummary', 'Payment request summary')}
+                                        </p>
+                                        <dl className="mt-2 grid grid-cols-2 gap-y-1 text-xs">
+                                            <dt className="text-gray-600">{t('checkoutModal.selectMomoProvider', 'Mobile Money Provider')}</dt>
+                                            <dd className="text-right font-semibold text-gray-900">
+                                                {selectedMomoProvider
+                                                    ? selectedMomoProvider.replace('_', ' ')
+                                                    : t('checkoutModal.chooseMomoProvider', 'Choose a configured provider')}
+                                            </dd>
+                                            <dt className="text-gray-600">{t('checkoutModal.amountDue', 'Amount Due')}</dt>
+                                            <dd className="text-right font-semibold text-gray-900">{formatCurrency(normalizedOrderTotal, currency)}</dd>
+                                            <dt className="text-gray-600">{t('checkoutModal.customerPhone', 'Customer Wallet Phone Number')}</dt>
+                                            <dd className="text-right font-semibold text-gray-900">{customerPhone.trim() || t('checkoutModal.phoneNotEntered', 'Not entered')}</dd>
+                                        </dl>
+                                    </div>
+
                                     <button
                                         type="button"
                                         onClick={handleStartMobileMoney}
-                                        disabled={startMobileMoneyMutation.isPending || !customerPhone.trim()}
+                                        disabled={startMobileMoneyMutation.isPending || !customerPhone.trim() || !selectedMomoProvider || !selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active'}
                                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {startMobileMoneyMutation.isPending ? (

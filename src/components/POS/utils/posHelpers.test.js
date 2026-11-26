@@ -68,6 +68,21 @@ describe('POS bill and checkout amounts', () => {
         expect(payload.items).toHaveLength(1);
     });
 
+    test('omits table and slot data from takeaway orders even if stale selections exist', () => {
+        const payload = buildPosOrderPayload({
+            cartItems,
+            diningOption: 'Take away',
+            selectedTable: { Table_id: 9 },
+            slot: { _id: 'slot-1', slot_type: 'lunch', time: '12:00 - 13:00' },
+            kitchenId: 1
+        });
+
+        expect(payload).not.toHaveProperty('Table_id');
+        expect(payload).not.toHaveProperty('Restaurant_slot_id');
+        expect(payload).not.toHaveProperty('Slot_Type');
+        expect(payload).not.toHaveProperty('Slot_Time');
+    });
+
     test('calculates the full POS amount due from base, variant, add-on, and configured tax', () => {
         const orderItems = [{
             item_id: 24,

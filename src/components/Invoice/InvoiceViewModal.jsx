@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { FiX, FiPrinter, FiDownload } from 'react-icons/fi';
 import { formatCurrency } from '../../utils/currencyUtils';
 import { useMenuItems } from '../../hooks/queries/useMenuItems';
+import {
+    getOrderItemSnapshotUnitPrice,
+    resolveOrderSubtotal,
+    resolveOrderTotal
+} from '../Orders/orderTotals';
 
 const InvoiceViewModal = ({
     isOpen,
@@ -59,7 +64,17 @@ const InvoiceViewModal = ({
     const rawSubtotal = raw.SubTotal ?? raw.subtotal ?? raw.order?.SubTotal ?? 0;
     const rawTax = raw.Tax ?? raw.tax ?? raw.order?.Tax ?? 0;
     const rawServiceCharge = raw.Service_Charge ?? raw.serviceCharge ?? raw.service_charge ?? 0;
-    const rawTotal = raw.Total ?? raw.total_price ?? raw.total ?? raw.order?.Total ?? 0;
+    const rawTotal = raw.Total ?? raw.total_price ?? raw.total ?? raw.order?.Total ?? raw.Grand_Total ?? 0;
+    const billingOrder = {
+        ...raw.order,
+        ...raw,
+        items: itemsList,
+        SubTotal: rawSubtotal,
+        Tax: rawTax,
+        Total: rawTotal
+    };
+    const displayedSubtotal = resolveOrderSubtotal(billingOrder);
+    const displayedTotal = resolveOrderTotal(billingOrder);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print:p-0 print:bg-white print:static print:z-auto">
@@ -162,9 +177,28 @@ const InvoiceViewModal = ({
                                         return Number.isFinite(amount) ? { amount, found: value !== undefined } : { amount: 0, found: false };
                                     };
                                     const basePrice = readAmount(it.item_price, it.itemPrice, rawDetails.item_price, rawDetails.itemPrice);
-                                    const variantPrice = readAmount(it.variant_price, it.variantPrice);
-                                    const addonPrice = readAmount(it.addon_price, it.addonPrice);
+                                    const variantPrice = readAmount(
+                                        it.variant_price,
+                                        it.variantPrice,
+                                        it.Variant?.Item_prices,
+                                        it.Variant?.prices,
+                                        it.item_Variants_id?.Item_prices,
+                                        it.item_Variants_id?.prices,
+                                        it.variantDetails?.Item_prices,
+                                        it.variantDetails?.prices
+                                    );
+                                    const addonPrice = readAmount(
+                                        it.addon_price,
+                                        it.addonPrice,
+                                        it.Addon?.Item_prices,
+                                        it.Addon?.prices,
+                                        it.item_Addons_id?.Item_prices,
+                                        it.item_Addons_id?.prices,
+                                        it.addonDetails?.Item_prices,
+                                        it.addonDetails?.prices
+                                    );
                                     const savedUnitPrice = readAmount(it.unit_price, it.unitPrice, it.price);
+                                    const snapshotUnitPrice = getOrderItemSnapshotUnitPrice(it);
                                     const catalogUnitPrice = readAmount(
                                         rawDetails.Price,
                                         rawDetails['item-price'],
@@ -175,14 +209,18 @@ const InvoiceViewModal = ({
                                         catalogItem?.prices,
                                         catalogItem?.price
                                     );
-                                    const unitPrice = savedUnitPrice.found
-                                        ? savedUnitPrice
+                                    const unitPrice = snapshotUnitPrice !== null
+                                        ? { amount: snapshotUnitPrice, found: true }
+                                        : savedUnitPrice.found
+                                            ? savedUnitPrice
                                         : basePrice.found
                                             ? { amount: basePrice.amount + variantPrice.amount + addonPrice.amount, found: true }
                                             : catalogUnitPrice;
                                     const savedLineTotal = readAmount(it.line_total, it.lineTotal, it.total_price, it.Total_price);
-                                    const lineTotal = savedLineTotal.found
-                                        ? savedLineTotal
+                                    const lineTotal = snapshotUnitPrice !== null
+                                        ? { amount: snapshotUnitPrice * qty, found: true }
+                                        : savedLineTotal.found
+                                            ? savedLineTotal
                                         : unitPrice.found
                                             ? { amount: unitPrice.amount * qty, found: true }
                                             : { amount: 0, found: false };
@@ -218,7 +256,7 @@ const InvoiceViewModal = ({
                     <div className="border-t-2 border-dashed border-gray-300 pt-3 space-y-1.5 text-xs">
                         <div className="flex justify-between text-gray-600">
                             <span>{t('table.subtotal', 'Subtotal')}</span>
-                            <span className="font-medium">{formatCurrency(rawSubtotal, currency)}</span>
+                            <span className="font-medium">{formatCurrency(displayedSubtotal, currency)}</span>
                         </div>
                         <div className="flex justify-between text-gray-600">
                             <span>{t('table.tax', 'Tax')}</span>
@@ -232,7 +270,7 @@ const InvoiceViewModal = ({
                         )}
                         <div className="flex justify-between text-sm font-bold text-gray-900 border-t border-gray-200 pt-2 mt-1">
                             <span>{t('table.total', 'Total Amount')}</span>
-                            <span className="text-base text-[#8200DB]">{formatCurrency(rawTotal, currency)}</span>
+                            <span className="text-base text-[#8200DB]">{formatCurrency(displayedTotal, currency)}</span>
                         </div>
                     </div>
 
