@@ -15,7 +15,9 @@ import posService from '../../services/posService';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { formatCurrency, resolveCurrencySymbol } from '../../utils/currencyUtils';
 import useSearchStore from '../../store/searchStore';
+import { extractOrder } from '../FloorPlan/floorPlanPayment';
 import InvoiceViewModal from './InvoiceViewModal';
+import { getInvoiceCustomerName, getInvoiceOrderId } from './invoiceCustomer';
 
 const INVOICES_PER_PAGE = 10;
 
@@ -69,7 +71,7 @@ const ReservationsHeader = () => {
         const rawServiceCharge = item.Service_Charge ?? item.serviceCharge ?? item.ServiceCharge ?? 0;
         const rawTotal = item.Total ?? item.total_price ?? item.total ?? item.Order_id?.Total ?? 0;
         const delivery = item.Delivery_Type || item.deliveryType || item.Dining_Option || item.Order_id?.Dining_Option || t('na');
-        const custType = item.Customer_Type || item.customerType || t('na');
+        const custType = getInvoiceCustomerName(item) || item.Customer_Type || item.customerType || t('na');
         const tableVal = item.Table_name || item.table || item.Table?.['Table-name'] || item.Table?.Table_name || (item.Table_id ? `Table ${item.Table_id}` : (item.Order_id?.Table_id ? `Table ${item.Order_id.Table_id}` : t('na')));
 
         return {
@@ -112,39 +114,65 @@ const ReservationsHeader = () => {
 
         const raw = row?.rawItem || row;
         const invId = raw?.Invoices_id ?? raw?.invoice_id ?? raw?.id ?? row?.invoiceId;
-        const orderId = raw?.POS_Order_id || raw?.order?.POS_Order_id || raw?.Order_id || raw?.order_id;
+        const orderId = getInvoiceOrderId(raw);
 
-        // If items are not already attached, fetch details in background to populate line items
-        const hasItems = (Array.isArray(raw?.items) && raw.items.length > 0) || (Array.isArray(raw?.order?.items) && raw.order.items.length > 0);
-        if (!hasItems) {
-            try {
-                if (invId && /^\d+$/.test(String(invId))) {
+        const hasItems = [
+            raw?.items,
+            raw?.order?.items,
+            raw?.order?.order_items,
+            raw?.Order_id?.items,
+            raw?.Order_id?.order_items,
+            raw?.order_items
+        ].some(items => Array.isArray(items) && items.length > 0);
+        const hasCustomer = Boolean(getInvoiceCustomerName(raw));
+        if (!hasItems || !hasCustomer) {
+            let invoiceSnapshot = raw;
+            if (invId && /^\d+$/.test(String(invId))) {
+                try {
                     const res = await invoiceService.getInvoiceById(invId);
                     const fetchedInvoice = res?.data || res;
-                    if (fetchedInvoice && (fetchedInvoice.items || fetchedInvoice.order)) {
+                    if (fetchedInvoice && typeof fetchedInvoice === 'object') {
+                        invoiceSnapshot = { ...invoiceSnapshot, ...fetchedInvoice };
                         setSelectedInvoice(prev => ({
                             ...prev,
-                            rawItem: { ...raw, ...fetchedInvoice }
+                            rawItem: invoiceSnapshot
                         }));
-                        return;
                     }
+                } catch (error) {
+                    console.warn('Unable to fetch saved invoice details:', error);
                 }
-                if (orderId && /^\d+$/.test(String(orderId))) {
-                    const orderRes = await posService.getOrderById(orderId);
-                    const fetchedOrder = orderRes?.data || orderRes;
+            }
+
+            const hasOrderItems = [
+                invoiceSnapshot?.items,
+                invoiceSnapshot?.order?.items,
+                invoiceSnapshot?.order?.order_items,
+                invoiceSnapshot?.Order_id?.items,
+                invoiceSnapshot?.Order_id?.order_items,
+                invoiceSnapshot?.order_items
+            ].some(items => Array.isArray(items) && items.length > 0);
+            const hasOrderCustomer = Boolean(getInvoiceCustomerName(invoiceSnapshot));
+            if (orderId && /^\d+$/.test(String(orderId)) && (!hasOrderItems || !hasOrderCustomer)) {
+                try {
+                    const orderResponse = await posService.getOrderById(orderId);
+                    const fetchedOrder = extractOrder(orderResponse) || extractOrder(orderResponse?.data);
                     if (fetchedOrder) {
                         setSelectedInvoice(prev => ({
                             ...prev,
                             rawItem: {
-                                ...raw,
+                                ...invoiceSnapshot,
                                 order: fetchedOrder,
-                                items: fetchedOrder.items || fetchedOrder.order_items || raw?.items
+                                items: invoiceSnapshot.items
+                                    || invoiceSnapshot.order?.items
+                                    || invoiceSnapshot.order?.order_items
+                                    || fetchedOrder.items
+                                    || fetchedOrder.order_items
                             }
                         }));
                     }
+                } catch (error) {
+                    console.warn('Unable to fetch saved order customer or items:', error);
                 }
-            } catch (e) {
-                console.log('Background invoice item fetch fallback:', e);
             }
         }
     };
@@ -154,7 +182,7 @@ const ReservationsHeader = () => {
         if (!invoiceData) return;
 
         const raw = invoiceData.rawItem || invoiceData;
-        const orderId = raw.POS_Order_id || raw.order?.POS_Order_id || raw.Order_id || raw.order_id || (invoiceData.tokens && /^\d+$/.test(String(invoiceData.tokens)) ? invoiceData.tokens : null);
+        const orderId = getInvoiceOrderId(raw) || (invoiceData.tokens && /^\d+$/.test(String(invoiceData.tokens)) ? invoiceData.tokens : null);
 
         if (orderId && /^\d+$/.test(String(orderId))) {
             try {

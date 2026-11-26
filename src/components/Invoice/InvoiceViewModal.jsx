@@ -8,6 +8,10 @@ import {
     resolveOrderSubtotal,
     resolveOrderTotal
 } from '../Orders/orderTotals';
+import {
+    getInvoiceCustomerName,
+    isPlaceholderInvoiceCustomerLabel
+} from './invoiceCustomer';
 
 const InvoiceViewModal = ({
     isOpen,
@@ -43,8 +47,19 @@ const InvoiceViewModal = ({
     const storeAddress = restaurantData?.address || restaurantData?.Store_address || '';
     const storePhone = restaurantData?.phone_number || restaurantData?.phone || '';
 
-    const customerName = raw.order?.Customer?.Name || raw.Customer?.Name || raw.customer_name || invoice.customerType || t('modal.walkInGuest', 'Walk-in Guest');
-    const customerPhone = raw.order?.Customer?.phone || raw.Customer?.phone || '';
+    const savedCustomerName = getInvoiceCustomerName(raw) || getInvoiceCustomerName(invoice);
+    const customerLabel = invoice.customerType;
+    const customerName = savedCustomerName
+        || (isPlaceholderInvoiceCustomerLabel(customerLabel) ? null : customerLabel)
+        || t('modal.walkInGuest', 'Walk-in Guest');
+    const customerPhone =
+        raw.order?.Customer?.phone
+        || raw.order?.Customer?.Phone
+        || raw.order?.Customer_id?.phone
+        || raw.Order_id?.Customer_id?.phone
+        || raw.Customer?.phone
+        || raw.Customer_id?.phone
+        || '';
     const diningOption = invoice.deliveryType || raw.Delivery_Type || raw.Dining_Option || raw.order?.Dining_Option || 'Dine in';
     const tableInfo = invoice.table || raw.Table?.Table_name || raw.Table_name || (raw.Table_id ? `Table ${raw.Table_id}` : t('na', 'N/A'));
     const paymentStatus = raw.payment_status || raw.order?.payment_status || t('table.unpaid', 'Unpaid');

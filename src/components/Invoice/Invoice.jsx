@@ -10,6 +10,7 @@ import { formatCurrency } from "../../utils/currencyUtils";
 import { useRestaurant } from "../../hooks/queries/usePos";
 import { usePayments } from "../../hooks/queries/useInvoice";
 import invoiceService from "../../services/invoiceService";
+import { getInvoiceCustomerName } from "./invoiceCustomer";
 
 const ReservationsHeader = () => {
   const { t } = useTranslation("invoice");
@@ -517,7 +518,7 @@ const ReservationsHeader = () => {
                   <div className="bg-gray-50 p-2.5 rounded-lg">
                     <p className="text-xs text-gray-500 mb-1">Customer Name</p>
                     <p className="font-semibold text-xs">
-                      {selectedPayment.Order_id?.Customer_id?.name || "Guest"}
+                      {getInvoiceCustomerName(selectedPayment.Order_id) || "Guest"}
                     </p>
                   </div>
                   <div className="bg-gray-50 p-2.5 rounded-lg">

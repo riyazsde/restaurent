@@ -22,6 +22,7 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
                 invoice={{
                     invoiceId: 88,
                     tokens: 429,
+                    customerType: 'Client N/D',
                     rawItem: {
                         POS_Order_id: 429,
                         items: [{ item_id: 1, item_name: 'Tea', line_total: 500 }],
@@ -76,5 +77,36 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Line total: 7500 XOF')).toBeInTheDocument();
         expect(screen.getByText('7500 XOF')).toBeInTheDocument();
         expect(screen.getByText('7875 XOF')).toBeInTheDocument();
+    });
+
+    it('uses the saved order customer when invoice customer fields contain a placeholder', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 77,
+                    customerType: 'N/D',
+                    rawItem: {
+                        Invoices_id: 77,
+                        POS_Order_id: 383,
+                        Order_id: {
+                            Customer_id: {
+                                Customer_id: 31,
+                                Name: 'QA RETEST1116'
+                            }
+                        },
+                        items: [{ item_id: 1, item_name: 'Tea', line_total: 500 }],
+                        Total: 500
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('QA RETEST1116')).toBeInTheDocument();
+        expect(screen.queryByText('N/D')).not.toBeInTheDocument();
     });
 });
