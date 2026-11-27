@@ -245,7 +245,9 @@
       "invalidTotal": "Le total de la commande doit être un montant entier positif.",
       "invalidCount": "Ajoutez entre 2 et 100 payeurs.",
       "invalidEntry": "Chaque payeur doit avoir un nom et un montant positif entier en espèces.",
-      "totalMismatch": "Le total des parts doit être exactement égal au total de la commande."
+      "totalMismatch": "Le total des parts doit être exactement égal au total de la commande.",
+      "shortfall": "Il manque {{amount}} dans la répartition.",
+      "overage": "La répartition dépasse le total de {{amount}}."
     }
   },
   "stripeReturn": {

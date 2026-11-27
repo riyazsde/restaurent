@@ -14,3 +14,20 @@ export const validateCashSplitPayments = (payments, orderTotal) => {
 
     return total === orderTotal ? null : 'totalMismatch';
 };
+
+export const getCashSplitAllocation = (payments, orderTotal) => {
+    const sharesTotal = Array.isArray(payments)
+        ? payments.reduce((total, payment) => total + (Number(payment?.amount) || 0), 0)
+        : 0;
+    const validationError = validateCashSplitPayments(payments, orderTotal);
+    const difference = validationError === 'totalMismatch'
+        ? orderTotal - sharesTotal
+        : 0;
+
+    return {
+        sharesTotal,
+        validationError,
+        shortfall: difference > 0 ? difference : 0,
+        overage: difference < 0 ? Math.abs(difference) : 0
+    };
+};

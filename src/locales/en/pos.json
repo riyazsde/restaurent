@@ -245,7 +245,9 @@
       "invalidTotal": "The order total must be a positive whole number.",
       "invalidCount": "Add between 2 and 100 payers.",
       "invalidEntry": "Each payer needs a name and a positive whole-number cash amount.",
-      "totalMismatch": "Split amounts must add up to the exact order total."
+      "totalMismatch": "Split amounts must add up to the exact order total.",
+      "shortfall": "Split is short by {{amount}}.",
+      "overage": "Split is over by {{amount}}."
     }
   },
   "stripeReturn": {

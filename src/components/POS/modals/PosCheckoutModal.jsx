@@ -39,7 +39,7 @@ import {
     normalizeTerminalStatus,
     isTerminalFinalStatus
 } from '../../../utils/terminalStatus';
-import { validateCashSplitPayments } from '../../../utils/posSplitPayment';
+import { getCashSplitAllocation, validateCashSplitPayments } from '../../../utils/posSplitPayment';
 import {
     getMobileMoneyAccountId,
     getMobileMoneyProviderConfig,
@@ -457,6 +457,7 @@ export default function PosCheckoutModal({
     const displayedOrderTotal = selectedTab === 'cash' && cashMode === 'split'
         ? splitOrderTotal
         : normalizedOrderTotal;
+    const splitAllocation = getCashSplitAllocation(splitPayments, splitOrderTotal);
 
     const changeDue = Math.max(0, (Number(tenderedAmount) || 0) - normalizedOrderTotal);
 
@@ -1192,6 +1193,32 @@ export default function PosCheckoutModal({
                                             </button>
                                         </div>
                                     )}
+                                    {splitAllocation.shortfall > 0 && (
+                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
+                                            {t('checkoutModal.splitValidation.shortfall', {
+                                                amount: formatCurrency(splitAllocation.shortfall, currency),
+                                                defaultValue: 'Split is short by {{amount}}.'
+                                            })}
+                                        </p>
+                                    )}
+                                    {splitAllocation.overage > 0 && (
+                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
+                                            {t('checkoutModal.splitValidation.overage', {
+                                                amount: formatCurrency(splitAllocation.overage, currency),
+                                                defaultValue: 'Split is over by {{amount}}.'
+                                            })}
+                                        </p>
+                                    )}
+                                    {splitAllocation.validationError === 'invalidEntry' && splitPayments.some(payment => (
+                                        payment.payer.trim() || payment.amount !== ''
+                                    )) && (
+                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
+                                            {t(
+                                                'checkoutModal.splitValidation.invalidEntry',
+                                                'Each payer needs a name and a positive whole-number cash amount.'
+                                            )}
+                                        </p>
+                                    )}
                                     <div className="space-y-3">
                                         {splitPayments.map((payment, index) => (
                                             <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
@@ -1249,7 +1276,7 @@ export default function PosCheckoutModal({
                                         <div className="flex justify-between text-sm">
                                             <span className="text-gray-600">{t('checkoutModal.splitTotal', 'Shares total')}</span>
                                             <span className="font-semibold text-gray-900">
-                                                {formatCurrency(splitPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0), currency)}
+                                                {formatCurrency(splitAllocation.sharesTotal, currency)}
                                             </span>
                                         </div>
                                         <div className="mt-1 flex justify-between text-sm">
@@ -1264,7 +1291,13 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleProcessSplitPayment}
-                                        disabled={isProcessingCash || isLoadingSplitOrder || splitOrderTotal === null || Boolean(splitOrderLoadError)}
+                                        disabled={
+                                            isProcessingCash ||
+                                            isLoadingSplitOrder ||
+                                            splitOrderTotal === null ||
+                                            Boolean(splitOrderLoadError) ||
+                                            splitAllocation.validationError !== null
+                                        }
                                         className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-3 text-sm font-semibold text-white shadow-md transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         {isProcessingCash ? (
