@@ -19,11 +19,12 @@ import { extractOrder } from '../FloorPlan/floorPlanPayment';
 import InvoiceViewModal from './InvoiceViewModal';
 import { getInvoiceCustomerName, getInvoiceOrderId } from './invoiceCustomer';
 import { formatInvoiceDate } from './invoiceDate';
+import { getLocalizedDiningOption } from './invoiceDisplayUtils';
 
 const INVOICES_PER_PAGE = 10;
 
 const ReservationsHeader = () => {
-    const { t } = useTranslation('invoice');
+    const { t, i18n } = useTranslation('invoice');
     const navigate = useNavigate();
     const [showModal, setShowModal] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
@@ -63,13 +64,16 @@ const ReservationsHeader = () => {
         const invId = item.Invoices_id ?? item.invoice_id ?? item.invoiceId ?? item.id ?? item.PaymentByRestaurant_id ?? t('na');
         const tokenVal = item.Tokens ?? item.tokens ?? t('na');
         const rawDate = item.Date || item.date || item.CreateAt || item.createdAt;
-        const formattedDate = formatInvoiceDate(rawDate) || t('na');
+        const formattedDate = formatInvoiceDate(rawDate, i18n?.resolvedLanguage || i18n?.language) || t('na');
         const itemCurrency = item.currency || currency;
         const rawTax = item.Tax ?? item.tax ?? item.Order_id?.Tax ?? 0;
         const rawSubtotal = item.SubTotal ?? item.subtotal ?? item.Order_id?.SubTotal ?? 0;
         const rawServiceCharge = item.Service_Charge ?? item.serviceCharge ?? item.ServiceCharge ?? 0;
         const rawTotal = item.Total ?? item.total_price ?? item.total ?? item.Order_id?.Total ?? 0;
-        const delivery = item.Delivery_Type || item.deliveryType || item.Dining_Option || item.Order_id?.Dining_Option || t('na');
+        const delivery = getLocalizedDiningOption(
+            item.Delivery_Type || item.deliveryType || item.Dining_Option || item.Order_id?.Dining_Option || t('na'),
+            t
+        );
         const custType = getInvoiceCustomerName(item) || item.Customer_Type || item.customerType || t('na');
         const tableVal = item.Table_name || item.table || item.Table?.['Table-name'] || item.Table?.Table_name || (item.Table_id ? `Table ${item.Table_id}` : (item.Order_id?.Table_id ? `Table ${item.Order_id.Table_id}` : t('na')));
 

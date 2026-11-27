@@ -14,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../../utils/queryKeys';
 import customerService from '../../services/customerService';
 import { exportCustomersToCSV } from '../../utils/customerCsvUtils';
-import { formatDateOnly } from '../../utils/dateUtils';
+import { formatDateOnly, formatTimestampDate } from '../../utils/dateUtils';
 import ImportCustomerModal from './ImportCustomerModal';
 import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
@@ -47,7 +47,7 @@ const CustomerSkeleton = () => (
 );
 
 const Customers = () => {
-    const { t } = useTranslation('customer');
+    const { t, i18n } = useTranslation('customer');
     const navigate = useNavigate();
     const [showNew, setShowNew] = useState(false);
     const [showUpdate, setShowUpdate] = useState(false);
@@ -314,9 +314,7 @@ const Customers = () => {
     };
 
     const formatDate = (dateString) => {
-        if (!dateString) return 'N/A';
-        const date = new Date(dateString);
-        return date.toLocaleDateString('en-GB');
+        return formatTimestampDate(dateString, i18n?.resolvedLanguage || i18n?.language);
     };
 
     const CustomerCard = ({ customer }) => {
@@ -357,7 +355,7 @@ const Customers = () => {
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="font-semibold">{t('card.birthDate')}</span>
-                        <span>{formatDateOnly(customer.DOB)}</span>
+                        <span>{formatDateOnly(customer.DOB, i18n?.resolvedLanguage || i18n?.language || 'en-GB')}</span>
                     </div>
                     {customer.Address && (
                         <div className="flex items-center gap-2">

@@ -16,7 +16,7 @@
     "invoiceId": "Invoice ID",
     "tokens": "Tokens",
     "date": "Date",
-    "localTime": "Device local time",
+    "localTime": "Device local time (timezone shown)",
     "tax": "Tax",
     "subtotal": "Subtotal",
     "serviceCharge": "Service Charge",
@@ -29,10 +29,22 @@
     "orderId": "Order ID",
     "paymentMethod": "Payment Method",
     "paymentStatus": "Payment Status",
+    "success": "Success",
+    "paid": "Paid",
     "unpaid": "Unpaid",
+    "pending": "Pending",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "paymentSuccess": "Payment Success!",
+    "paymentSuccessDescription": "Your payment has been successfully done.",
     "orderStatus": "Order Status",
     "diningOption": "Dining Option",
     "tableId": "Table ID"
+  },
+  "diningOptions": {
+    "dineIn": "Dine in",
+    "takeaway": "Take away",
+    "delivery": "Delivery"
   },
   "filter": {
     "title": "Filter",

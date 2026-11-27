@@ -16,7 +16,7 @@
     "invoiceId": "ID de facture",
     "tokens": "Jetons",
     "date": "Date",
-    "localTime": "Heure locale de l'appareil",
+    "localTime": "Heure locale de l'appareil (fuseau horaire indiqué)",
     "tax": "Taxe",
     "subtotal": "Sous-total",
     "serviceCharge": "Frais de service",
@@ -29,10 +29,22 @@
     "orderId": "ID de commande",
     "paymentMethod": "Méthode de paiement",
     "paymentStatus": "Statut de paiement",
+    "success": "Succès",
+    "paid": "Payée",
     "unpaid": "Impayée",
+    "pending": "En attente",
+    "failed": "Échoué",
+    "cancelled": "Annulé",
+    "paymentSuccess": "Paiement réussi !",
+    "paymentSuccessDescription": "Votre paiement a bien été effectué.",
     "orderStatus": "Statut de commande",
     "diningOption": "Option de repas",
     "tableId": "ID de table"
+  },
+  "diningOptions": {
+    "dineIn": "Sur place",
+    "takeaway": "À emporter",
+    "delivery": "Livraison"
   },
   "filter": {
     "title": "Filtrer",

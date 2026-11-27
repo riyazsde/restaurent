@@ -13,6 +13,10 @@ import {
     isPlaceholderInvoiceCustomerLabel
 } from './invoiceCustomer';
 import { formatInvoiceDate } from './invoiceDate';
+import {
+    getLocalizedDiningOption,
+    getLocalizedPaymentStatus
+} from './invoiceDisplayUtils';
 
 const InvoiceViewModal = ({
     isOpen,
@@ -23,7 +27,7 @@ const InvoiceViewModal = ({
     onPrint,
     isPrinting = false
 }) => {
-    const { t } = useTranslation('invoice');
+    const { t, i18n } = useTranslation('invoice');
     const receiptRef = useRef(null);
     const { getMenuItems } = useMenuItems();
     const catalogItems = useMemo(() => {
@@ -42,7 +46,7 @@ const InvoiceViewModal = ({
     const invId = invoice.invoiceId || raw.Invoices_id || raw.invoice_id || raw.id || 'N/A';
     const orderId = raw.POS_Order_id || raw.order?.POS_Order_id || raw.order_id || invoice.tokens || 'N/A';
     const rawDate = raw.Date || raw.date || raw.invoice_date || raw.CreateAt || invoice.date || new Date().toISOString();
-    const formattedDate = formatInvoiceDate(rawDate);
+    const formattedDate = formatInvoiceDate(rawDate, i18n?.resolvedLanguage || i18n?.language);
 
     const storeName = restaurantData?.store_name || restaurantData?.Name || 'Restaurant Clement';
     const storeAddress = restaurantData?.address || restaurantData?.Store_address || '';
@@ -61,10 +65,14 @@ const InvoiceViewModal = ({
         || raw.Customer?.phone
         || raw.Customer_id?.phone
         || '';
-    const diningOption = invoice.deliveryType || raw.Delivery_Type || raw.Dining_Option || raw.order?.Dining_Option || 'Dine in';
+    const diningOption = getLocalizedDiningOption(
+        invoice.deliveryType || raw.Delivery_Type || raw.Dining_Option || raw.order?.Dining_Option || 'Dine in',
+        t
+    );
     const tableInfo = invoice.table || raw.Table?.Table_name || raw.Table_name || (raw.Table_id ? `Table ${raw.Table_id}` : t('na', 'N/A'));
     const paymentStatus = raw.payment_status || raw.order?.payment_status || t('table.unpaid', 'Unpaid');
-    const isPaid = String(paymentStatus).toLowerCase() === 'paid';
+    const localizedPaymentStatus = getLocalizedPaymentStatus(paymentStatus, t);
+    const isPaid = ['paid', 'success', 'successful', 'completed'].includes(String(paymentStatus).trim().toLowerCase());
     const paymentMethod = raw.payment_method || raw.order?.payment_method || t('na', 'N/A');
 
     // Extract items list
@@ -356,7 +364,7 @@ const InvoiceViewModal = ({
                             <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
                                 isPaid ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                             }`}>
-                                {paymentStatus}
+                                {localizedPaymentStatus}
                             </span>
                         </div>
                     </div>

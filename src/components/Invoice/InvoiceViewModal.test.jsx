@@ -9,6 +9,11 @@ jest.mock('../../hooks/queries/useMenuItems', () => ({
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, options) => {
+            const translated = {
+                'diningOptions.dineIn': 'Sur place',
+                'table.success': 'Succès'
+            }[key];
+            if (translated) return translated;
             if (typeof options === 'string') return options;
             const template = options?.defaultValue || key;
             return template.replace(/\{\{(\w+)\}\}/g, (_, name) => options?.[name] ?? `{{${name}}}`);
@@ -41,6 +46,30 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Unpaid')).toBeInTheDocument();
         expect(screen.getAllByText('N/A').length).toBeGreaterThan(0);
         expect(screen.getByText('Walk-in Guest')).toBeInTheDocument();
+    });
+
+    it('localizes dining options and successful payment states in the printable invoice', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 90,
+                    deliveryType: 'Dine in',
+                    rawItem: {
+                        payment_status: 'Success',
+                        items: [{ item_id: 1, item_name: 'Tea', line_total: 500 }],
+                        Total: 500
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('Sur place')).toBeInTheDocument();
+        expect(screen.getByText('Succès')).toBeInTheDocument();
     });
 
     it('reconciles an invoice from saved variant components instead of stale line totals', () => {
@@ -198,12 +227,13 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
     });
 });
 
-const formatExpectedLocalTime = () => new Intl.DateTimeFormat(undefined, {
+const formatExpectedLocalTime = () => new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
     year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
+    hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hourCycle: 'h23',
     timeZoneName: 'short'
 }).format(new Date('2026-11-16T09:57:55.000Z'));
