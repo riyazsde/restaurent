@@ -16,6 +16,7 @@ export const buildGeneratedPosInvoicePreview = ({
     invoiceResponse,
     orderId,
     orderPayload,
+    taxBreakdown = [],
     customer,
     tableName,
     walkInLabel,
@@ -33,6 +34,11 @@ export const buildGeneratedPosInvoicePreview = ({
     const items = Array.isArray(orderPayload.items) && orderPayload.items.length
         ? orderPayload.items
         : generatedInvoice.items;
+    const savedTaxBreakdown = Array.isArray(generatedInvoice.Tax_Breakdown)
+        ? generatedInvoice.Tax_Breakdown
+        : Array.isArray(generatedInvoice.tax_breakdown)
+            ? generatedInvoice.tax_breakdown
+            : taxBreakdown;
     const customerData = generatedInvoice.Customer || customer || null;
     const diningOption =
         generatedInvoice.Dining_Option ||
@@ -49,6 +55,7 @@ export const buildGeneratedPosInvoicePreview = ({
         items,
         SubTotal: orderPayload.SubTotal ?? generatedInvoice.SubTotal,
         Tax: orderPayload.Tax ?? generatedInvoice.Tax,
+        Tax_Breakdown: savedTaxBreakdown,
         Total: orderPayload.Total ?? generatedInvoice.Total,
         Dining_Option: diningOption,
         Customer: customerData,
@@ -67,6 +74,7 @@ export const buildGeneratedPosInvoicePreview = ({
         Date: invoiceDate,
         SubTotal: orderPayload.SubTotal ?? generatedInvoice.SubTotal,
         Tax: orderPayload.Tax ?? generatedInvoice.Tax,
+        Tax_Breakdown: savedTaxBreakdown,
         Total: orderPayload.Total ?? generatedInvoice.Total,
         Dining_Option: diningOption,
         Customer: customerData,

@@ -6,6 +6,7 @@ import {
     getAddonName,
     getPosOrderErrorMessage,
     getPosTaxSetup,
+    getPosTaxMappingIssues,
     getVariantOptionId,
     getVariantName,
     getVariantSurcharge
@@ -67,6 +68,22 @@ describe('POS bill and checkout amounts', () => {
         expect(getPosTaxSetup([{ title: 'Disabled', rate: 10, status: 'inactive' }])).toBeNull();
     });
 
+    test('does not use API ordering to choose a default when multiple taxes are active', () => {
+        const taxSetups = [
+            { Tax_setup_id: 1, title: 'Demo Tax', rate: 5, Status: true },
+            { Tax_setup_id: 2, title: 'Coffee Tax', rate: 10, Status: true }
+        ];
+        const cart = [{
+            item_id: 25,
+            itemDetails: { Price: 3750, 'item-name': 'Coffee' }
+        }];
+
+        expect(getPosTaxSetup(taxSetups)).toBeNull();
+        expect(getPosTaxSetup([...taxSetups].reverse())).toBeNull();
+        expect(getPosTaxMappingIssues(cart, taxSetups)).toEqual(['Coffee']);
+        expect(getPosTaxMappingIssues(cart, [...taxSetups].reverse())).toEqual(['Coffee']);
+    });
+
     test('uses the menu item tax mapping and keeps a separate named tax breakdown', () => {
         const taxSetups = [
             { Tax_setup_id: 1, title: 'Demo Tax', rate: 5, type: 'Exclusive', Status: true },
@@ -81,10 +98,10 @@ describe('POS bill and checkout amounts', () => {
             {
                 item_id: 26,
                 item_Quentry: 1,
-                itemDetails: { Price: 7500 }
+                itemDetails: { Price: 7500, Tax_id: 1 }
             }
         ];
-        const defaultTaxSetup = getPosTaxSetup(taxSetups);
+        const defaultTaxSetup = getPosTaxSetup([taxSetups[0]]);
 
         expect(calculateCartTotals(
             cart,
@@ -119,12 +136,21 @@ describe('POS bill and checkout amounts', () => {
     });
 
     test('sends the same selected-item prices and tax used by the bill total', () => {
+        const taxBreakdown = [{
+            id: 'tax-5',
+            title: 'Demo Tax',
+            rate: 5,
+            type: 'Exclusive',
+            taxableBasis: 25,
+            taxAmount: 1.25
+        }];
         const payload = buildPosOrderPayload({
             cartItems,
             selectedCustomer: { Customer_id: 3 },
             diningOption: 'Take Away',
             kitchenId: 1,
-            taxAmount: 2.5
+            taxAmount: 2.5,
+            taxBreakdown
         });
 
         expect(payload.items[0]).toMatchObject({
@@ -138,6 +164,7 @@ describe('POS bill and checkout amounts', () => {
         });
         expect(payload.SubTotal).toBe(25);
         expect(payload.Tax).toBe(2.5);
+        expect(payload.Tax_Breakdown).toBe(taxBreakdown);
         expect(payload.Total).toBe(27.5);
         expect(payload.Grand_Total).toBe(27.5);
         expect(payload.total_amount).toBe(27.5);

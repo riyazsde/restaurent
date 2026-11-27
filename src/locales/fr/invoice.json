@@ -66,6 +66,16 @@
     "noItems": "Détails des articles résumés dans le total",
     "thankYou": "Merci de votre visite !"
   },
+  "taxDetails": {
+    "unnamedTax": "Taxe",
+    "namedRate": "{{name}} ({{rate}} %)",
+    "basis": "Base imposable : {{amount}}",
+    "inclusive": "Taxe incluse dans les prix des articles",
+    "exclusive": "Taxe ajoutée aux prix des articles",
+    "discountTreatment": "Aucune remise n'est appliquée avant la taxe dans ce calcul du POS. Les factures historiques ne sont pas recalculées.",
+    "rounding": "Taxe arrondie à {{digits}} décimales dans la devise du magasin.",
+    "unavailable": "Le taux et la base imposable n'ont pas été enregistrés pour cette facture. Aucun recalcul historique n'a été effectué."
+  },
   "export": "Exporter CSV",
   "exporting": "Exportation...",
   "exportSuccess": "Factures exportées avec succès !",

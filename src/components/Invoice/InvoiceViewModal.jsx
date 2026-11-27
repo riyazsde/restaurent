@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiX, FiPrinter, FiDownload } from 'react-icons/fi';
-import { formatCurrency } from '../../utils/currencyUtils';
+import { formatCurrency, getCurrencyFractionDigits } from '../../utils/currencyUtils';
 import { useMenuItems } from '../../hooks/queries/useMenuItems';
 import {
     getOrderItemSnapshotUnitPrice,
@@ -79,6 +79,14 @@ const InvoiceViewModal = ({
 
     const rawSubtotal = raw.SubTotal ?? raw.subtotal ?? raw.order?.SubTotal ?? 0;
     const rawTax = raw.Tax ?? raw.tax ?? raw.order?.Tax ?? 0;
+    const taxBreakdown = [
+        raw.Tax_Breakdown,
+        raw.tax_breakdown,
+        raw.order?.Tax_Breakdown,
+        raw.order?.tax_breakdown,
+        invoice.Tax_Breakdown,
+        invoice.tax_breakdown
+    ].find(Array.isArray);
     const rawServiceCharge = raw.Service_Charge ?? raw.serviceCharge ?? raw.service_charge ?? 0;
     const rawTotal = raw.Total ?? raw.total_price ?? raw.total ?? raw.order?.Total ?? raw.Grand_Total ?? 0;
     const billingOrder = {
@@ -279,6 +287,52 @@ const InvoiceViewModal = ({
                             <span>{t('table.tax', 'Tax')}</span>
                             <span className="font-medium">{formatCurrency(rawTax, currency)}</span>
                         </div>
+                        {taxBreakdown?.length ? (
+                            <div className="space-y-2 border-t border-gray-100 pt-2">
+                                {taxBreakdown.map((tax, index) => {
+                                    const title = tax.title || tax.Tax_name || tax.tax_name || t('taxDetails.unnamedTax', 'Tax');
+                                    const rate = tax.rate ?? tax.Rate ?? tax.percentage ?? 0;
+                                    const basis = tax.taxableBasis ?? tax.taxable_basis;
+                                    const taxAmount = tax.taxAmount ?? tax.tax_amount ?? 0;
+                                    const type = String(tax.type || tax.Type || 'Exclusive').toLowerCase();
+                                    return (
+                                        <div key={tax.id || `${title}-${rate}-${index}`} className="text-[10px] text-gray-500">
+                                            <div className="flex justify-between">
+                                                <span>{t('taxDetails.namedRate', {
+                                                    name: title,
+                                                    rate,
+                                                    defaultValue: '{{name}} ({{rate}}%)'
+                                                })}</span>
+                                                <span>{formatCurrency(taxAmount, currency)}</span>
+                                            </div>
+                                            {basis !== undefined && (
+                                                <p>{t('taxDetails.basis', {
+                                                    amount: formatCurrency(basis, currency),
+                                                    defaultValue: 'Taxable basis: {{amount}}'
+                                                })}</p>
+                                            )}
+                                            <p>{t(
+                                                type === 'inclusive' ? 'taxDetails.inclusive' : 'taxDetails.exclusive',
+                                                type === 'inclusive' ? 'Tax included in item prices' : 'Tax added to item prices'
+                                            )}</p>
+                                        </div>
+                                    );
+                                })}
+                                <p className="text-[10px] text-gray-500">
+                                    {t('taxDetails.discountTreatment', 'Discounts are not applied before tax in this POS calculation. Historical invoices are not recalculated.')}
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                    {t('taxDetails.rounding', {
+                                        digits: getCurrencyFractionDigits(currency),
+                                        defaultValue: 'Tax rounded to {{digits}} decimal places in the store currency.'
+                                    })}
+                                </p>
+                            </div>
+                        ) : (
+                            <p className="text-[10px] text-gray-500">
+                                {t('taxDetails.unavailable', 'Tax rate and taxable basis were not stored for this invoice. No historical recalculation was performed.')}
+                            </p>
+                        )}
                         {Number(rawServiceCharge) > 0 && (
                             <div className="flex justify-between text-gray-600">
                                 <span>{t('table.serviceCharge', 'Service Charge')}</span>

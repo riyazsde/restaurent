@@ -105,7 +105,7 @@ export const getAddonName = (addon) => getOptionName(
     addon?.title
 );
 
-const isTaxSetupActive = (taxSetup) => {
+export const isTaxSetupActive = (taxSetup) => {
     const status = taxSetup?.Status ?? taxSetup?.status;
     if (status === undefined || status === null) return true;
     if (typeof status === 'boolean') return status;
@@ -118,8 +118,9 @@ const isTaxSetupActive = (taxSetup) => {
 
 export const getPosTaxSetup = (taxSetups = []) => {
     if (!Array.isArray(taxSetups)) return null;
-    const activeTax = taxSetups.find(isTaxSetupActive);
-    if (!activeTax) return null;
+    const activeTaxes = taxSetups.filter(isTaxSetupActive);
+    if (activeTaxes.length !== 1) return null;
+    const activeTax = activeTaxes[0];
 
     const rate = Number(
         activeTax.rate ??
@@ -252,6 +253,9 @@ const resolveItemTaxSetup = (item, taxSetups, defaultTaxSetup) => {
 
 export const getPosTaxMappingIssues = (cartItems = [], taxSetups = []) => {
     const configuredTaxes = Array.isArray(taxSetups) ? taxSetups : [];
+    const hasAmbiguousDefaultTax =
+        configuredTaxes.filter(isTaxSetupActive).length > 1 &&
+        getPosTaxSetup(configuredTaxes) === null;
 
     return cartItems.reduce((issues, item) => {
         const taxReference = getItemTaxReference(item);
@@ -261,6 +265,18 @@ export const getPosTaxMappingIssues = (cartItems = [], taxSetups = []) => {
             taxReference === '' ||
             (typeof taxReference === 'string' && ['none', '0'].includes(taxReference.trim().toLowerCase()))
         ) {
+            if (hasAmbiguousDefaultTax) {
+                const itemData = item?.itemDetails || item;
+                const itemName =
+                    itemData?.['item-name'] ||
+                    itemData?.item_name ||
+                    itemData?.Title ||
+                    itemData?.Name ||
+                    itemData?.name ||
+                    item?.item_name ||
+                    'Item';
+                issues.push(itemName);
+            }
             return issues;
         }
 
@@ -464,6 +480,7 @@ export const buildPosOrderPayload = ({
     restaurantId,
     kitchenId,
     taxAmount = 0,
+    taxBreakdown = [],
     posType = 'Food',
     slot,
     currency
@@ -519,6 +536,7 @@ export const buildPosOrderPayload = ({
         items,
         SubTotal: subTotal,
         Tax: finalTax,
+        Tax_Breakdown: taxBreakdown,
         Total: finalTotal,
         Grand_Total: finalTotal,
         total_amount: finalTotal,

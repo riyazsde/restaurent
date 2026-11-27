@@ -538,6 +538,13 @@ export const usePosWorkflow = () => {
             toast
         });
         if (!isValid) return;
+        if (taxMappingIssues.length > 0) {
+            toast.error(t('taxMappingError', {
+                items: taxMappingIssues.join(', '),
+                defaultValue: 'Tax configuration is missing, inactive, or ambiguous for: {{items}}. Assign an active tax to each listed item before creating the order.'
+            }));
+            return;
+        }
         if (orderSubmissionInFlightRef.current) return;
 
         const resolvedKitchenId = kitchenId || 1;
@@ -551,6 +558,7 @@ export const usePosWorkflow = () => {
             restaurantId: resolvedRestaurantId,
             kitchenId: resolvedKitchenId,
             taxAmount,
+            taxBreakdown,
             posType,
             currency
         });

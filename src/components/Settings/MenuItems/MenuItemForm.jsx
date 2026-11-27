@@ -8,6 +8,7 @@ import { IMAGE_BASE_URL } from '../../../services/fileUploadService';
 import { useUploadStoreImage } from '../../../hooks/queries/useStore';
 import { useRestaurant } from '../../../hooks/queries/usePos';
 import { useTaxSetup } from '../../../hooks/queries/useTaxSetup';
+import { isTaxSetupActive } from '../../POS/utils/posHelpers';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 
 const MenuItemForm = ({
@@ -456,7 +457,7 @@ const MenuItemForm = ({
                                     className="w-full bg-transparent text-black font-medium focus:outline-none appearance-none cursor-pointer"
                                 >
                                     <option value="none">none</option>
-                                    {Array.isArray(taxData) && taxData.map((tax) => {
+                                    {Array.isArray(taxData) && taxData.filter(isTaxSetupActive).map((tax) => {
                                         const rawId = tax.Tax_setup_id ?? tax.Tax_id ?? tax.tax_id ?? tax.id;
                                         if (rawId === undefined || rawId === null || tax.isSample) return null;
                                         const taxId = String(rawId);

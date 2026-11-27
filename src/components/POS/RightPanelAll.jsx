@@ -134,7 +134,7 @@ const TaxBreakdownDisplay = ({ breakdown, amount, rate, currency, t }) => {
             <p className="text-[10px] leading-relaxed text-gray-500">
                 {t(
                     'taxItemRule',
-                    'Items use their assigned active tax; items without a tax assignment use the first active tax setup.'
+                    'Items use their assigned active tax. An unassigned item uses the only active tax; if multiple taxes are active, assign one to each item.'
                 )}
             </p>
         </div>
@@ -882,6 +882,7 @@ const RightPanelAll = ({
                 restaurantId: undefined,
                 kitchenId: kitchenData?.Kitchen_id || kitchenData?.[0]?.Kitchen_id || 1,
                 taxAmount: useNewProps ? taxAmountProp : calculateTax(),
+                taxBreakdown,
                 slot: normalizeDiningOption(dining) === 'Dine in' && table ? selectedSlot : null,
                 currency,
             });
@@ -1034,6 +1035,7 @@ const RightPanelAll = ({
                     invoiceResponse,
                     orderId,
                     orderPayload,
+                    taxBreakdown: createdOrderTotals?.taxBreakdown || taxBreakdown,
                     customer: getActiveCustomer(),
                     tableName,
                     walkInLabel: t('walkInCustomer', 'Walk-in Customer'),
@@ -1191,6 +1193,7 @@ const RightPanelAll = ({
                 selectedTable: table,
                 kitchenId: kitchen.Kitchen_id,
                 taxAmount: calculateTax(),
+                taxBreakdown,
                 slot: selectedSlot,
                 currency
             });

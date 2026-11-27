@@ -8,7 +8,11 @@ jest.mock('../../hooks/queries/useMenuItems', () => ({
 
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key, fallback) => fallback || key
+        t: (key, options) => {
+            if (typeof options === 'string') return options;
+            const template = options?.defaultValue || key;
+            return template.replace(/\{\{(\w+)\}\}/g, (_, name) => options?.[name] ?? `{{${name}}}`);
+        }
     })
 }));
 
@@ -77,6 +81,64 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Line total: 7500 XOF')).toBeInTheDocument();
         expect(screen.getByText('7500 XOF')).toBeInTheDocument();
         expect(screen.getByText('7875 XOF')).toBeInTheDocument();
+    });
+
+    it('shows the saved tax basis and rate without recalculating it from current settings', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 90,
+                    rawItem: {
+                        POS_Order_id: 426,
+                        SubTotal: 4250,
+                        Tax: 338,
+                        Total: 4588,
+                        Tax_Breakdown: [{
+                            title: 'Demo Tax',
+                            rate: 8,
+                            type: 'Exclusive',
+                            taxableBasis: 4250,
+                            taxAmount: 338
+                        }],
+                        items: [{ item_id: 1, item_name: 'Coffee', item_price: 2500, line_total: 2500 }]
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('Demo Tax (8%)')).toBeInTheDocument();
+        expect(screen.getByText('Taxable basis: 4250 XOF')).toBeInTheDocument();
+        expect(screen.getByText('Tax added to item prices')).toBeInTheDocument();
+        expect(screen.getByText(/Discounts are not applied/)).toBeInTheDocument();
+    });
+
+    it('does not infer tax detail for a historical invoice without a saved breakdown', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 90,
+                    rawItem: {
+                        POS_Order_id: 426,
+                        SubTotal: 4250,
+                        Tax: 338,
+                        Total: 4588,
+                        items: [{ item_id: 1, item_name: 'Coffee', line_total: 4250 }]
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText(/Tax rate and taxable basis were not stored/)).toBeInTheDocument();
     });
 
     it('uses the saved order customer when invoice customer fields contain a placeholder', () => {

@@ -37,7 +37,9 @@ export const useTaxSetup = () => {
             }
             return [];
         },
-        staleTime: 30 * 60 * 1000, // 30 minutes
+        staleTime: 0,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: true,
     });
 };
 

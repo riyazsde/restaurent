@@ -36,6 +36,7 @@ describe('POS billing defaults and invoice preview', () => {
             Dining_Option: 'Dine in',
             SubTotal: 500,
             Tax: 0,
+            Tax_Breakdown: [],
             Total: 500,
             items: orderPayload.items
         });
@@ -59,6 +60,14 @@ describe('POS billing defaults and invoice preview', () => {
             Tax: 375,
             Total: 7875
         };
+        const taxBreakdown = [{
+            id: 'tax-5',
+            title: 'Demo Tax',
+            rate: 5,
+            type: 'Exclusive',
+            taxableBasis: 7500,
+            taxAmount: 375
+        }];
         const preview = buildGeneratedPosInvoicePreview({
             invoiceResponse: {
                 success: true,
@@ -72,6 +81,7 @@ describe('POS billing defaults and invoice preview', () => {
             },
             orderId: 383,
             orderPayload,
+            taxBreakdown,
             tableName: 'Table 1',
             walkInLabel: 'Walk-in Customer',
             noTableLabel: 'No table assigned'
@@ -80,12 +90,14 @@ describe('POS billing defaults and invoice preview', () => {
         expect(preview.rawItem).toMatchObject({
             SubTotal: 7500,
             Tax: 375,
+            Tax_Breakdown: taxBreakdown,
             Total: 7875,
             items: orderPayload.items
         });
         expect(preview.rawItem.order).toMatchObject({
             SubTotal: 7500,
             Tax: 375,
+            Tax_Breakdown: taxBreakdown,
             Total: 7875,
             items: orderPayload.items
         });
