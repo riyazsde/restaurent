@@ -433,7 +433,11 @@ const POS = () => {
                         removeFromCart={pos.removeFromCart}
                         subTotal={pos.subTotal}
                         taxAmount={pos.taxAmount}
+                        taxBreakdown={pos.taxBreakdown}
+                        taxMappingIssues={pos.taxMappingIssues}
+                        taxSetups={pos.taxSetupData}
                         taxRate={pos.taxRate}
+                        taxSetup={pos.taxSetup}
                         total={pos.total}
                         handleSendToKitchen={pos.handleSendToKitchen}
                         isSubmitting={pos.isSubmitting}

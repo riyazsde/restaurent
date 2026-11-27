@@ -28,15 +28,19 @@ import {
     validatePhoneNumber as helperValidatePhone,
     calculateItemPrices,
     calculateCartTotals,
+    calculatePosTaxBreakdown,
     buildPosOrderPayload,
     formatCurrency,
     getVariantName,
     getAddonName,
-    getPosOrderErrorMessage
+    getPosOrderErrorMessage,
+    getPosTaxSetup,
+    getPosTaxMappingIssues
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
 import InvoiceViewModal from '../Invoice/InvoiceViewModal';
+import { getCurrencyFractionDigits } from '../../utils/currencyUtils';
 import {
     buildGeneratedPosInvoicePreview,
     getDefaultDiningOption
@@ -63,6 +67,78 @@ const SLOT_TYPE_LABELS = {
     morning: 'Morning',
     lunch: 'Lunch',
     dinner: 'Dinner',
+};
+
+const TaxCalculationNote = ({ taxSetup, taxableBasis, currency, t }) => {
+    const isInclusive = String(taxSetup.type || '').trim().toLowerCase() === 'inclusive';
+    return (
+        <div className="mt-1 text-[10px] leading-relaxed text-gray-500">
+            <p>
+                {t(isInclusive ? 'taxBasisInclusive' : 'taxBasisExclusive', {
+                    amount: formatCurrency(taxableBasis, currency),
+                    defaultValue: isInclusive
+                        ? 'Taxable basis (excluding included tax): {{amount}}'
+                        : 'Taxable basis (before tax): {{amount}}'
+                })}
+            </p>
+            <p>{t('taxDiscountTreatment', 'Discounts are not applied before tax.')}</p>
+            <p>
+                {t('taxRounding', {
+                    digits: getCurrencyFractionDigits(currency),
+                    defaultValue: 'Tax rounded to {{digits}} decimal places.'
+                })}
+            </p>
+        </div>
+    );
+};
+
+const TaxBreakdownDisplay = ({ breakdown, amount, rate, currency, t }) => {
+    if (!Array.isArray(breakdown) || breakdown.length === 0) {
+        return (
+            <div className="flex justify-between text-sm">
+                <span className="text-gray-600">
+                    {rate > 0
+                        ? t('taxRate', { rate, defaultValue: 'Tax ({{rate}}%)' })
+                        : t('tax', 'Tax')}:
+                </span>
+                <span className="font-medium">{formatCurrency(amount, currency)}</span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-1">
+            {breakdown.map((tax, index) => {
+                const label = tax.title
+                    ? t('taxNamedRate', {
+                        name: tax.title,
+                        rate: tax.rate,
+                        defaultValue: '{{name}} ({{rate}}%)'
+                    })
+                    : t('taxRate', { rate: tax.rate, defaultValue: 'Tax ({{rate}}%)' });
+                return (
+                    <div key={tax.id || `${tax.title}-${tax.rate}-${index}`}>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-gray-600">{label}:</span>
+                            <span className="font-medium">{formatCurrency(tax.taxAmount, currency)}</span>
+                        </div>
+                        <TaxCalculationNote
+                            taxSetup={tax}
+                            taxableBasis={tax.taxableBasis}
+                            currency={currency}
+                            t={t}
+                        />
+                    </div>
+                );
+            })}
+            <p className="text-[10px] leading-relaxed text-gray-500">
+                {t(
+                    'taxItemRule',
+                    'Items use their assigned active tax; items without a tax assignment use the first active tax setup.'
+                )}
+            </p>
+        </div>
+    );
 };
 
 const SlotChip = ({ slot, selected, onSelect }) => {
@@ -221,6 +297,9 @@ const RightPanelAll = ({
     removeFromCart: removeFromCartProp,
     subTotal: subTotalProp,
     taxAmount: taxAmountProp,
+    taxBreakdown: taxBreakdownProp,
+    taxSetups: taxSetupsProp,
+    taxMappingIssues: taxMappingIssuesProp,
     taxRate: taxRateProp,
     total: totalProp,
     handleSendToKitchen: handleSendToKitchenProp,
@@ -231,6 +310,7 @@ const RightPanelAll = ({
     onCustomerUpdated: onCustomerUpdatedProp,
     currency: currencyProp,
     restaurantData: restaurantDataProp,
+    taxSetup: taxSetupProp,
 }) => {
 
     const currency = currencyProp || 'XOF';
@@ -351,7 +431,12 @@ const RightPanelAll = ({
     const [tables, setTables] = useState([]);
     const [selectedTable, setSelectedTable] = useState(null);
     const [kitchen, setKitchen] = useState(null);
-    const [taxSetup, setTaxSetup] = useState(null);
+    const taxSetups = taxSetupsProp !== undefined ? taxSetupsProp : defaultTaxSetup;
+    const taxSetup = taxSetupProp !== undefined ? taxSetupProp : getPosTaxSetup(defaultTaxSetup);
+    const taxBreakdown = taxBreakdownProp !== undefined
+        ? taxBreakdownProp
+        : calculatePosTaxBreakdown(cartItems, taxSetups, taxSetup, currency);
+    const taxMappingIssues = taxMappingIssuesProp ?? getPosTaxMappingIssues(cartItems, taxSetups);
     const [loading, setLoading] = useState(false);
     const [searchingCustomers, setSearchingCustomers] = useState(false);
 
@@ -556,9 +641,6 @@ const RightPanelAll = ({
             if (defaultKitchenStations.length > 0 && !kitchen) {
                 setKitchen(defaultKitchenStations[0]);
             }
-            if (defaultTaxSetup.length > 0 && !taxSetup) {
-                setTaxSetup(defaultTaxSetup[0]);
-            }
             if (getTables?.data && getTables.data.length > 0 && tables.length === 0) {
                 const emptyTables = getTables.data.filter(
                     table => table['Table-Booking-Status_id'] === 1 || table['Table-Booking-Status_id']?.Name === 'Empty'
@@ -577,7 +659,7 @@ const RightPanelAll = ({
             document.addEventListener('mousedown', handleClickOutside);
             return () => document.removeEventListener('mousedown', handleClickOutside);
         }
-    }, [useNewProps, defaultKitchenStations, defaultTaxSetup, getTables?.data, defaultCustomers, searchQuery, kitchen, taxSetup, tables.length, customers.length]);
+    }, [useNewProps, defaultKitchenStations, getTables?.data, defaultCustomers, searchQuery, kitchen, tables.length, customers.length]);
 
     useEffect(() => {
         if (!useNewProps) {
@@ -635,18 +717,24 @@ const RightPanelAll = ({
 
     const calculateSubtotal = () => {
         if (useNewProps && subTotalProp !== undefined) return subTotalProp;
-        return calculateCartTotals(cartItems, taxSetup?.rate, currency).subTotal;
+        return calculateCartTotals(cartItems, taxSetup?.rate, currency, taxSetup?.type, taxSetups, taxSetup).subTotal;
     };
 
     const calculateTax = () => {
         if (useNewProps && taxAmountProp !== undefined) return taxAmountProp;
-        if (!taxSetup) return 0;
-        return calculateCartTotals(cartItems, taxSetup.rate, currency).taxAmount;
+        return calculateCartTotals(
+            cartItems,
+            taxSetup?.rate ?? 0,
+            currency,
+            taxSetup?.type,
+            taxSetups,
+            taxSetup
+        ).taxAmount;
     };
 
     const calculateTotal = () => {
         if (useNewProps && totalProp !== undefined) return totalProp;
-        return calculateCartTotals(cartItems, taxSetup?.rate, currency).total;
+        return calculateCartTotals(cartItems, taxSetup?.rate, currency, taxSetup?.type, taxSetups, taxSetup).total;
     };
     const handleDropdownClick = () => {
         const newState = !isDropdownOpen;
@@ -772,6 +860,14 @@ const RightPanelAll = ({
         createOrderInFlightRef.current = true;
 
         try {
+            if (taxMappingIssues.length > 0) {
+                toast.error(t('taxMappingError', {
+                    items: taxMappingIssues.join(', '),
+                    defaultValue: 'Tax configuration is missing or inactive for: {{items}}. Update item tax settings before creating the order.'
+                }));
+                return false;
+            }
+
             const customer = getActiveCustomer();
             const dining = getActiveDiningOption();
             const table = getActiveTable();
@@ -817,7 +913,9 @@ const RightPanelAll = ({
                 setCreatedOrderTotals({
                     subTotal: orderData.SubTotal,
                     taxAmount: orderData.Tax,
-                    total: orderData.Total
+                    total: orderData.Total,
+                    taxSetup: taxSetup ? { ...taxSetup } : null,
+                    taxBreakdown: taxBreakdown.map(tax => ({ ...tax }))
                 });
                 return posOrderId;
             } else {
@@ -1072,6 +1170,13 @@ const RightPanelAll = ({
             toast.error('Cart is empty');
             return;
         }
+        if (taxMappingIssues.length > 0) {
+            toast.error(t('taxMappingError', {
+                items: taxMappingIssues.join(', '),
+                defaultValue: 'Tax configuration is missing or inactive for: {{items}}. Update item tax settings before creating the order.'
+            }));
+            return;
+        }
 
         if (createOrderInFlightRef.current) return;
         createOrderInFlightRef.current = true;
@@ -1184,7 +1289,11 @@ const RightPanelAll = ({
     const cashierName = authUser?.Name || authUser?.name || 'Staff';
 
     const displaySubtotal = createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal());
-    const displayTaxRate = useNewProps ? taxRateProp : (taxSetup?.rate || 0);
+    const displayTaxSetup = createdOrderTotals ? createdOrderTotals.taxSetup : taxSetup;
+    const displayTaxBreakdown = createdOrderTotals
+        ? createdOrderTotals.taxBreakdown
+        : taxBreakdown;
+    const displayTaxRate = Number(displayTaxSetup?.rate ?? (useNewProps ? taxRateProp : 0)) || 0;
     const displayTaxAmount = createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax());
     const displayTotal = createdOrderTotals?.total ?? (useNewProps ? totalProp : calculateTotal());
 
@@ -1550,10 +1659,21 @@ const RightPanelAll = ({
                                     <span className="text-gray-600">{t('subtotal', 'Subtotal')}:</span>
                                     <span className="font-medium">{formatCurrency(useNewProps ? subTotalProp : calculateSubtotal(), currency)}</span>
                                 </div>
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600">{t('tax', 'Tax')} ({useNewProps ? taxRateProp : (taxSetup?.rate || 0)}%):</span>
-                                    <span className="font-medium">{formatCurrency(useNewProps ? taxAmountProp : calculateTax(), currency)}</span>
-                                </div>
+                                {taxMappingIssues.length > 0 && (
+                                    <p role="alert" className="text-xs text-red-700">
+                                        {t('taxMappingError', {
+                                            items: taxMappingIssues.join(', '),
+                                            defaultValue: 'Tax configuration is missing or inactive for: {{items}}. Update item tax settings before creating the order.'
+                                        })}
+                                    </p>
+                                )}
+                                <TaxBreakdownDisplay
+                                    breakdown={displayTaxBreakdown}
+                                    amount={displayTaxAmount}
+                                    rate={displayTaxRate}
+                                    currency={currency}
+                                    t={t}
+                                />
                                 <div className="flex justify-between text-base font-bold border-t pt-2 mt-2">
                                     <span className="text-[#6A1B9A]">{t('total', 'Total')}:</span>
                                     <span className="text-[#D32F2F]">{formatCurrency(useNewProps ? totalProp : calculateTotal(), currency)}</span>
@@ -1706,15 +1826,18 @@ const RightPanelAll = ({
                                             <div className="border-t pt-4 mb-4">
                                                 <div className="flex justify-between text-sm mb-2">
                                                     <span>{t('subtotal', 'Subtotal')}:</span>
-                                                    <span>{formatCurrency(calculateSubtotal(), currency)}</span>
+                                                    <span>{formatCurrency(displaySubtotal, currency)}</span>
                                                 </div>
-                                                <div className="flex justify-between text-sm mb-2">
-                                                    <span>{t('tax', 'Tax')}:</span>
-                                                    <span>{formatCurrency(calculateTax(), currency)}</span>
-                                                </div>
+                                                <TaxBreakdownDisplay
+                                                    breakdown={displayTaxBreakdown}
+                                                    amount={displayTaxAmount}
+                                                    rate={displayTaxRate}
+                                                    currency={currency}
+                                                    t={t}
+                                                />
                                                 <div className="flex justify-between text-lg font-bold">
                                                     <span>{t('total', 'Total')}:</span>
-                                                    <span>{formatCurrency(calculateTotal(), currency)}</span>
+                                                    <span>{formatCurrency(displayTotal, currency)}</span>
                                                 </div>
                                             </div>
 
@@ -2214,10 +2337,13 @@ const RightPanelAll = ({
                                             <span>{t('subtotal', 'Subtotal')}:</span>
                                             <span className="font-medium text-gray-900">{formatCurrency(displaySubtotal, currency)}</span>
                                         </div>
-                                        <div className="flex justify-between text-gray-600">
-                                            <span>{t('tax', 'Tax')} ({displayTaxRate}%):</span>
-                                            <span className="font-medium text-gray-900">{formatCurrency(displayTaxAmount, currency)}</span>
-                                        </div>
+                                        <TaxBreakdownDisplay
+                                            breakdown={displayTaxBreakdown}
+                                            amount={displayTaxAmount}
+                                            rate={displayTaxRate}
+                                            currency={currency}
+                                            t={t}
+                                        />
                                         <div className="flex justify-between text-sm font-bold text-gray-900 pt-1.5 border-t border-dotted border-gray-200">
                                             <span>{t('total', 'TOTAL')}:</span>
                                             <span className="text-[#D32F2F]">{formatCurrency(displayTotal, currency)}</span>
@@ -2345,10 +2471,13 @@ const RightPanelAll = ({
                         <span className="text-gray-600">{t('subtotal', 'Subtotal')}:</span>
                         <span>{formatCurrency(displaySubtotal, currency)}</span>
                     </div>
-                    <div className="flex justify-between">
-                        <span className="text-gray-600">{t('tax', 'Tax')} ({displayTaxRate}%):</span>
-                        <span>{formatCurrency(displayTaxAmount, currency)}</span>
-                    </div>
+                    <TaxBreakdownDisplay
+                        breakdown={displayTaxBreakdown}
+                        amount={displayTaxAmount}
+                        rate={displayTaxRate}
+                        currency={currency}
+                        t={t}
+                    />
                     <div className="flex justify-between text-sm font-extrabold pt-1 border-t border-dotted border-gray-300">
                         <span>{t('total', 'TOTAL')}:</span>
                         <span>{formatCurrency(displayTotal, currency)}</span>

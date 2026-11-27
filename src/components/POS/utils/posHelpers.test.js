@@ -1,9 +1,11 @@
 import {
     buildPosOrderPayload,
     calculateCartTotals,
+    calculatePosTaxBreakdown,
     calculateItemPrices,
     getAddonName,
     getPosOrderErrorMessage,
+    getPosTaxSetup,
     getVariantOptionId,
     getVariantName,
     getVariantSurcharge
@@ -42,7 +44,78 @@ describe('POS bill and checkout amounts', () => {
             taxAmount: 2.5,
             total: 27.5
         });
+    });
 
+    test('calculates inclusive tax from the tax-exclusive basis without adding tax twice', () => {
+        expect(calculateCartTotals(cartItems, 5, 'XOF', 'Inclusive')).toEqual({
+            subTotal: 26,
+            taxRate: 5,
+            taxAmount: 1,
+            total: 26
+        });
+    });
+
+    test('selects the first active configured tax instead of an inactive row', () => {
+        expect(getPosTaxSetup([
+            { title: 'Old tax', rate: 10, Status: false },
+            { title: 'Demo Tax', rate: '5', type: 'Exclusive', Status: true }
+        ])).toMatchObject({
+            title: 'Demo Tax',
+            rate: 5,
+            type: 'Exclusive'
+        });
+        expect(getPosTaxSetup([{ title: 'Disabled', rate: 10, status: 'inactive' }])).toBeNull();
+    });
+
+    test('uses the menu item tax mapping and keeps a separate named tax breakdown', () => {
+        const taxSetups = [
+            { Tax_setup_id: 1, title: 'Demo Tax', rate: 5, type: 'Exclusive', Status: true },
+            { Tax_setup_id: 2, title: 'Coffee Tax', rate: 10, type: 'Exclusive', Status: true }
+        ];
+        const cart = [
+            {
+                item_id: 25,
+                item_Quentry: 1,
+                itemDetails: { Price: 3750, Tax_id: 2 }
+            },
+            {
+                item_id: 26,
+                item_Quentry: 1,
+                itemDetails: { Price: 7500 }
+            }
+        ];
+        const defaultTaxSetup = getPosTaxSetup(taxSetups);
+
+        expect(calculateCartTotals(
+            cart,
+            defaultTaxSetup.rate,
+            'XOF',
+            defaultTaxSetup.type,
+            taxSetups,
+            defaultTaxSetup
+        )).toMatchObject({
+            subTotal: 11250,
+            taxAmount: 750,
+            total: 12000
+        });
+        expect(calculatePosTaxBreakdown(cart, taxSetups, defaultTaxSetup, 'XOF')).toEqual([
+            {
+                id: '2',
+                title: 'Coffee Tax',
+                rate: 10,
+                type: 'Exclusive',
+                taxableBasis: 3750,
+                taxAmount: 375
+            },
+            {
+                id: '1',
+                title: 'Demo Tax',
+                rate: 5,
+                type: 'Exclusive',
+                taxableBasis: 7500,
+                taxAmount: 375
+            }
+        ]);
     });
 
     test('sends the same selected-item prices and tax used by the bill total', () => {
@@ -213,6 +286,19 @@ describe('POS bill and checkout amounts', () => {
             Grand_Total: 22,
             total_amount: 22,
             items: [{ unit_price: 10, line_total: 20 }]
+        });
+    });
+
+    test('rounds whole-currency tax once from the configured cart-wide rate', () => {
+        expect(calculateCartTotals([{
+            item_id: 22,
+            item_Quentry: 1,
+            itemDetails: { Price: 4750 }
+        }], 5, 'XOF', 'Exclusive')).toEqual({
+            subTotal: 4750,
+            taxRate: 5,
+            taxAmount: 238,
+            total: 4988
         });
     });
 

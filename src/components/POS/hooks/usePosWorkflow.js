@@ -20,11 +20,14 @@ import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 // Helpers
 import {
     calculateCartTotals,
+    calculatePosTaxBreakdown,
     buildPosOrderPayload,
     validateOrderPrerequisites,
     formatCurrency,
     getVariantOptionId,
-    getPosOrderErrorMessage
+    getPosOrderErrorMessage,
+    getPosTaxSetup,
+    getPosTaxMappingIssues
 } from '../utils/posHelpers';
 import {
     clearPosDraft,
@@ -127,7 +130,8 @@ export const usePosWorkflow = () => {
     }, [kitchenStations]);
 
     const kitchenId = kitchenStationsList[0]?.Kitchen_id || kitchenStationsList[0]?.id || 1;
-    const taxRate = Array.isArray(taxSetupData) && taxSetupData.length > 0 ? (taxSetupData[0].rate ?? 0) : 0;
+    const taxSetup = useMemo(() => getPosTaxSetup(taxSetupData), [taxSetupData]);
+    const taxRate = taxSetup?.rate ?? 0;
     const floors = Array.isArray(rawFloors) ? rawFloors : [];
 
     // Keep monetary identity tied to the restaurant profile, not the UI language.
@@ -352,9 +356,24 @@ export const usePosWorkflow = () => {
     }, [cartItems, selectedDining, diningOption, selectedTable, selectedFloor, selectedSlot]);
 
     // Dynamic Reactive Totals
-    const { subTotal, taxAmount, total } = useMemo(() => {
-        return calculateCartTotals(cartItems, taxRate, currency);
-    }, [cartItems, taxRate, currency]);
+    const { subTotal, taxAmount, total, taxBreakdown } = useMemo(() => {
+        const totals = calculateCartTotals(
+            cartItems,
+            taxRate,
+            currency,
+            taxSetup?.type,
+            taxSetupData,
+            taxSetup
+        );
+        return {
+            ...totals,
+            taxBreakdown: calculatePosTaxBreakdown(cartItems, taxSetupData, taxSetup, currency)
+        };
+    }, [cartItems, taxRate, currency, taxSetup?.type, taxSetupData, taxSetup]);
+    const taxMappingIssues = useMemo(
+        () => getPosTaxMappingIssues(cartItems, taxSetupData),
+        [cartItems, taxSetupData]
+    );
 
     // Category Select Handler
     const handleCategorySelect = (category) => {
@@ -658,6 +677,8 @@ export const usePosWorkflow = () => {
         tables,
         floors,
         restaurantData,
+        taxSetup,
+        taxSetupData,
         currency,
         isInitialLoading,
 
@@ -691,6 +712,8 @@ export const usePosWorkflow = () => {
         setCartItems,
         subTotal,
         taxAmount,
+        taxBreakdown,
+        taxMappingIssues,
         taxRate,
         total,
         handleAddToCart,

@@ -105,6 +105,38 @@ export const getAddonName = (addon) => getOptionName(
     addon?.title
 );
 
+const isTaxSetupActive = (taxSetup) => {
+    const status = taxSetup?.Status ?? taxSetup?.status;
+    if (status === undefined || status === null) return true;
+    if (typeof status === 'boolean') return status;
+    if (typeof status === 'number') return status !== 0;
+    if (typeof status === 'string') {
+        return !['false', 'inactive', 'disabled', '0'].includes(status.trim().toLowerCase());
+    }
+    return true;
+};
+
+export const getPosTaxSetup = (taxSetups = []) => {
+    if (!Array.isArray(taxSetups)) return null;
+    const activeTax = taxSetups.find(isTaxSetupActive);
+    if (!activeTax) return null;
+
+    const rate = Number(
+        activeTax.rate ??
+        activeTax.Rate ??
+        activeTax.tax_rate ??
+        activeTax.percentage ??
+        activeTax.Percentage ??
+        0
+    );
+    return {
+        ...activeTax,
+        title: activeTax.title ?? activeTax.Title ?? activeTax.Tax_name ?? activeTax.tax_name ?? activeTax.Name ?? '',
+        rate: Number.isFinite(rate) ? rate : 0,
+        type: activeTax.type ?? activeTax.Type ?? 'Exclusive'
+    };
+};
+
 export const getVariantSurcharge = (variant) => {
     const configuredPrice =
         variant?.item_Variants_id?.prices
@@ -169,20 +201,193 @@ export const calculateItemPrices = (item) => {
     };
 };
 
+const getTaxSetupId = (taxSetup) =>
+    taxSetup?.Tax_setup_id ?? taxSetup?.Tax_Setup_id ?? taxSetup?.Tax_id ?? taxSetup?.tax_id ?? taxSetup?.id;
+
+const hasTaxRate = (taxSetup) =>
+    taxSetup?.rate !== undefined ||
+    taxSetup?.Rate !== undefined ||
+    taxSetup?.tax_rate !== undefined ||
+    taxSetup?.percentage !== undefined ||
+    taxSetup?.Percentage !== undefined;
+
+const getItemTaxReference = (item) => {
+    const itemData = item?.itemDetails || item;
+    return itemData?.Tax_id
+        ?? itemData?.tax_id
+        ?? itemData?.Tax_setup_id
+        ?? itemData?.tax_setup_id
+        ?? itemData?.Tax
+        ?? item?.Tax_id
+        ?? item?.tax_id
+        ?? item?.Tax_setup_id
+        ?? item?.tax_setup_id
+        ?? item?.Tax;
+};
+
+const resolveItemTaxSetup = (item, taxSetups, defaultTaxSetup) => {
+    const taxReference = getItemTaxReference(item);
+    if (taxReference === undefined || taxReference === null || taxReference === '') {
+        return defaultTaxSetup;
+    }
+
+    if (typeof taxReference === 'string' && ['none', '0'].includes(taxReference.trim().toLowerCase())) {
+        return null;
+    }
+
+    const referenceId = typeof taxReference === 'object'
+        ? getTaxSetupId(taxReference)
+        : taxReference;
+    if (referenceId !== undefined && referenceId !== null) {
+        const configuredTax = taxSetups.find(tax => String(getTaxSetupId(tax)) === String(referenceId));
+        if (configuredTax) return getPosTaxSetup([configuredTax]);
+    }
+
+    if (typeof taxReference === 'object' && hasTaxRate(taxReference)) {
+        return getPosTaxSetup([taxReference]);
+    }
+
+    return null;
+};
+
+export const getPosTaxMappingIssues = (cartItems = [], taxSetups = []) => {
+    const configuredTaxes = Array.isArray(taxSetups) ? taxSetups : [];
+
+    return cartItems.reduce((issues, item) => {
+        const taxReference = getItemTaxReference(item);
+        if (
+            taxReference === undefined ||
+            taxReference === null ||
+            taxReference === '' ||
+            (typeof taxReference === 'string' && ['none', '0'].includes(taxReference.trim().toLowerCase()))
+        ) {
+            return issues;
+        }
+
+        const referenceId = typeof taxReference === 'object'
+            ? getTaxSetupId(taxReference)
+            : taxReference;
+        const configuredTax = referenceId === undefined || referenceId === null
+            ? null
+            : configuredTaxes.find(tax => String(getTaxSetupId(tax)) === String(referenceId));
+        const directTaxIsValid =
+            typeof taxReference === 'object' &&
+            hasTaxRate(taxReference) &&
+            getPosTaxSetup([taxReference]) !== null;
+
+        const hasUnresolvedMapping = configuredTax
+            ? !isTaxSetupActive(configuredTax)
+            : !directTaxIsValid;
+        if (hasUnresolvedMapping) {
+            const itemData = item?.itemDetails || item;
+            const itemName =
+                itemData?.['item-name'] ||
+                itemData?.item_name ||
+                itemData?.Title ||
+                itemData?.Name ||
+                itemData?.name ||
+                item?.item_name ||
+                'Item';
+            issues.push(itemName);
+        }
+        return issues;
+    }, []);
+};
+
+export const calculatePosTaxBreakdown = (
+    cartItems = [],
+    taxSetups = [],
+    defaultTaxSetup = null,
+    currency
+) => {
+    const configuredTaxes = Array.isArray(taxSetups) ? taxSetups : [];
+    const groups = new Map();
+
+    cartItems.forEach((item) => {
+        const taxSetup = resolveItemTaxSetup(item, configuredTaxes, defaultTaxSetup);
+        if (!taxSetup) return;
+
+        const { basePrice, variantPrice, addonPrice, quantity } = calculateItemPrices(item);
+        const unitPrice = roundCurrencyAmount(basePrice + variantPrice + addonPrice, currency);
+        const lineTotal = roundCurrencyAmount(unitPrice * quantity, currency);
+        const taxId = getTaxSetupId(taxSetup);
+        const groupKey = taxId !== undefined && taxId !== null
+            ? String(taxId)
+            : `${taxSetup.title || ''}:${taxSetup.rate}:${taxSetup.type}`;
+        const existingGroup = groups.get(groupKey);
+
+        if (existingGroup) {
+            existingGroup.subTotal += lineTotal;
+        } else {
+            groups.set(groupKey, { taxSetup, subTotal: lineTotal });
+        }
+    });
+
+    return Array.from(groups.entries()).map(([id, group]) => {
+        const rateValue = Number(group.taxSetup.rate || 0);
+        const rate = Number.isFinite(rateValue) ? rateValue : 0;
+        const type = group.taxSetup.type || 'Exclusive';
+        const isInclusive = String(type).trim().toLowerCase() === 'inclusive';
+        const grossSubTotal = roundCurrencyAmount(group.subTotal, currency);
+        const taxAmount = roundCurrencyAmount(
+            isInclusive
+                ? grossSubTotal - grossSubTotal / (1 + rate / 100)
+                : grossSubTotal * (rate / 100),
+            currency
+        );
+        const taxableBasis = roundCurrencyAmount(
+            isInclusive ? grossSubTotal - taxAmount : grossSubTotal,
+            currency
+        );
+
+        return {
+            id,
+            title: group.taxSetup.title || '',
+            rate,
+            type,
+            taxableBasis,
+            taxAmount
+        };
+    });
+};
+
 /**
  * Computes subtotal, tax, and grand total for cart
  */
-export const calculateCartTotals = (cartItems = [], taxRate = 0, currency) => {
+export const calculateCartTotals = (
+    cartItems = [],
+    taxRate = 0,
+    currency,
+    taxType,
+    taxSetups = [],
+    defaultTaxSetup
+) => {
     const rawSubTotal = cartItems.reduce((acc, item) => {
         const { basePrice, variantPrice, addonPrice, quantity } = calculateItemPrices(item);
         const unitPrice = roundCurrencyAmount(basePrice + variantPrice + addonPrice, currency);
         return acc + roundCurrencyAmount(unitPrice * quantity, currency);
     }, 0);
 
-    const rate = Number(taxRate || 0);
+    const parsedRate = Number(taxRate || 0);
+    const rate = Number.isFinite(parsedRate) ? parsedRate : 0;
     const subTotal = roundCurrencyAmount(rawSubTotal, currency);
-    const taxAmount = roundCurrencyAmount(subTotal * (rate / 100), currency);
-    const total = roundCurrencyAmount(subTotal + taxAmount, currency);
+    const fallbackTaxSetup = defaultTaxSetup === undefined
+        ? { title: '', rate, type: taxType || 'Exclusive' }
+        : defaultTaxSetup;
+    const taxBreakdown = calculatePosTaxBreakdown(
+        cartItems,
+        taxSetups,
+        fallbackTaxSetup,
+        currency
+    );
+    const taxAmount = roundCurrencyAmount(
+        taxBreakdown.reduce((sum, tax) => sum + tax.taxAmount, 0),
+        currency
+    );
+    const exclusiveTaxAmount = taxBreakdown
+        .filter(tax => String(tax.type).trim().toLowerCase() !== 'inclusive')
+        .reduce((sum, tax) => sum + tax.taxAmount, 0);
+    const total = roundCurrencyAmount(subTotal + exclusiveTaxAmount, currency);
 
     return {
         subTotal,
