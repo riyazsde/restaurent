@@ -77,10 +77,10 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         );
 
         expect(screen.getByText('Variant: Regular Glass')).toBeInTheDocument();
-        expect(screen.getByText('Unit price: 7500 XOF')).toBeInTheDocument();
-        expect(screen.getByText('Line total: 7500 XOF')).toBeInTheDocument();
-        expect(screen.getByText('7500 XOF')).toBeInTheDocument();
-        expect(screen.getByText('7875 XOF')).toBeInTheDocument();
+        expect(screen.getByText('Unit price: 7,500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('Line total: 7,500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('7,500 XOF')).toBeInTheDocument();
+        expect(screen.getByText('7,875 XOF')).toBeInTheDocument();
     });
 
     it('shows the saved tax basis and rate without recalculating it from current settings', () => {
@@ -112,7 +112,7 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         );
 
         expect(screen.getByText('Demo Tax (8%)')).toBeInTheDocument();
-        expect(screen.getByText('Taxable basis: 4250 XOF')).toBeInTheDocument();
+        expect(screen.getByText('Taxable basis: 4,250 XOF')).toBeInTheDocument();
         expect(screen.getByText('Tax added to item prices')).toBeInTheDocument();
         expect(screen.getByText(/Discounts are not applied/)).toBeInTheDocument();
     });

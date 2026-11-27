@@ -1,6 +1,30 @@
+import i18n from 'i18next';
+
 /**
  * Currency Formatting Utilities
  */
+
+const getNumberLocale = () => (
+    String(i18n.resolvedLanguage || i18n.language || 'en').toLowerCase().startsWith('fr')
+        ? 'fr-FR'
+        : 'en-US'
+);
+
+const normalizeNumberSpacing = (formatted) => formatted.replace(/[\u00a0\u202f]/g, ' ');
+
+export const formatNumber = (value, options = {}) => {
+    const formatted = new Intl.NumberFormat(getNumberLocale(), options).format(Number(value));
+    return normalizeNumberSpacing(formatted);
+};
+
+export const formatPercentage = (value, options = {}) => {
+    const percentage = Number(value);
+    const formatted = new Intl.NumberFormat(getNumberLocale(), {
+        style: 'percent',
+        ...options
+    }).format(percentage / 100);
+    return normalizeNumberSpacing(formatted);
+};
 
 /**
  * Returns the configured currency without deriving or replacing it from the UI language.
@@ -47,10 +71,15 @@ export const roundCurrencyAmount = (amount, currency) => {
  * @param {string} [currency] - The currency code or symbol
  * @returns {string} Formatted currency string
  */
-export const formatCurrency = (amount, currency) => {
+export const formatCurrency = (amount, currency, options = {}) => {
     const resolved = resolveCurrencySymbol(currency);
     const digits = getCurrencyFractionDigits(currency);
-    const formattedAmount = roundCurrencyAmount(amount, currency).toFixed(digits);
+    const numericAmount = Number(amount);
+    const formattedAmount = formatNumber(Number.isFinite(numericAmount) ? numericAmount : 0, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        ...options
+    });
 
     if (resolved === '$' || resolved === '€' || resolved === '£') {
         return `${resolved}${formattedAmount}`;

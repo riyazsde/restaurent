@@ -1,4 +1,7 @@
-import { formatCurrency as globalFormatCurrency } from './currencyUtils';
+import {
+  formatCurrency as globalFormatCurrency,
+  formatPercentage as globalFormatPercentage
+} from './currencyUtils';
 
 /**
  * Calculates the cost of a single ingredient row based on quantity and cost per unit
@@ -102,5 +105,8 @@ export const formatCurrency = (value, currency) => {
  */
 export const formatPercentage = (value) => {
   const num = parseFloat(value) || 0;
-  return `${num.toFixed(2)}%`;
+  return globalFormatPercentage(num, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 };

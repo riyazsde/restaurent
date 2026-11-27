@@ -7,7 +7,12 @@ import { FiDownload, FiCalendar, FiChevronDown, FiMapPin, FiShoppingCart, FiBarC
 import { UtensilsCrossed } from "lucide-react";
 import reportsService from '../../services/reportsService';
 import { useRestaurant } from '../../hooks/queries/usePos';
-import { resolveCurrencySymbol } from '../../utils/currencyUtils';
+import {
+  formatCurrency,
+  formatNumber,
+  formatPercentage,
+  resolveCurrencySymbol
+} from '../../utils/currencyUtils';
 import { summarizeReportTopSellers } from '../../utils/reportTopSellers';
 
 // Local food image assets for crisp rendering matching Figma
@@ -56,31 +61,19 @@ export default function ReportsSection() {
     const num = Number(amount);
     if (!Number.isFinite(num)) return EMPTY_DISPLAY;
 
-    const isEn = i18n?.language?.startsWith('en');
     const sym = resolveCurrencySymbol(restaurantData?.currency);
     const isWhole = Number.isInteger(num);
-    const formatted = isEn
-      ? num.toLocaleString('en-US', {
-          minimumFractionDigits: isWhole ? 0 : 2,
-          maximumFractionDigits: 2
-        })
-      : num.toLocaleString('fr-FR', {
-          minimumFractionDigits: isWhole ? 0 : 2,
-          maximumFractionDigits: 2
-        }).replace(/\u202f/g, ' ');
-
-    if (sym === '$') {
-      return `$${formatted}`;
-    }
-    return `${formatted} ${sym}`;
+    return formatCurrency(num, sym, {
+      minimumFractionDigits: isWhole ? 0 : 2,
+      maximumFractionDigits: 2
+    });
   };
 
   // Plain number formatter (no currency) with safe empty state
   const formatPlainNumber = (value, opts = {}) => {
     const num = Number(value);
     if (!Number.isFinite(num)) return EMPTY_DISPLAY;
-    const isEn = i18n?.language?.startsWith('en');
-    return num.toLocaleString(isEn ? 'en-US' : 'fr-FR', opts);
+    return formatNumber(num, opts);
   };
 
   // TanStack Query — refetches when period OR custom date range changes
@@ -234,7 +227,9 @@ export default function ReportsSection() {
           {name}
         </tspan>
         <tspan x={x} dy="1.25em" fontSize="10" fontWeight="500">
-          {typeof value === 'number' ? value.toFixed(2) : value}
+          {typeof value === 'number'
+            ? formatPlainNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : value}
         </tspan>
       </text>
     );
@@ -302,8 +297,20 @@ export default function ReportsSection() {
         return;
       }
       const csvHeader = `Item,Category,Quantity Sold,Revenue (${resolveCurrencySymbol(restaurantData?.currency)}),Quantity Share (% of reported items sold)\n`;
+      const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
       const csvRows = itemsToExport
-        .map(i => `"${i.name}","${i.badge}",${i.plates},"${i.revenue ?? ''}","${i.quantityShare}%"`)
+        .map(i => [
+          i.name,
+          i.badge,
+          formatPlainNumber(i.plates),
+          i.revenue === null || i.revenue === undefined
+            ? ''
+            : formatPlainNumber(i.revenue, {
+                minimumFractionDigits: Number.isInteger(Number(i.revenue)) ? 0 : 2,
+                maximumFractionDigits: 2
+              }),
+          formatPercentage(i.quantityShare, { maximumFractionDigits: 1 })
+        ].map(csvCell).join(','))
         .join("\n");
       const blob = new Blob([csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -689,7 +696,7 @@ export default function ReportsSection() {
 
                           <div className="flex flex-col items-end gap-1 w-20 sm:w-24 flex-shrink-0">
                             <span className="text-[12px] font-bold text-black leading-none">
-                              {item.quantityShare}%
+                              {formatPercentage(item.quantityShare, { maximumFractionDigits: 1 })}
                             </span>
                             <div className="w-full h-[6px] bg-gray-200 rounded-full overflow-hidden">
                               <div
