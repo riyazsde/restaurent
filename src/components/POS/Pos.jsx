@@ -9,7 +9,6 @@ import { usePosWorkflow } from './hooks/usePosWorkflow';
 import {
     getImageUrl,
     formatCurrency,
-    getVariantOptionId,
     getVariantName,
     getAddonName,
     getVariantSurcharge
@@ -491,16 +490,14 @@ const POS = () => {
                                     <div className="space-y-2">
                                         {pos.availableVariants.length > 0 ? (
                                             pos.availableVariants.map((variant) => {
-                                                const variantId = getVariantOptionId(variant);
-                                                const isSelected = pos.selectedVariant != null
-                                                    && String(pos.selectedVariant) === String(variantId);
+                                                const isSelected = pos.selectedVariant === variant;
                                                 return (
                                                     <label key={variant.item_map_Variants_id} className="flex items-center">
                                                         <input
                                                             type="checkbox"
                                                             className="mr-2 text-[14px] sm:text-[16px]"
                                                             checked={isSelected}
-                                                            onChange={() => pos.setSelectedVariant(isSelected ? null : variantId)}
+                                                            onChange={() => pos.setSelectedVariant(isSelected ? null : variant)}
                                                         />
                                                         {getVariantName(variant) || t('variant', 'Variant')} (+{formatCurrency(getVariantSurcharge(variant), pos.currency)})
                                                     </label>
@@ -520,21 +517,20 @@ const POS = () => {
                                     </h3>
                                     <div className="space-y-2">
                                         {pos.availableAddons.length > 0 ? (
-                                            pos.availableAddons.map((addon) => (
-                                                <label key={addon.item_map_Addons_id} className="flex items-center">
-                                                    <input
-                                                        type="checkbox"
-                                                        className="mr-2 text-[14px] sm:text-[16px]"
-                                                        checked={pos.selectedAddon === addon.item_Addons_id?.item_Addons_id}
-                                                        onChange={() => pos.setSelectedAddon(
-                                                            pos.selectedAddon === addon.item_Addons_id?.item_Addons_id
-                                                                ? null
-                                                                : addon.item_Addons_id?.item_Addons_id
-                                                        )}
-                                                    />
-                                                    {getAddonName(addon) || t('addon', 'Addon')} (+{formatCurrency(addon.Item_prices ?? addon.price ?? addon.prices, pos.currency)})
-                                                </label>
-                                            ))
+                                            pos.availableAddons.map((addon) => {
+                                                const isSelected = pos.selectedAddon === addon;
+                                                return (
+                                                    <label key={addon.item_map_Addons_id} className="flex items-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="mr-2 text-[14px] sm:text-[16px]"
+                                                            checked={isSelected}
+                                                            onChange={() => pos.setSelectedAddon(isSelected ? null : addon)}
+                                                        />
+                                                        {getAddonName(addon) || t('addon', 'Addon')} (+{formatCurrency(addon.Item_prices ?? addon.price ?? addon.prices, pos.currency)})
+                                                    </label>
+                                                );
+                                            })
                                         ) : (
                                             <p className="text-sm text-gray-500">{t('noAddons', 'No addons available')}</p>
                                         )}

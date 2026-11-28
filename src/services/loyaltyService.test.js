@@ -87,4 +87,65 @@ describe('loyalty tier persistence validation', () => {
         });
         expect(result.data.id).toBeDefined();
     });
+
+    it('uses the server ID returned when creating a tier', async () => {
+        api.post.mockResolvedValue({ data: { success: true, data: { _id: 'server-tier-id' } } });
+
+        const result = await loyaltyService.createTier({
+            tier: 'Gold',
+            threshold: '500',
+            multiplier: '1.5X'
+        });
+
+        expect(result.data.id).toBe('server-tier-id');
+        expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))).toContainEqual(
+            expect.objectContaining({ id: 'server-tier-id', tier: 'Gold' })
+        );
+    });
+
+    it('normalizes server tier IDs and caches the server tier list', async () => {
+        api.get.mockResolvedValue({
+            data: { success: true, data: [{ _id: 'server-tier-id', tier: 'Gold' }] }
+        });
+
+        const result = await loyaltyService.getTiers();
+
+        expect(result.data).toEqual([{ _id: 'server-tier-id', id: 'server-tier-id', tier: 'Gold' }]);
+        expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))).toEqual(result.data);
+    });
+
+    it('matches string and numeric IDs when updating and deleting tiers', async () => {
+        localStorage.setItem('loyalty_tiers_data', JSON.stringify([
+            { _id: '42', tier: 'Gold', threshold: '500', multiplier: '1.5X' }
+        ]));
+        api.put.mockResolvedValue({ data: { success: true } });
+        api.delete.mockResolvedValue({ data: { success: true } });
+
+        await loyaltyService.updateTier({
+            id: 42,
+            tier: 'Gold Plus',
+            threshold: '600',
+            multiplier: '1.75X'
+        });
+
+        expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))[0].tier).toBe('Gold Plus');
+        expect(api.put).toHaveBeenCalledWith('/restaurant/loyalty/tiers/update', expect.objectContaining({
+            id: 42,
+            tier: 'Gold Plus'
+        }));
+        await loyaltyService.deleteTier(42);
+        expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))).toEqual([]);
+        expect(api.delete).toHaveBeenCalledWith('/restaurant/loyalty/tiers/delete/42');
+    });
+
+    it('keeps the cached tier when the server rejects a delete', async () => {
+        const existingTier = { id: 42, tier: 'Gold', threshold: '500', multiplier: '1.5X' };
+        localStorage.setItem('loyalty_tiers_data', JSON.stringify([existingTier]));
+        const apiError = new Error('Request failed');
+        apiError.response = { status: 404 };
+        api.delete.mockRejectedValue(apiError);
+
+        await expect(loyaltyService.deleteTier(42)).rejects.toBe(apiError);
+        expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))).toEqual([existingTier]);
+    });
 });

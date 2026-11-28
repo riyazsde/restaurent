@@ -25,6 +25,7 @@ import {
     validateOrderPrerequisites,
     formatCurrency,
     getVariantOptionId,
+    getAddonOptionId,
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues
@@ -414,14 +415,8 @@ export const usePosWorkflow = () => {
     const handleAddToCart = () => {
         if (!selectedItem) return;
 
-        const variantDetails = availableVariants.find((variant) => {
-            const variantId = getVariantOptionId(variant);
-            return variantId != null && selectedVariant != null && String(variantId) === String(selectedVariant);
-        });
-
-        const addonDetails = availableAddons.find(a =>
-            a.item_Addons_id?.item_Addons_id === selectedAddon
-        );
+        const variantDetails = selectedVariant;
+        const addonDetails = selectedAddon;
 
         const itemName = selectedItem.Title || selectedItem['item-name'] || selectedItem.Name || selectedItem.name || 'Dish';
         const itemPrice = Number(selectedItem.Price ?? selectedItem['item-price'] ?? selectedItem.price ?? selectedItem.Net_Price ?? 0);
@@ -431,8 +426,8 @@ export const usePosWorkflow = () => {
             item_Quentry: 1,
             item_size: selectedItem['item-size'] || selectedItem.Size || 'Regular',
             item_status: "Preparing",
-            item_Variants_id: selectedVariant,
-            item_Addons_id: selectedAddon,
+            item_Variants_id: getVariantOptionId(variantDetails),
+            item_Addons_id: getAddonOptionId(addonDetails),
             itemDetails: {
                 ...selectedItem,
                 'item-name': itemName,

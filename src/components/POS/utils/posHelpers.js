@@ -66,6 +66,18 @@ export const getVariantOptionId = (variant) => {
     return variantReference ?? variant?.variant_id ?? variant?.Variants_id ?? null;
 };
 
+export const getAddonOptionId = (addon) => {
+    const addonReference = addon?.item_Addons_id;
+    if (addonReference && typeof addonReference === 'object') {
+        return addonReference.item_Addons_id
+            ?? addonReference.Addons_id
+            ?? addonReference.id
+            ?? null;
+    }
+
+    return addonReference ?? addon?.addon_id ?? addon?.Addons_id ?? null;
+};
+
 const getOptionName = (...values) => {
     const name = values.find(value => typeof value === 'string' && value.trim());
     return name ? name.trim() : '';

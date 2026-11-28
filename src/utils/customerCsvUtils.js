@@ -149,6 +149,11 @@ export const parseCustomersCSV = (csvText) => {
       dob = `${parts[2]}-${parts[1]}-${parts[0]}`;
     }
 
+    if (!dob) {
+      skippedCount++;
+      continue;
+    }
+
     let customerTypeId = 1;
     if (typeIndex !== -1 && row[typeIndex]) {
       const val = row[typeIndex].toString().toLowerCase();

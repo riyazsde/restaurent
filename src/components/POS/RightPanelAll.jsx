@@ -39,6 +39,7 @@ import {
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
+import { buildCustomerPayload } from '../../utils/customerPayload';
 import InvoiceViewModal from '../Invoice/InvoiceViewModal';
 import { getCurrencyFractionDigits } from '../../utils/currencyUtils';
 import {
@@ -510,6 +511,11 @@ const RightPanelAll = ({
             return;
         }
 
+        if (!editingCustomer && !newCustomerForm.DOB?.trim()) {
+            toast.error(t('customer:validation.dobRequired'));
+            return;
+        }
+
         const phoneValidationErr = validatePhoneNumber(newCustomerForm.phone);
         if (phoneValidationErr) {
             setPhoneError(phoneValidationErr);
@@ -522,15 +528,15 @@ const RightPanelAll = ({
             const isUpdating = Boolean(editingCustomer);
             const customerId = editingCustomer ? (editingCustomer.Customer_id || editingCustomer.id) : null;
 
-            const payload = {
+            const payload = buildCustomerPayload({
                 phone: newCustomerForm.phone.trim().replace(/[\s\-()]/g, ''),
                 Name: newCustomerForm.Name.trim(),
-                DOB: newCustomerForm.DOB || null,
+                DOB: newCustomerForm.DOB,
                 Table_id: newCustomerForm.Table_id ? parseInt(newCustomerForm.Table_id, 10) : undefined,
                 Notes: newCustomerForm.Notes?.trim() || '',
                 Customer_type_id: editingCustomer?.Customer_type_id || 1,
                 Status: true
-            };
+            }, { requireDOB: !editingCustomer });
 
             let response;
             if (isUpdating && customerId) {
@@ -2159,10 +2165,11 @@ const RightPanelAll = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                                        {t('form.dobOptional', 'Date of Birth (optional)')}
+                                        {t(editingCustomer ? 'customer:form.dobOptional' : 'customer:form.dobRequired')}
                                     </label>
                                     <input
                                         type="date"
+                                        required={!editingCustomer}
                                         value={newCustomerForm.DOB}
                                         onChange={(e) => setNewCustomerForm(prev => ({ ...prev, DOB: e.target.value }))}
                                         className="bg-gradient-light w-full border border-[#B388FF] focus:border-[#7C3AED] focus:outline-none rounded-xl px-3 py-2.5 text-sm text-gray-700 transition-colors"

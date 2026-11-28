@@ -1,5 +1,6 @@
 import api from '../api/api';
 import { API_ENDPOINTS } from '../utils/constants';
+import { buildCustomerPayload } from '../utils/customerPayload';
 
 class CustomerService {
   // Get all customers
@@ -31,12 +32,8 @@ class CustomerService {
 
   // Create new customer
   async createCustomer(customerData) {
+    const payload = buildCustomerPayload(customerData, { requireDOB: true });
     try {
-      const payload = {
-        ...customerData,
-        DOB: customerData?.DOB || null,
-        ...(customerData?.phone ? { phone: String(customerData.phone).trim().replace(/[\s\-()]/g, '') } : {})
-      };
       const response = await api.post(API_ENDPOINTS.CUSTOMERS_CREATE, payload);
       return response.data;
     } catch (error) {
@@ -47,11 +44,7 @@ class CustomerService {
   // Update customer
   async updateCustomer(customerData) {
     try {
-      const payload = {
-        ...customerData,
-        DOB: customerData?.DOB || null,
-        ...(customerData?.phone ? { phone: String(customerData.phone).trim().replace(/[\s\-()]/g, '') } : {})
-      };
+      const payload = buildCustomerPayload(customerData);
       const response = await api.put(API_ENDPOINTS.CUSTOMERS_UPDATE, payload);
       return response.data;
     } catch (error) {

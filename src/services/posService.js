@@ -2,6 +2,7 @@ import api from '../api/api';
 import useAuthStore from '../store/authStore';
 import { API_ENDPOINTS } from '../utils/constants';
 import { normalizeDiningOption } from '../utils/diningOption';
+import { buildCustomerPayload } from '../utils/customerPayload';
 
 const normalizeRole = (role) => String(role ?? '').trim().toLowerCase();
 
@@ -379,8 +380,8 @@ class PosService {
 
   // Create walk-in customer (POS)
   async createCustomer(customerData) {
+    const payload = buildCustomerPayload(customerData, { requireDOB: true });
     try {
-      const payload = { ...customerData, DOB: customerData?.DOB || null };
       const response = await api.post(API_ENDPOINTS.CUSTOMERS_CREATE, payload);
       return response.data;
     } catch (error) {
@@ -391,7 +392,7 @@ class PosService {
   // Update customer (POS)
   async updateCustomer(customerData) {
     try {
-      const payload = { ...customerData, DOB: customerData?.DOB || null };
+      const payload = buildCustomerPayload(customerData);
       const response = await api.put(API_ENDPOINTS.CUSTOMERS_UPDATE, payload);
       return response.data;
     } catch (error) {

@@ -3,6 +3,7 @@ import {
     calculateCartTotals,
     calculatePosTaxBreakdown,
     calculateItemPrices,
+    getAddonOptionId,
     getAddonName,
     getPosOrderErrorMessage,
     getPosTaxSetup,
@@ -28,6 +29,14 @@ describe('POS bill and checkout amounts', () => {
         expect(getAddonName({
             item_Addons_id: { Addons: 'Oat Milk' }
         })).toBe('Oat Milk');
+    });
+
+    test('resolves the selected add-on ID from its mapping row', () => {
+        expect(getAddonOptionId({
+            item_map_Addons_id: 4,
+            item_Addons_id: { item_Addons_id: 24 }
+        })).toBe(24);
+        expect(getAddonOptionId({ item_Addons_id: 24 })).toBe(24);
     });
 
     const cartItems = [{

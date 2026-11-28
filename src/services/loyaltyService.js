@@ -19,6 +19,25 @@ const DEFAULT_HAPPY_HOUR = {
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 };
 
+const getTierId = (tier) => tier?.id ?? tier?._id ?? tier?.tier_id ?? tier?.Tier_id;
+
+const normalizeTier = (tier) => {
+    if (!tier || typeof tier !== 'object') return tier;
+    const id = getTierId(tier);
+    return id === undefined ? tier : { ...tier, id };
+};
+
+const getTierCollection = (payload) => {
+    const candidates = [
+        payload?.data?.tiers,
+        payload?.tiers,
+        payload?.data,
+        payload
+    ];
+    const tiers = candidates.find(Array.isArray);
+    return tiers ? tiers.map(normalizeTier) : null;
+};
+
 class LoyaltyService {
     // Helper to get tiers from local cache
     getLocalTiers() {
@@ -70,15 +89,21 @@ class LoyaltyService {
     }
 
     async getTiers() {
+        let response;
         try {
-            const response = await api.get('/restaurant/loyalty/tiers');
-            if (response.data?.data && Array.isArray(response.data.data)) {
-                return response.data;
-            }
-        } catch {
-            // fallback to local storage
+            response = await api.get('/restaurant/loyalty/tiers');
+        } catch (error) {
+            if (error.response) throw error;
+            return { success: true, data: this.getLocalTiers() };
         }
-        return { success: true, data: this.getLocalTiers() };
+
+        const tiers = getTierCollection(response.data);
+        if (!tiers) throw new Error('Unexpected loyalty tiers response.');
+        this.saveLocalTiers(tiers);
+        return {
+            ...(Array.isArray(response.data) ? {} : response.data),
+            data: tiers
+        };
     }
 
     async createTier(data) {
@@ -93,7 +118,6 @@ class LoyaltyService {
             benefits: data.benefits || '',
             status: data.status !== undefined ? Boolean(data.status) : true
         };
-        const updated = [...tiers, newTier];
         const apiTier = {
             tier: newTier.tier,
             emoji: newTier.emoji,
@@ -103,26 +127,42 @@ class LoyaltyService {
             status: newTier.status
         };
 
+        let createdTier = newTier;
         try {
-            await api.post('/restaurant/loyalty/tiers', apiTier);
+            const response = await api.post('/restaurant/loyalty/tiers', apiTier);
+            const responseTier = response.data?.data?.tier
+                ?? response.data?.tier
+                ?? response.data?.data;
+            if (responseTier && typeof responseTier === 'object' && !Array.isArray(responseTier)) {
+                const serverId = getTierId(responseTier);
+                createdTier = normalizeTier({
+                    ...newTier,
+                    ...responseTier,
+                    ...(serverId === undefined ? {} : { id: serverId })
+                });
+            }
         } catch (error) {
             if (error.response) throw error;
         }
-        this.saveLocalTiers(updated);
-        return { success: true, data: newTier };
+        const savedTiers = [...tiers, createdTier];
+        this.saveLocalTiers(savedTiers);
+        return { success: true, data: createdTier };
     }
 
     async updateTier(data) {
         this.validateTierValues(data);
+        const id = getTierId(data);
+        if (id === undefined || id === null) throw new Error('A loyalty tier ID is required.');
         const tiers = this.getLocalTiers();
-        const updated = tiers.map(t => t.id === data.id ? { 
+        const updated = tiers.map(t => String(getTierId(t)) === String(id) ? {
             ...t, 
             ...data,
+            id,
             emoji: data.emoji || this.getEmojiForTier(data.tier)
         } : t);
 
         try {
-            await api.put(`/restaurant/loyalty/tiers/${data.id}`, data);
+            await api.put('/restaurant/loyalty/tiers/update', data);
         } catch (error) {
             if (error.response) throw error;
         }
@@ -131,16 +171,19 @@ class LoyaltyService {
     }
 
     async deleteTier(id) {
-        const tiers = this.getLocalTiers();
-        const updated = tiers.filter(t => t.id !== id);
-        this.saveLocalTiers(updated);
+        const targetId = typeof id === 'object' ? getTierId(id) : id;
+        if (targetId === undefined || targetId === null) throw new Error('A loyalty tier ID is required.');
 
         try {
-            await api.delete(`/restaurant/loyalty/tiers/${id}`);
-        } catch {
-            // ignore network error
+            await api.delete(`/restaurant/loyalty/tiers/delete/${targetId}`);
+        } catch (error) {
+            if (error.response) throw error;
         }
-        return { success: true, id };
+        const updated = this.getLocalTiers().filter(
+            tier => String(getTierId(tier)) !== String(targetId)
+        );
+        this.saveLocalTiers(updated);
+        return { success: true, id: targetId };
     }
 
     // Happy Hour Settings

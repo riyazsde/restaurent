@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../../utils/queryKeys';
 import customerService from '../../services/customerService';
 import { exportCustomersToCSV } from '../../utils/customerCsvUtils';
+import { buildCustomerPayload } from '../../utils/customerPayload';
 import { formatDateOnly, formatTimestampDate } from '../../utils/dateUtils';
 import ImportCustomerModal from './ImportCustomerModal';
 import SearchBar from '../common/SearchBar';
@@ -127,6 +128,11 @@ const Customers = () => {
             return;
         }
 
+        if (!newCustomerForm.DOB?.trim()) {
+            toast.error(t('validation.dobRequired'));
+            return;
+        }
+
         const cleanPhone = newCustomerForm.phone.trim().replace(/[\s\-()]/g, '');
         if (!/^\+?[0-9]+$/.test(cleanPhone) || cleanPhone.length < 10 || cleanPhone.length > 15) {
             toast.error(t('validation.invalidPhone', 'Phone must be between 10 and 15 characters'));
@@ -135,12 +141,11 @@ const Customers = () => {
 
         setIsSubmitting(true);
         try {
-            const payload = {
+            const payload = buildCustomerPayload({
                 ...newCustomerForm,
                 phone: cleanPhone,
-                DOB: newCustomerForm.DOB || null,
                 Customer_type_id: Number(newCustomerForm.Customer_type_id) || 1
-            };
+            }, { requireDOB: true });
             const response = await createMutation.mutateAsync(payload);
             toast.success(response.message || t('validation.createSuccess'));
             setShowNew(false);
@@ -168,12 +173,11 @@ const Customers = () => {
 
         setIsSubmitting(true);
         try {
-            const payload = {
+            const payload = buildCustomerPayload({
                 ...updateCustomerForm,
                 phone: cleanPhone,
-                DOB: updateCustomerForm.DOB || null,
                 Customer_type_id: Number(updateCustomerForm.Customer_type_id) || 1
-            };
+            });
             const response = await updateMutation.mutateAsync(payload);
             toast.success(response.message || t('validation.updateSuccess'));
             setIsModalOpen(false);
@@ -428,9 +432,10 @@ const Customers = () => {
                                         </div>
                                         <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                                             <div className="w-full sm:w-1/2">
-                                                <label className="block text-xs sm:text-sm mb-1">{t('form.dobOptional', 'Date of Birth (optional)')}</label>
+                                                <label className="block text-xs sm:text-sm mb-1">{t('form.dobRequired')}</label>
                                                 <input
                                                     type="date"
+                                                    required
                                                     name="DOB"
                                                     value={newCustomerForm.DOB}
                                                     onChange={handleNewCustomerInputChange}
@@ -618,7 +623,7 @@ const Customers = () => {
                             </div>
                             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                                 <div className="w-full sm:w-1/2">
-                                    <label className="block text-xs sm:text-sm mb-1">{t('form.dobOptional', 'Date of Birth (optional)')}</label>
+                                    <label className="block text-xs sm:text-sm mb-1">{t('form.dobOptional')}</label>
                                     <input
                                         type="date"
                                         name="DOB"
