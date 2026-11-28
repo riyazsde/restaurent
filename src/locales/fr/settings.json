@@ -18,6 +18,7 @@
     "addItem": "Nouveau",
     "new": "Nouveau",
     "generateQr": "Générer un code QR pour accéder au menu",
+    "qrShareDescription": "Partagez ce code QR avec vos clients pour leur permettre d'accéder facilement à votre menu.",
     "generating": "Génération...",
     "all": "Tous",
     "allCategories": "Toutes les catégories",

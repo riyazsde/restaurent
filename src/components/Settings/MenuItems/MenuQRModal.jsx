@@ -1,9 +1,11 @@
 import React, { useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { FiX } from 'react-icons/fi';
+import { useTranslation } from 'react-i18next';
 
 const MenuQRModal = ({ isOpen, onClose, menuUrl = "https://example.com/menu" }) => {
     const qrRef = useRef();
+    const { t } = useTranslation('settings');
 
     if (!isOpen) return null;
 
@@ -71,7 +73,7 @@ const MenuQRModal = ({ isOpen, onClose, menuUrl = "https://example.com/menu" }) 
                 </h3>
                 
                 <p className="text-black/70 text-[15px] mb-8 px-4 leading-relaxed">
-                    Lorem Ipsum is simply dummy text of the printing and typesetting industry.
+                    {t('menuItems.qrShareDescription')}
                 </p>
                 
                 <div className="flex justify-center mb-8" ref={qrRef}>

@@ -81,7 +81,7 @@ const AddNewItemModal = ({ isOpen, onClose, onAdd, tabId }) => {
                         Add New Item
                     </h2>
                     <p className="text-white/80 text-[14px]">
-                        Lorem Ipsum is simply dummy text of the printing and typesetting industry.
+                       Add Items to your bar tab. Select a drink and optionally add modifiers for each item. 
                     </p>
                 </div>
 

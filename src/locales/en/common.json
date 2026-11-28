@@ -554,7 +554,7 @@
     },
     "addNewTab": {
       "title": "Add New Tab",
-      "subtitle": "Lorem Ipsum is simply dummy text of the printing and typesetting industry.",
+      "subtitle": "Add Items to your bar tab. Select a drink and optionally add modifiers for each item.",
       "basicInfo": "Basic Information",
       "clientName": "Client Name",
       "tableNo": "Table No",
