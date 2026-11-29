@@ -23,6 +23,10 @@ import reservationService from '../../services/reservationService';
 import ordersService from '../../services/ordersService';
 import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/currencyUtils';
+import {
+    getReservationDisplayDate,
+    getReservationDisplayTime
+} from '../../utils/reservationDisplayUtils';
 import { useRestaurant } from '../../hooks/queries/usePos';
 
 const Shimmer = ({ className = "h-4 w-full rounded" }) => (
@@ -439,7 +443,12 @@ const DashboardSection = () => {
                 ) : (dashboardData?.ReservationsOrderList?.length > 0 || reservations?.length > 0) ? (
                     (dashboardData?.ReservationsOrderList || reservations).map((res, i) => (
                         <div key={i} className="mb-4 border-b border-gray-100 pb-4 last:border-0">
-                            <p className="text-xs text-gray-500 mb-1">{new Date(res.Date_time || Date.now()).toLocaleString()}</p>
+                            <p className="text-xs text-gray-500 mb-1">
+                                {[
+                                    getReservationDisplayDate(res.Date_time)?.toLocaleDateString(),
+                                    getReservationDisplayTime(res.slots_time, res.Date_time)
+                                ].filter(Boolean).join(', ')}
+                            </p>
                             <p className="font-bold text-gray-900 text-sm mb-1">
                                 {res.CreateBy?.Name || t('labels.unknown')}
                                 <span className="font-normal text-gray-400 ml-2">ID: {res.Reservations_id || res._id?.slice(-6)}</span>
@@ -647,9 +656,9 @@ const DashboardSection = () => {
                     }
                 >
                     {(data) => data.map((res, idx) => {
-                        const dateObj = new Date(res.Date_time);
-                        const dateStr = dateObj.toLocaleDateString('en-GB');
-                        const timeStr = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                        const dateObj = getReservationDisplayDate(res.Date_time);
+                        const dateStr = dateObj ? dateObj.toLocaleDateString('en-GB') : '';
+                        const timeStr = getReservationDisplayTime(res.slots_time, res.Date_time);
 
                         return (
                             <div key={idx} className="bg-white rounded-lg shadow px-4 py-3 mb-3 flex justify-between items-center">
