@@ -349,6 +349,44 @@ class PosService {
     }
   }
 
+  async createSplitSettlement(orderId, settlementData) {
+    try {
+      const response = await api.post(
+        getPosOrderPaymentPath(orderId, '/split-settlement'),
+        settlementData
+      );
+      return {
+        ...(response.data && typeof response.data === 'object' ? response.data : {}),
+        httpStatus: response.status
+      };
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async getSplitSettlement(orderId) {
+    try {
+      const response = await api.get(getPosOrderPaymentPath(orderId, '/split-settlement'));
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async confirmCashSplitShare(orderId, payerIndex) {
+    try {
+      const response = await api.post(
+        getPosOrderPaymentPath(orderId, `/split-settlement/${payerIndex}/cash/confirm`)
+      );
+      return {
+        ...(response.data && typeof response.data === 'object' ? response.data : {}),
+        httpStatus: response.status
+      };
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   async createStripePaymentLink(orderId, idempotencyKey) {
     const payload = idempotencyKey ? { idempotency_key: idempotencyKey } : {};
     const response = await api.post(getPosOrderPaymentPath(orderId, '/payment-link'), payload);

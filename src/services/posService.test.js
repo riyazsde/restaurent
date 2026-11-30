@@ -162,4 +162,53 @@ describe('POS Stripe payment endpoints', () => {
     );
     expect(api.get).toHaveBeenCalledWith('/employee/pos_order/getbyid/456');
   });
+
+  it('creates, reads, and confirms a split settlement using restaurant-scoped routes', async () => {
+    const payload = {
+      mode: 'custom',
+      idempotency_key: 'order-429-custom-v1',
+      payers: [
+        { payer: 'Alice', payment_method: 'Cash', amount: 2500 },
+        { payer: 'Bob', payment_method: 'Cash', amount: 2488 }
+      ]
+    };
+    api.post.mockResolvedValue({ data: { success: true }, status: 201 });
+    api.get.mockResolvedValue({ data: { success: true, data: { order_id: 429 } } });
+
+    await posService.createSplitSettlement(429, payload);
+    await posService.getSplitSettlement(429);
+    await posService.confirmCashSplitShare(429, 0);
+
+    expect(api.post).toHaveBeenNthCalledWith(
+      1,
+      '/restaurant/pos_order/429/split-settlement',
+      payload
+    );
+    expect(api.get).toHaveBeenCalledWith('/restaurant/pos_order/429/split-settlement');
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      '/restaurant/pos_order/429/split-settlement/0/cash/confirm'
+    );
+  });
+
+  it('uses employee-scoped split settlement routes', async () => {
+    useAuthStore.setState({ userRole: 'Employee' });
+    api.post.mockResolvedValue({ data: { success: true }, status: 200 });
+    api.get.mockResolvedValue({ data: { success: true, data: {} } });
+
+    await posService.createSplitSettlement(456, { mode: 'equal' });
+    await posService.getSplitSettlement(456);
+    await posService.confirmCashSplitShare(456, 1);
+
+    expect(api.post).toHaveBeenNthCalledWith(
+      1,
+      '/employee/pos_order/456/split-settlement',
+      { mode: 'equal' }
+    );
+    expect(api.get).toHaveBeenCalledWith('/employee/pos_order/456/split-settlement');
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      '/employee/pos_order/456/split-settlement/1/cash/confirm'
+    );
+  });
 });

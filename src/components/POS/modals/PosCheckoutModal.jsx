@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -39,13 +39,48 @@ import {
     normalizeTerminalStatus,
     isTerminalFinalStatus
 } from '../../../utils/terminalStatus';
-import { getCashSplitAllocation, validateCashSplitPayments } from '../../../utils/posSplitPayment';
+import {
+    buildSplitSettlementPayload,
+    isSplitSettlementPaid,
+    validateSplitSettlement
+} from '../../../utils/posSplitSettlement';
 import {
     getMobileMoneyAccountId,
     getMobileMoneyProviderConfig,
     getMobileMoneyProviderStatus,
     MOBILE_MONEY_PROVIDERS
 } from '../../../utils/mobileMoneyProviders';
+
+const getResponseData = (response) => response?.data?.data ?? response?.data ?? response;
+
+const getErrorMessage = (error, fallback) => (
+    error?.data?.message
+    || error?.response?.data?.message
+    || error?.message
+    || fallback
+);
+
+const getOrderLineName = (item) => {
+    const details = item?.Item || item?.itemDetails || item;
+    return details?.item_name
+        || details?.['item-name']
+        || details?.Title
+        || details?.Name
+        || details?.name
+        || '';
+};
+
+const getOrderLineQuantity = (item) => Number(
+    item?.item_Quentry ?? item?.quantity ?? item?.Quantity ?? 1
+);
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+}[character]));
 
 export default function PosCheckoutModal({
     isOpen,
@@ -60,6 +95,11 @@ export default function PosCheckoutModal({
 }) {
     const { t } = useTranslation('pos');
     const navigate = useNavigate();
+    const [hasSplitPlan, setHasSplitPlan] = useState(false);
+    const [isLoadingSplitOrder, setIsLoadingSplitOrder] = useState(false);
+    const [splitOrderLoadError, setSplitOrderLoadError] = useState('');
+    const [splitStatusReady, setSplitStatusReady] = useState(false);
+    const splitStatusRequestRef = useRef(0);
 
     // Tabs: 'card' | 'momo' | 'cash'
     const [selectedTab, setSelectedTab] = useState('stripe');
@@ -115,7 +155,7 @@ export default function PosCheckoutModal({
 
     // Handle Card Payment Status Changes & Step 5 Order Status Verification
     useEffect(() => {
-        if (!cardAttemptId) return;
+        if (!cardAttemptId || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) return;
 
         let isCancelled = false;
 
@@ -172,9 +212,13 @@ export default function PosCheckoutModal({
         return () => {
             isCancelled = true;
         };
-    }, [attemptStatusData, terminalStatus, cardAttemptId, orderId, onPaymentSuccess, t]);
+    }, [attemptStatusData, terminalStatus, cardAttemptId, orderId, onPaymentSuccess, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError]);
 
     const handleStartCardPayment = async () => {
+        if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
+            toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
+            return;
+        }
         if (!orderId) {
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
@@ -295,7 +339,7 @@ export default function PosCheckoutModal({
 
     // MoMo Countdown & Order Polling
     useEffect(() => {
-        if (!momoActive || !orderId) return;
+        if (!momoActive || !orderId || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) return;
 
         const countdownInterval = setInterval(() => {
             setMomoCountdown((prev) => {
@@ -339,9 +383,13 @@ export default function PosCheckoutModal({
             clearInterval(countdownInterval);
             if (momoIntervalRef.current) clearInterval(momoIntervalRef.current);
         };
-    }, [momoActive, orderId, onPaymentSuccess, selectedMomoProvider, customerPhone, t]);
+    }, [momoActive, orderId, onPaymentSuccess, selectedMomoProvider, customerPhone, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError]);
 
     const handleStartMobileMoney = async () => {
+        if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
+            toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
+            return;
+        }
         if (!customerPhone.trim()) {
             toast.error(t('checkoutModal.phoneRequired', 'Please enter customer phone number'));
             return;
@@ -387,17 +435,33 @@ export default function PosCheckoutModal({
     const [tenderedAmount, setTenderedAmount] = useState(normalizedOrderTotal);
     const [isProcessingCash, setIsProcessingCash] = useState(false);
     const [cashMode, setCashMode] = useState('single');
+    const [splitMode, setSplitMode] = useState('equal');
     const [splitPayments, setSplitPayments] = useState([
-        { payer: '', amount: '' },
-        { payer: '', amount: '' }
+        { payer: '', payment_method: 'Cash', amount: '', allocations: {} },
+        { payer: '', payment_method: 'Cash', amount: '', allocations: {} }
     ]);
     const splitIdempotencyKeyRef = useRef(null);
     const [splitOrderTotal, setSplitOrderTotal] = useState(null);
-    const [isLoadingSplitOrder, setIsLoadingSplitOrder] = useState(false);
-    const [splitOrderLoadError, setSplitOrderLoadError] = useState('');
-    const [splitOrderRefreshCount, setSplitOrderRefreshCount] = useState(0);
+    const [splitOrder, setSplitOrder] = useState(null);
+    const [splitSettlement, setSplitSettlement] = useState(null);
+    const [isCreatingSplitPlan, setIsCreatingSplitPlan] = useState(false);
+    const [confirmingPayerIndex, setConfirmingPayerIndex] = useState(null);
+    const completedSplitOrderRef = useRef(null);
     const [isCreatingStripeLink, setIsCreatingStripeLink] = useState(false);
     const [stripeErrorMessage, setStripeErrorMessage] = useState('');
+    const getSplitTenderLabel = useCallback((method) => ({
+        Cash: t('checkoutModal.tenderCash', 'Cash'),
+        Stripe: t('checkoutModal.tenderStripe', 'Stripe'),
+        Bank_Card: t('checkoutModal.tenderCard', 'Bank card'),
+        Mobile_Money: t('checkoutModal.tenderMobileMoney', 'Mobile Money')
+    }[method] || method), [t]);
+    const getSplitStatusLabel = useCallback((status) => {
+        const normalizedStatus = String(status || '').toLowerCase();
+        if (normalizedStatus === 'paid' || normalizedStatus === 'success') return t('checkoutModal.statusPaid', 'Paid');
+        if (normalizedStatus === 'pending') return t('checkoutModal.statusPending', 'Pending');
+        if (normalizedStatus === 'failed') return t('checkoutModal.statusFailed', 'Failed');
+        return status || '';
+    }, [t]);
 
     useEffect(() => {
         if (normalizedOrderTotal) {
@@ -407,62 +471,129 @@ export default function PosCheckoutModal({
 
     useEffect(() => {
         splitIdempotencyKeyRef.current = null;
+        completedSplitOrderRef.current = null;
+        setCashMode('single');
+        setSplitMode('equal');
         setSplitPayments([
-            { payer: '', amount: '' },
-            { payer: '', amount: '' }
+            { payer: '', payment_method: 'Cash', amount: '', allocations: {} },
+            { payer: '', payment_method: 'Cash', amount: '', allocations: {} }
         ]);
         setSplitOrderTotal(null);
+        setSplitOrder(null);
+        setSplitSettlement(null);
+        setHasSplitPlan(false);
+        setSplitStatusReady(false);
         setSplitOrderLoadError('');
     }, [orderId]);
 
-    useEffect(() => {
-        if (!isOpen || selectedTab !== 'cash' || cashMode !== 'split' || !orderId) return undefined;
+    const loadSplitOrderData = useCallback(async ({ planExpected = false } = {}) => {
+        const requestId = splitStatusRequestRef.current + 1;
+        splitStatusRequestRef.current = requestId;
+        const isCurrentRequest = () => splitStatusRequestRef.current === requestId;
+        setIsLoadingSplitOrder(true);
+        setSplitOrderLoadError('');
+        try {
+            const orderResponse = await posService.getOrderById(orderId);
+            if (!isCurrentRequest()) return null;
+            const orderData = getResponseData(orderResponse);
+            const total = Number(orderData?.Total ?? orderData?.total);
+            if (!Number.isSafeInteger(total) || total <= 0) {
+                throw new Error(t(
+                    'checkoutModal.splitOrderTotalUnavailable',
+                    'The saved order does not have a valid whole-number total.'
+                ));
+            }
 
-        let isCancelled = false;
-        const loadOrderTotal = async () => {
-            setIsLoadingSplitOrder(true);
-            setSplitOrderTotal(null);
-            setSplitOrderLoadError('');
+            setSplitOrder(orderData);
+            setSplitOrderTotal(total);
+
+            let settlementResponse;
             try {
-                const orderResponse = await posService.getOrderById(orderId);
-                const orderData = orderResponse?.data?.data || orderResponse?.data || orderResponse;
-                const total = Number(orderData?.Total ?? orderData?.total);
-                if (!Number.isSafeInteger(total) || total <= 0) {
+                settlementResponse = await posService.getSplitSettlement(orderId);
+            } catch (error) {
+                if (!isCurrentRequest()) return null;
+                if (error?.status === 404 && !planExpected) {
+                    setSplitSettlement(null);
+                    setHasSplitPlan(false);
+                    setSplitStatusReady(true);
+                    return null;
+                }
+                throw error;
+            }
+            if (!isCurrentRequest()) return null;
+
+            if (settlementResponse?.success === false) {
+                throw new Error(settlementResponse.message || t(
+                    'checkoutModal.splitStatusError',
+                    'Unable to load split settlement status.'
+                ));
+            }
+
+            const settlement = getResponseData(settlementResponse);
+            if (!Array.isArray(settlement?.payments)) {
+                if (planExpected) {
                     throw new Error(t(
-                        'checkoutModal.splitOrderTotalUnavailable',
-                        'The saved order does not have a valid whole-number total.'
+                        'checkoutModal.splitStatusError',
+                        'Unable to load split settlement status.'
                     ));
                 }
-                if (!isCancelled) setSplitOrderTotal(total);
-            } catch (err) {
-                if (!isCancelled) {
-                    setSplitOrderLoadError(
-                        err?.data?.message
-                        || err?.response?.data?.message
-                        || err?.message
-                        || t('checkoutModal.splitOrderLoadError', 'Unable to load the saved order total. Try again.')
-                    );
-                }
-            } finally {
-                if (!isCancelled) setIsLoadingSplitOrder(false);
+                setSplitSettlement(null);
+                setHasSplitPlan(false);
+                setSplitStatusReady(true);
+                return null;
             }
-        };
 
-        loadOrderTotal();
+            setSplitSettlement(settlement);
+            setHasSplitPlan(true);
+            setSplitStatusReady(true);
+            setSelectedTab('cash');
+            setCashMode('split');
+            const savedKey = settlement.split_payment_key || settlement.splitPaymentKey;
+            if (savedKey) splitIdempotencyKeyRef.current = savedKey;
+            return settlement;
+        } catch (error) {
+            if (!isCurrentRequest()) return null;
+            setSplitStatusReady(false);
+            setSplitOrderLoadError(getErrorMessage(
+                error,
+                t('checkoutModal.splitOrderLoadError', 'Unable to load saved order and settlement. Try again.')
+            ));
+            throw error;
+        } finally {
+            if (isCurrentRequest()) setIsLoadingSplitOrder(false);
+        }
+    }, [orderId, t]);
+
+    useEffect(() => {
+        if (!isOpen) {
+            setSplitStatusReady(false);
+            return;
+        }
+        if (!orderId) return;
+        loadSplitOrderData().catch(() => {});
         return () => {
-            isCancelled = true;
+            splitStatusRequestRef.current += 1;
         };
-    }, [isOpen, selectedTab, cashMode, orderId, splitOrderRefreshCount, t]);
+    }, [isOpen, orderId, loadSplitOrderData]);
 
     const displayedOrderTotal = selectedTab === 'cash' && cashMode === 'split'
         ? splitOrderTotal
         : normalizedOrderTotal;
-    const splitAllocation = getCashSplitAllocation(splitPayments, splitOrderTotal);
-
+    const splitValidationError = validateSplitSettlement({
+        mode: splitMode,
+        payers: splitPayments,
+        orderTotal: splitOrderTotal,
+        orderItems: splitOrder?.items
+    });
+    const splitSharesTotal = splitPayments.reduce(
+        (total, payment) => total + (Number(payment.amount) || 0),
+        0
+    );
+    const splitDifference = splitOrderTotal === null ? 0 : splitOrderTotal - splitSharesTotal;
     const changeDue = Math.max(0, (Number(tenderedAmount) || 0) - normalizedOrderTotal);
 
     const updateSplitPayments = (updater) => {
-        splitIdempotencyKeyRef.current = null;
+        if (!hasSplitPlan) splitIdempotencyKeyRef.current = null;
         setSplitPayments(updater);
     };
 
@@ -471,107 +602,153 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
         }
-
-        if (String(currency).toUpperCase() !== 'XOF') {
-            toast.error(t('checkoutModal.splitXofOnly', 'Cash split payment is not available for this store currency.'));
+        if (hasSplitPlan) {
+            toast.error(t(
+                'checkoutModal.splitPlanLocked',
+                'A split plan already exists. Confirm its outstanding shares instead of creating another plan.'
+            ));
             return;
         }
-
-        if (splitOrderTotal === null || isLoadingSplitOrder) {
+        if (!splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
             toast.error(t('checkoutModal.splitOrderLoadError', 'Unable to load the saved order total. Try again.'));
             return;
         }
-
-        const validationError = validateCashSplitPayments(splitPayments, splitOrderTotal);
-        if (validationError) {
+        if (cardAttemptId || momoActive || isCreatingStripeLink) {
             toast.error(t(
-                `checkoutModal.splitValidation.${validationError}`,
-                validationError === 'invalidTotal'
-                    ? 'The order total must be a positive whole number.'
-                    : validationError === 'invalidCount'
-                        ? 'Add between 2 and 100 payers.'
-                        : validationError === 'invalidEntry'
-                            ? 'Each payer needs a name and a positive whole-number cash amount.'
-                            : 'Split amounts must add up to the exact order total.'
+                'checkoutModal.splitActivePaymentBlock',
+                'Finish or cancel the active full-order payment before creating a split plan.'
+            ));
+            return;
+        }
+        if (splitOrderTotal === null) {
+            toast.error(t('checkoutModal.splitOrderLoadError', 'Unable to load the saved order total. Try again.'));
+            return;
+        }
+        if (splitValidationError) {
+            toast.error(t(
+                `checkoutModal.splitValidation.${splitValidationError}`,
+                'Review the payer details and split allocation before continuing.'
             ));
             return;
         }
 
-        const cashOptionId = findPaymentOptionId(paymentOptions, 'cash');
-        if (cashOptionId === null) {
-            toast.error(t(
-                'checkoutModal.cashOptionUnavailable',
-                'Cash payment is not configured for this restaurant.'
-            ));
-            return;
-        }
-
-        const normalizedPayments = splitPayments.map(({ payer, amount }) => ({
-            payer: payer.trim(),
-            amount: Number(amount),
-            payment_method: 'Cash'
-        }));
         if (!splitIdempotencyKeyRef.current) {
             splitIdempotencyKeyRef.current = `pos-order-${orderId}-split-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
         }
 
-        setIsProcessingCash(true);
+        const request = buildSplitSettlementPayload({
+            mode: splitMode,
+            payers: splitPayments,
+            idempotencyKey: splitIdempotencyKeyRef.current
+        });
+
+        let planCreated = false;
+        setIsCreatingSplitPlan(true);
         try {
-            const response = await posService.createSplitPayment({
-                Order_id: orderId,
-                paymentStatus: 'Success',
-                payment_method: 'Cash',
-                Payment_Options_id: cashOptionId,
-                idempotency_key: splitIdempotencyKeyRef.current,
-                payments: normalizedPayments
-            });
-
-            if (response?.success === false || ![200, 201].includes(response?.httpStatus)) {
-                throw new Error(response?.message || t('checkoutModal.splitError', 'Failed to record split cash payment.'));
+            const response = await posService.createSplitSettlement(orderId, request);
+            if (
+                response?.success === false
+                || !Number.isInteger(response?.httpStatus)
+                || response.httpStatus < 200
+                || response.httpStatus >= 300
+            ) {
+                throw new Error(response?.message || t('checkoutModal.splitError', 'Failed to create split settlement.'));
             }
-
-            const orderResponse = await posService.getOrderById(orderId);
-            const orderData = orderResponse?.data?.data || orderResponse?.data || orderResponse;
-            const savedPayments = orderData?.split_payments;
-            const allocationMatches = Array.isArray(savedPayments)
-                && savedPayments.length === normalizedPayments.length
-                && savedPayments.every((payment, index) => (
-                    String(payment?.payer ?? '').trim() === normalizedPayments[index].payer
-                    && Number(payment?.amount) === normalizedPayments[index].amount
-                    && String(payment?.payment_method || '').toLowerCase() === 'cash'
-                ));
-            const paymentStatus = String(orderData?.payment_status || orderData?.paymentStatus || '').toLowerCase();
-            const savedKey = orderData?.split_payment_key || orderData?.splitPaymentKey;
-
-            if (paymentStatus !== 'success' || savedKey !== splitIdempotencyKeyRef.current || !allocationMatches) {
-                throw new Error(t(
-                    'checkoutModal.splitVerificationError',
-                    'Payment was submitted, but the saved split could not be verified. Refresh the order before continuing.'
-                ));
-            }
-
-            toast.success(t('checkoutModal.cashSuccess', 'Cash payment recorded successfully!'));
-            if (onPaymentSuccess) {
-                onPaymentSuccess({
-                    paymentMethod: 'Cash',
-                    orderTotal: splitOrderTotal,
-                    splitPayments: savedPayments,
-                    idempotencyKey: splitIdempotencyKeyRef.current
-                });
-            }
+            planCreated = true;
+            setHasSplitPlan(true);
+            const responseData = getResponseData(response);
+            if (Array.isArray(responseData?.payments)) setSplitSettlement(responseData);
+            await loadSplitOrderData({ planExpected: true });
+            toast.success(t('checkoutModal.splitPlanCreated', 'Split settlement plan created. Confirm each cash share as it is received.'));
         } catch (err) {
-            toast.error(
-                err?.data?.message
-                || err?.response?.data?.message
-                || err?.message
-                || t('checkoutModal.splitError', 'Failed to record split cash payment.')
-            );
+            try {
+                await loadSplitOrderData({ planExpected: planCreated });
+            } catch {
+                // The status check error blocks full-order payment until it can be refreshed.
+            }
+            toast.error(getErrorMessage(err, t('checkoutModal.splitError', 'Failed to create split settlement.')));
         } finally {
-            setIsProcessingCash(false);
+            setIsCreatingSplitPlan(false);
         }
     };
 
+    const handleConfirmCashShare = async (payerIndex) => {
+        if (!orderId || !hasSplitPlan || confirmingPayerIndex !== null) return;
+        setConfirmingPayerIndex(payerIndex);
+        try {
+            const response = await posService.confirmCashSplitShare(orderId, payerIndex);
+            if (
+                response?.success === false
+                || !Number.isInteger(response?.httpStatus)
+                || response.httpStatus < 200
+                || response.httpStatus >= 300
+            ) {
+                throw new Error(response?.message || t('checkoutModal.splitConfirmError', 'Unable to confirm this cash share.'));
+            }
+            await loadSplitOrderData({ planExpected: true });
+        } catch (error) {
+            toast.error(getErrorMessage(error, t('checkoutModal.splitConfirmError', 'Unable to confirm this cash share.')));
+            try {
+                await loadSplitOrderData({ planExpected: true });
+            } catch {
+                // The status error is shown in the settlement panel for a retry.
+            }
+        } finally {
+            setConfirmingPayerIndex(null);
+        }
+    };
+
+    const handlePrintSplitShareReceipt = (payment) => {
+        const receiptReference = payment.receipt_reference || payment.receipt_ref || '';
+        const receiptWindow = window.open('', '_blank', 'width=420,height=640');
+        if (!receiptWindow) {
+            toast.error(t('checkoutModal.receiptPopupBlocked', 'Allow pop-ups to print this payer receipt.'));
+            return;
+        }
+
+        const receiptFields = [
+            [t('orderNumber', 'Order #'), orderId],
+            [t('checkoutModal.payer', 'Payer'), payment.payer],
+            [t('checkoutModal.paymentTender', 'Tender'), getSplitTenderLabel(payment.payment_method)],
+            [t('checkoutModal.orderTotal', 'Amount'), formatCurrency(payment.amount, currency)],
+            [t('checkoutModal.receiptReference', 'Receipt'), receiptReference],
+            [t('checkoutModal.settlementStatus', 'Status'), getSplitStatusLabel(payment.payment_status)]
+        ].map(([label, value]) => (
+            `<p><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></p>`
+        )).join('');
+
+        receiptWindow.document.write(
+            `<!doctype html><html><head><title>${escapeHtml(t('checkoutModal.splitShareReceipt', 'Payer receipt'))}</title>` +
+            '<meta charset="utf-8"><style>body{font:14px Arial,sans-serif;margin:28px;color:#111}h1{font-size:20px;text-align:center}p{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd;padding:8px 0}strong{text-align:right}</style>' +
+            `</head><body><h1>${escapeHtml(t('checkoutModal.splitShareReceipt', 'Payer receipt'))}</h1>${receiptFields}</body></html>`
+        );
+        receiptWindow.document.close();
+        receiptWindow.focus();
+        receiptWindow.print();
+    };
+
+    useEffect(() => {
+        if (!isOpen || !hasSplitPlan || !isSplitSettlementPaid(splitSettlement)) return;
+        const settlementKey = `${orderId}:${splitSettlement.split_payment_key || splitSettlement.splitPaymentKey || ''}`;
+        if (completedSplitOrderRef.current === settlementKey) return;
+        completedSplitOrderRef.current = settlementKey;
+        toast.success(t('checkoutModal.splitSettlementPaid', 'All split shares are paid.'));
+        onPaymentSuccess?.({
+            paymentMethod: t('checkoutModal.splitPaymentMethod', 'Split payment'),
+            orderTotal: splitSettlement.total ?? splitOrderTotal,
+            splitPayments: splitSettlement.payments.map(payment => ({
+                ...payment,
+                payment_method_label: getSplitTenderLabel(payment.payment_method),
+                payment_status_label: getSplitStatusLabel(payment.payment_status)
+            }))
+        });
+    }, [getSplitStatusLabel, getSplitTenderLabel, hasSplitPlan, isOpen, onPaymentSuccess, orderId, splitOrderTotal, splitSettlement, t]);
+
     const handleStartStripeCheckout = async () => {
+        if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
+            toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
+            return;
+        }
         if (!orderId) {
             toast.error(t('checkoutModal.orderRequired', 'Save the order before starting Stripe Checkout'));
             return;
@@ -612,6 +789,10 @@ export default function PosCheckoutModal({
     };
 
     const handleProcessCashPayment = async () => {
+        if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
+            toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
+            return;
+        }
         if (Number(tenderedAmount) < normalizedOrderTotal) {
             toast.error(t('checkoutModal.insufficientCash', 'Tendered amount is less than order total'));
             return;
@@ -724,12 +905,33 @@ export default function PosCheckoutModal({
                     </div>
                 </div>
 
+                {(isLoadingSplitOrder || splitOrderLoadError) && (
+                    <div className={`flex items-center justify-between gap-3 px-5 py-3 text-sm ${
+                        splitOrderLoadError ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'
+                    }`} role={splitOrderLoadError ? 'alert' : 'status'}>
+                        <span>
+                            {splitOrderLoadError
+                                || t('checkoutModal.checkingSplitPlan', 'Checking for an existing split settlement...')}
+                        </span>
+                        {splitOrderLoadError && (
+                            <button
+                                type="button"
+                                onClick={() => loadSplitOrderData({ planExpected: hasSplitPlan }).catch(() => {})}
+                                className="shrink-0 font-semibold underline"
+                            >
+                                {t('checkoutModal.retryOrderTotal', 'Refresh status')}
+                            </button>
+                        )}
+                    </div>
+                )}
+
                 {/* Payment Method Selector Tabs */}
                 <div className="grid grid-cols-4 border-b border-gray-200 bg-gray-50/80 p-1 gap-1">
                     <button
                         type="button"
+                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => setSelectedTab('stripe')}
-                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'stripe'
                                 ? 'bg-white text-purple-900 shadow-xs border border-gray-200/80'
                                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/50'
@@ -740,8 +942,9 @@ export default function PosCheckoutModal({
                     </button>
                     <button
                         type="button"
+                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => { setSelectedTab('card'); handleResetCardAttempt(); }}
-                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'card'
                                 ? 'bg-white text-purple-900 shadow-xs border border-gray-200/80'
                                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/50'
@@ -753,8 +956,9 @@ export default function PosCheckoutModal({
 
                     <button
                         type="button"
+                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => { setSelectedTab('momo'); setMomoActive(false); }}
-                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'momo'
                                 ? 'bg-white text-purple-900 shadow-xs border border-gray-200/80'
                                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/50'
@@ -800,7 +1004,7 @@ export default function PosCheckoutModal({
                             <button
                                 type="button"
                                 onClick={handleStartStripeCheckout}
-                                disabled={isCreatingStripeLink}
+                                disabled={isCreatingStripeLink || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {isCreatingStripeLink
@@ -946,7 +1150,7 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleStartCardPayment}
-                                        disabled={startTerminalMutation.isPending || posTerminals.length === 0}
+                                        disabled={startTerminalMutation.isPending || posTerminals.length === 0 || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                         style={{
                                             background: 'linear-gradient(90deg, #6A1B9A 0%, #D32F2F 100%)'
                                         }}
@@ -1122,7 +1326,7 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleStartMobileMoney}
-                                        disabled={startMobileMoneyMutation.isPending || !customerPhone.trim() || !selectedMomoProvider || !selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active'}
+                                        disabled={startMobileMoneyMutation.isPending || !customerPhone.trim() || !selectedMomoProvider || !selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active' || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {startMobileMoneyMutation.isPending ? (
@@ -1152,8 +1356,9 @@ export default function PosCheckoutModal({
                                 <button
                                     type="button"
                                     aria-pressed={cashMode === 'single'}
+                                    disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                     onClick={() => setCashMode('single')}
-                                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                         cashMode === 'single' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
                                     }`}
                                 >
@@ -1174,11 +1379,11 @@ export default function PosCheckoutModal({
                             {cashMode === 'split' ? (
                                 <div className="space-y-4">
                                     <p className="text-sm text-gray-600">
-                                        {t('checkoutModal.splitDescription', 'Enter each payer and their cash share. Shares must be whole-number amounts in the order currency and add up to the order total.')}
+                                        {t('checkoutModal.splitDescription', 'Choose an equal, custom-amount, or item allocation. Payment shares remain pending until confirmed.')}
                                     </p>
                                     {isLoadingSplitOrder && (
                                         <p className="text-sm text-gray-600" role="status">
-                                            {t('checkoutModal.loadingOrderTotal', 'Loading saved order total...')}
+                                            {t('checkoutModal.loadingOrderTotal', 'Loading saved order and settlement...')}
                                         </p>
                                     )}
                                     {splitOrderLoadError && (
@@ -1186,42 +1391,156 @@ export default function PosCheckoutModal({
                                             <span>{splitOrderLoadError}</span>
                                             <button
                                                 type="button"
-                                                onClick={() => setSplitOrderRefreshCount((count) => count + 1)}
+                                                onClick={() => loadSplitOrderData({ planExpected: hasSplitPlan }).catch(() => {})}
                                                 className="shrink-0 font-semibold underline"
                                             >
-                                                {t('checkoutModal.retryOrderTotal', 'Retry')}
+                                                {t('checkoutModal.retryOrderTotal', 'Refresh status')}
                                             </button>
                                         </div>
                                     )}
-                                    {splitAllocation.shortfall > 0 && (
-                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
-                                            {t('checkoutModal.splitValidation.shortfall', {
-                                                amount: formatCurrency(splitAllocation.shortfall, currency),
-                                                defaultValue: 'Split is short by {{amount}}.'
+                                    {hasSplitPlan ? (
+                                        <div className="space-y-3">
+                                            <div className="flex items-center justify-between rounded-xl border border-amber-100 bg-amber-50 p-3">
+                                                <div>
+                                                    <p className="text-sm font-semibold text-gray-900">
+                                                        {t('checkoutModal.settlementStatus', 'Settlement status')}: {getSplitStatusLabel(splitSettlement?.payment_status)}
+                                                    </p>
+                                                    <p className="text-xs text-gray-600">
+                                                        {t('checkoutModal.paidAmount', 'Paid')}: {formatCurrency(splitSettlement?.paid_amount ?? 0, currency)}
+                                                    </p>
+                                                    <p className="text-xs text-gray-600">
+                                                        {t('checkoutModal.remainingAmount', 'Remaining')}: {formatCurrency(
+                                                            splitSettlement?.remaining_amount ?? Math.max(0, splitOrderTotal - Number(splitSettlement?.paid_amount || 0)),
+                                                            currency
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isLoadingSplitOrder}
+                                                    onClick={() => loadSplitOrderData({ planExpected: true }).catch(() => {})}
+                                                    className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50"
+                                                >
+                                                    {t('checkoutModal.refreshSettlement', 'Refresh')}
+                                                </button>
+                                            </div>
+                                            {splitSettlement?.payments?.map((payment, index) => {
+                                                const status = String(payment.payment_status || 'Pending');
+                                                const method = payment.payment_method || '';
+                                                const isCash = method.toLowerCase() === 'cash';
+                                                return (
+                                                    <div key={`${payment.payer}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-3">
+                                                        <div className="min-w-[45%]">
+                                                            <p className="font-semibold text-gray-900">{payment.payer}</p>
+                                                            <p className="text-xs text-gray-600">
+                                                                {formatCurrency(payment.amount, currency)} · {getSplitTenderLabel(method)} · {getSplitStatusLabel(status)}
+                                                            </p>
+                                                            {(payment.receipt_reference || payment.receipt_ref) && (
+                                                                <p className="text-xs text-gray-500">
+                                                                    {t('checkoutModal.receiptReference', 'Receipt')}: {payment.receipt_reference || payment.receipt_ref}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                        {status.toLowerCase() !== 'paid' && isCash && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={confirmingPayerIndex !== null || isLoadingSplitOrder}
+                                                                onClick={() => handleConfirmCashShare(index)}
+                                                                className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                                            >
+                                                                {confirmingPayerIndex === index
+                                                                    ? t('checkoutModal.confirmingCashShare', 'Confirming...')
+                                                                    : t('checkoutModal.confirmCashShare', 'Confirm cash received')}
+                                                            </button>
+                                                        )}
+                                                        {status.toLowerCase() === 'paid' && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handlePrintSplitShareReceipt(payment)}
+                                                                className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-800"
+                                                            >
+                                                                {t('checkoutModal.printShareReceipt', 'Print payer receipt')}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
                                             })}
+                                            {splitSettlement?.payments?.some(payment => (
+                                                String(payment.payment_status || '').toLowerCase() !== 'paid'
+                                                && String(payment.payment_method || '').toLowerCase() !== 'cash'
+                                            )) && (
+                                                <p className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900" role="alert">
+                                                    {t('checkoutModal.nonCashSharePending', 'The split API currently confirms cash shares only. Non-cash shares remain pending and cannot be marked paid here.')}
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <>
+                                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1">
+                                        {[
+                                            ['equal', 'checkoutModal.equalSplit', 'Equal'],
+                                            ['custom', 'checkoutModal.customSplit', 'Custom amounts'],
+                                            ['items', 'checkoutModal.itemsSplit', 'By items']
+                                        ].map(([mode, key, fallback]) => (
+                                            <button
+                                                key={mode}
+                                                type="button"
+                                                aria-pressed={splitMode === mode}
+                                                disabled={isCreatingSplitPlan}
+                                                onClick={() => {
+                                                    splitIdempotencyKeyRef.current = null;
+                                                    setSplitMode(mode);
+                                                }}
+                                                className={`rounded-lg px-2 py-2 text-xs font-semibold disabled:opacity-50 ${
+                                                    splitMode === mode ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
+                                                }`}
+                                            >
+                                                {t(key, fallback)}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="text-xs text-gray-600">
+                                        {t('checkoutModal.tenderBoundary', 'Only cash shares can currently be confirmed with this split API. Other tender types will stay pending.')}
+                                    </p>
+                                    {splitMode === 'items' && (
+                                        <div className="space-y-2 rounded-xl border border-gray-200 p-3">
+                                            <p className="text-sm font-semibold">{t('checkoutModal.orderItems', 'Order items')}</p>
+                                            {splitOrder?.items?.length ? splitOrder.items.map((item, itemIndex) => (
+                                                <div key={`${itemIndex}-${getOrderLineName(item)}`} className="text-sm">
+                                                    <span>{itemIndex + 1}. {getOrderLineName(item) || t('item', 'Item')} × {getOrderLineQuantity(item)}</span>
+                                                </div>
+                                            )) : (
+                                                <p className="text-sm text-gray-600">{t('checkoutModal.noOrderItems', 'No saved order items are available for allocation.')}</p>
+                                            )}
+                                        </div>
+                                    )}
+                                    {splitMode === 'custom' && splitDifference !== 0 && splitOrderTotal !== null && (
+                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
+                                            {splitDifference > 0
+                                                ? t('checkoutModal.splitValidation.shortfall', {
+                                                    amount: formatCurrency(splitDifference, currency),
+                                                    defaultValue: 'Split is short by {{amount}}.'
+                                                })
+                                                : t('checkoutModal.splitValidation.overage', {
+                                                    amount: formatCurrency(Math.abs(splitDifference), currency),
+                                                    defaultValue: 'Split is over by {{amount}}.'
+                                                })}
                                         </p>
                                     )}
-                                    {splitAllocation.overage > 0 && (
-                                        <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
-                                            {t('checkoutModal.splitValidation.overage', {
-                                                amount: formatCurrency(splitAllocation.overage, currency),
-                                                defaultValue: 'Split is over by {{amount}}.'
-                                            })}
-                                        </p>
-                                    )}
-                                    {splitAllocation.validationError === 'invalidEntry' && splitPayments.some(payment => (
-                                        payment.payer.trim() || payment.amount !== ''
-                                    )) && (
+                                    {splitValidationError && splitOrderTotal !== null && !(
+                                        splitMode === 'custom' && splitValidationError === 'totalMismatch'
+                                    ) && (
                                         <p className="text-sm font-medium text-red-700" role="alert" aria-live="polite">
                                             {t(
-                                                'checkoutModal.splitValidation.invalidEntry',
-                                                'Each payer needs a name and a positive whole-number cash amount.'
+                                                `checkoutModal.splitValidation.${splitValidationError}`,
+                                                'Review payer names, amounts, and item quantities before continuing.'
                                             )}
                                         </p>
                                     )}
                                     <div className="space-y-3">
                                         {splitPayments.map((payment, index) => (
-                                            <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                                            <div key={index} className="space-y-3 rounded-xl border border-gray-200 p-3">
+                                                <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
                                                 <div>
                                                     <label className="mb-1 block text-xs font-semibold text-gray-700">
                                                         {t('checkoutModal.payer', 'Payer')} {index + 1}
@@ -1230,6 +1549,7 @@ export default function PosCheckoutModal({
                                                         type="text"
                                                         value={payment.payer}
                                                         maxLength={100}
+                                                        disabled={isCreatingSplitPlan}
                                                         onChange={(event) => updateSplitPayments((current) => current.map((item, itemIndex) => (
                                                             itemIndex === index ? { ...item, payer: event.target.value } : item
                                                         )))}
@@ -1239,47 +1559,96 @@ export default function PosCheckoutModal({
                                                 </div>
                                                 <div>
                                                     <label className="mb-1 block text-xs font-semibold text-gray-700">
-                                                        {t('checkoutModal.share', 'Cash share')} ({currency})
+                                                        {t('checkoutModal.paymentTender', 'Tender')}
                                                     </label>
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        step="1"
-                                                        value={payment.amount}
+                                                    <select
+                                                        value={payment.payment_method}
+                                                        disabled={isCreatingSplitPlan}
                                                         onChange={(event) => updateSplitPayments((current) => current.map((item, itemIndex) => (
-                                                            itemIndex === index ? { ...item, amount: event.target.value } : item
+                                                            itemIndex === index ? { ...item, payment_method: event.target.value } : item
                                                         )))}
-                                                        className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                                                    />
+                                                        className="w-full rounded-xl border border-gray-300 bg-white px-2 py-2.5 text-sm"
+                                                    >
+                                                        <option value="Cash">{t('checkoutModal.tenderCash', 'Cash')}</option>
+                                                        <option value="Stripe">{t('checkoutModal.tenderStripe', 'Stripe')}</option>
+                                                        <option value="Bank_Card">{t('checkoutModal.tenderCard', 'Bank card')}</option>
+                                                        <option value="Mobile_Money">{t('checkoutModal.tenderMobileMoney', 'Mobile Money')}</option>
+                                                    </select>
                                                 </div>
                                                 <button
                                                     type="button"
                                                     aria-label={t('checkoutModal.removePayer', 'Remove payer')}
-                                                    disabled={splitPayments.length <= 2 || isProcessingCash}
+                                                    disabled={splitPayments.length <= 2 || isCreatingSplitPlan}
                                                     onClick={() => updateSplitPayments((current) => current.filter((_, itemIndex) => itemIndex !== index))}
                                                     className="mb-1 rounded-lg px-2 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                                                 >
                                                     <IoMdClose size={18} />
                                                 </button>
+                                                </div>
+                                                {splitMode === 'custom' && (
+                                                    <div className="mt-3">
+                                                        <label className="mb-1 block text-xs font-semibold text-gray-700">
+                                                            {t('checkoutModal.share', 'Amount')} ({currency})
+                                                        </label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            value={payment.amount}
+                                                            disabled={isCreatingSplitPlan}
+                                                            onChange={(event) => updateSplitPayments((current) => current.map((item, itemIndex) => (
+                                                                itemIndex === index ? { ...item, amount: event.target.value } : item
+                                                            )))}
+                                                            className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                                        />
+                                                    </div>
+                                                )}
+                                                {splitMode === 'items' && splitOrder?.items?.map((item, itemIndex) => (
+                                                    <div key={`${index}-${itemIndex}`} className="mt-3 grid grid-cols-[1fr_6rem] items-center gap-3">
+                                                        <label className="text-xs text-gray-700">
+                                                            {getOrderLineName(item) || t('item', 'Item')} ({t('checkoutModal.quantity', 'quantity')}: {getOrderLineQuantity(item)})
+                                                        </label>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max={getOrderLineQuantity(item)}
+                                                            step="1"
+                                                            value={payment.allocations?.[itemIndex] ?? 0}
+                                                            disabled={isCreatingSplitPlan}
+                                                            aria-label={`${payment.payer || `${t('checkoutModal.payer', 'Payer')} ${index + 1}`} - ${getOrderLineName(item) || t('item', 'Item')}`}
+                                                            onChange={(event) => updateSplitPayments((current) => current.map((entry, entryIndex) => (
+                                                                entryIndex === index
+                                                                    ? { ...entry, allocations: { ...entry.allocations, [itemIndex]: event.target.value } }
+                                                                    : entry
+                                                            )))}
+                                                            className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"
+                                                        />
+                                                    </div>
+                                                ))}
                                             </div>
                                         ))}
                                     </div>
                                     <button
                                         type="button"
-                                        disabled={splitPayments.length >= 100 || isProcessingCash}
-                                        onClick={() => updateSplitPayments((current) => [...current, { payer: '', amount: '' }])}
+                                        disabled={splitPayments.length >= 100 || isCreatingSplitPlan}
+                                        onClick={() => updateSplitPayments((current) => [
+                                            ...current,
+                                            { payer: '', payment_method: 'Cash', amount: '', allocations: {} }
+                                        ])}
                                         className="text-sm font-semibold text-amber-700 hover:text-amber-800 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         + {t('checkoutModal.addPayer', 'Add payer')}
                                     </button>
                                     <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
-                                        <div className="flex justify-between text-sm">
-                                            <span className="text-gray-600">{t('checkoutModal.splitTotal', 'Shares total')}</span>
-                                            <span className="font-semibold text-gray-900">
-                                                {formatCurrency(splitAllocation.sharesTotal, currency)}
-                                            </span>
-                                        </div>
-                                        <div className="mt-1 flex justify-between text-sm">
+                                        {splitMode === 'custom' && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-gray-600">{t('checkoutModal.splitTotal', 'Shares total')}</span>
+                                                <span className="font-semibold text-gray-900">
+                                                    {formatCurrency(splitSharesTotal, currency)}
+                                                </span>
+                                            </div>
+                                        )}
+                                        <div className={splitMode === 'custom' ? 'mt-1 flex justify-between text-sm' : 'flex justify-between text-sm'}>
                                             <span className="text-gray-600">{t('checkoutModal.orderTotal', 'Order Total')}</span>
                                             <span className="font-semibold text-gray-900">
                                                 {splitOrderTotal === null
@@ -1292,29 +1661,22 @@ export default function PosCheckoutModal({
                                         type="button"
                                         onClick={handleProcessSplitPayment}
                                         disabled={
-                                            isProcessingCash ||
+                                            isCreatingSplitPlan ||
                                             isLoadingSplitOrder ||
+                                            Boolean(cardAttemptId || momoActive || isCreatingStripeLink) ||
                                             splitOrderTotal === null ||
                                             Boolean(splitOrderLoadError) ||
-                                            splitAllocation.validationError !== null
+                                            hasSplitPlan ||
+                                            splitValidationError !== null
                                         }
                                         className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 py-3 text-sm font-semibold text-white shadow-md transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {isProcessingCash ? (
-                                            <>
-                                                <svg className="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24">
-                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                                    <path className="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                                </svg>
-                                                <span>{t('checkoutModal.recordingSplitCash', 'Recording split payment...')}</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <FiCheckCircle className="text-base" />
-                                                <span>{t('checkoutModal.completeSplitCash', 'Complete split cash payment')}</span>
-                                            </>
-                                        )}
+                                        {isCreatingSplitPlan
+                                            ? t('checkoutModal.creatingSplitPlan', 'Creating split plan...')
+                                            : t('checkoutModal.createSplitPlan', 'Create split plan')}
                                     </button>
+                                        </>
+                                    )}
                                 </div>
                             ) : (
                                 <>
@@ -1365,7 +1727,7 @@ export default function PosCheckoutModal({
                             <button
                                 type="button"
                                 onClick={handleProcessCashPayment}
-                                disabled={isProcessingCash || Number(tenderedAmount) < normalizedOrderTotal}
+                                disabled={isProcessingCash || Number(tenderedAmount) < normalizedOrderTotal || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                 className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                             >
                                 {isProcessingCash ? (

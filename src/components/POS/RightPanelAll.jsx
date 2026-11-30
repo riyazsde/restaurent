@@ -1070,7 +1070,7 @@ const RightPanelAll = ({
         setShowPaymentModal(false);
         const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
         const receiptData = {
-            orderTotal: orderTotal,
+            orderTotal: paymentResult.orderTotal ?? orderTotal,
             subTotal: createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal()),
             tax: createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax()),
             customerName: customer?.Name || 'Guest',
@@ -2050,8 +2050,15 @@ const RightPanelAll = ({
                                         <div className="space-y-1">
                                             {paymentReceipt.splitPayments.map((payment, index) => (
                                                 <div key={`${payment.payer}-${index}`} className="flex justify-between gap-3 text-xs">
-                                                    <span className="truncate">{payment.payer}</span>
-                                                    <span className="font-semibold">{formatCurrency(payment.amount, currency)}</span>
+                                                    <span className="truncate">
+                                                        {payment.payer} · {payment.payment_method_label || payment.payment_method || ''} · {payment.payment_status_label || payment.payment_status || ''}
+                                                        {(payment.receipt_reference || payment.receipt_ref) && (
+                                                            <span className="block text-gray-500">
+                                                                {t('checkoutModal.receiptReference', 'Receipt')}: {payment.receipt_reference || payment.receipt_ref}
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    <span className="shrink-0 font-semibold">{formatCurrency(payment.amount, currency)}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -2499,7 +2506,14 @@ const RightPanelAll = ({
                         <div className="font-bold">{t('checkoutModal.splitAllocation', 'Split allocation')}</div>
                         {paymentReceipt.splitPayments.map((payment, index) => (
                             <div key={`${payment.payer}-${index}`} className="flex justify-between gap-2">
-                                <span>{payment.payer}</span>
+                                <span>
+                                    {payment.payer} · {payment.payment_method_label || payment.payment_method || ''} · {payment.payment_status_label || payment.payment_status || ''}
+                                    {(payment.receipt_reference || payment.receipt_ref) && (
+                                        <span className="block text-gray-500">
+                                            {t('checkoutModal.receiptReference', 'Receipt')}: {payment.receipt_reference || payment.receipt_ref}
+                                        </span>
+                                    )}
+                                </span>
                                 <span>{formatCurrency(payment.amount, currency)}</span>
                             </div>
                         ))}
