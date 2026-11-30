@@ -102,4 +102,42 @@ describe('POS billing defaults and invoice preview', () => {
             items: orderPayload.items
         });
     });
+
+    it('preserves the server-applied discount and final total in invoice snapshots', () => {
+        const discounts = [{
+            type: 'coupon',
+            coupon_code: 'WELCOME10',
+            amount: 500,
+            basis_amount: 4988
+        }];
+        const preview = buildGeneratedPosInvoicePreview({
+            invoiceResponse: { success: true, data: { Invoices_id: 89 } },
+            orderId: 430,
+            orderPayload: {
+                Dining_Option: 'Take Away',
+                items: [{ item_id: 1, item_name: 'Tea', line_total: 5000 }],
+                SubTotal: 4500,
+                Tax: 488,
+                Discount: 500,
+                discounts,
+                Total: 4488
+            },
+            tableName: 'No table assigned',
+            walkInLabel: 'Walk-in Customer',
+            noTableLabel: 'No table assigned'
+        });
+
+        expect(preview.rawItem).toMatchObject({
+            SubTotal: 4500,
+            Tax: 488,
+            Discount: 500,
+            discounts,
+            Total: 4488
+        });
+        expect(preview.rawItem.order).toMatchObject({
+            Discount: 500,
+            discounts,
+            Total: 4488
+        });
+    });
 });

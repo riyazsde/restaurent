@@ -87,6 +87,7 @@ const InvoiceViewModal = ({
 
     const rawSubtotal = raw.SubTotal ?? raw.subtotal ?? raw.order?.SubTotal ?? 0;
     const rawTax = raw.Tax ?? raw.tax ?? raw.order?.Tax ?? 0;
+    const rawDiscount = raw.Discount ?? raw.discount ?? raw.order?.Discount ?? 0;
     const taxBreakdown = [
         raw.Tax_Breakdown,
         raw.tax_breakdown,
@@ -103,6 +104,7 @@ const InvoiceViewModal = ({
         items: itemsList,
         SubTotal: rawSubtotal,
         Tax: rawTax,
+        Discount: rawDiscount,
         Total: rawTotal
     };
     const displayedSubtotal = resolveOrderSubtotal(billingOrder);
@@ -327,7 +329,7 @@ const InvoiceViewModal = ({
                                     );
                                 })}
                                 <p className="text-[10px] text-gray-500">
-                                    {t('taxDetails.discountTreatment', 'Discounts are not applied before tax in this POS calculation. Historical invoices are not recalculated.')}
+                                    {t('taxDetails.discountTreatment', 'Applied discounts are calculated by the server from subtotal and tax. Item-limited coupons use eligible items. Historical invoices are not recalculated.')}
                                 </p>
                                 <p className="text-[10px] text-gray-500">
                                     {t('taxDetails.rounding', {
@@ -345,6 +347,12 @@ const InvoiceViewModal = ({
                             <div className="flex justify-between text-gray-600">
                                 <span>{t('table.serviceCharge', 'Service Charge')}</span>
                                 <span className="font-medium">{formatCurrency(rawServiceCharge, currency)}</span>
+                            </div>
+                        )}
+                        {Number(rawDiscount) > 0 && (
+                            <div className="flex justify-between text-gray-700">
+                                <span>{t('table.discount', 'Discount')}</span>
+                                <span className="font-medium">-{formatCurrency(rawDiscount, currency)}</span>
                             </div>
                         )}
                         <div className="flex justify-between text-sm font-bold text-gray-900 border-t border-gray-200 pt-2 mt-1">

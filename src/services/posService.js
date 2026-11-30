@@ -373,6 +373,18 @@ class PosService {
     }
   }
 
+  async applyPosOrderDiscount(orderId, discountData) {
+    try {
+      const response = await api.post(
+        getPosOrderPaymentPath(orderId, '/discount/apply'),
+        discountData
+      );
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   async confirmCashSplitShare(orderId, payerIndex) {
     try {
       const response = await api.post(

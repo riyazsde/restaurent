@@ -1,5 +1,5 @@
 /* eslint-disable jsx-a11y/alt-text */
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import bill from '../assets/bill.svg'
 import { FaSearch, FaPrint, FaUtensils, FaEdit } from 'react-icons/fa';
 import { FaMinus, FaPlus, FaTrashAlt } from "react-icons/fa";
@@ -82,7 +82,10 @@ const TaxCalculationNote = ({ taxSetup, taxableBasis, currency, t }) => {
                         : 'Taxable basis (before tax): {{amount}}'
                 })}
             </p>
-            <p>{t('taxDiscountTreatment', 'Discounts are not applied before tax.')}</p>
+            <p>{t(
+                'taxDiscountTreatment',
+                'An applied discount is calculated by the server from the order subtotal and tax. Item-limited coupons use eligible items, and the server handles tax allocation and rounding.'
+            )}</p>
             <p>
                 {t('taxRounding', {
                     digits: getCurrencyFractionDigits(currency),
@@ -861,6 +864,27 @@ const RightPanelAll = ({
         }
     };
 
+    const buildCurrentOrderPayload = () => {
+        const customer = getActiveCustomer();
+        const dining = getActiveDiningOption();
+        const table = getActiveTable();
+        const kitchenData = kitchen || (defaultKitchenStations.length > 0 ? defaultKitchenStations[0] : { Kitchen_id: 1 });
+        return buildPosOrderPayload({
+            cartItems,
+            selectedCustomer: customer,
+            diningOption: dining,
+            selectedTable: table,
+            restaurantId: undefined,
+            kitchenId: kitchenData?.Kitchen_id || kitchenData?.[0]?.Kitchen_id || 1,
+            taxAmount: useNewProps ? taxAmountProp : calculateTax(),
+            taxBreakdown,
+            slot: normalizeDiningOption(dining) === 'Dine in' && table ? selectedSlot : null,
+            currency
+        });
+    };
+
+    const buildCurrentOrderRequest = () => preparePosOrderRequest(buildCurrentOrderPayload());
+
     const ensurePosOrderCreated = async () => {
         if (createOrderInFlightRef.current) return false;
         createOrderInFlightRef.current = true;
@@ -874,25 +898,9 @@ const RightPanelAll = ({
                 return false;
             }
 
-            const customer = getActiveCustomer();
-            const dining = getActiveDiningOption();
-            const table = getActiveTable();
-            const kitchenData = kitchen || (defaultKitchenStations.length > 0 ? defaultKitchenStations[0] : { Kitchen_id: 1 });
             setIsCreatingOrder(true);
 
-            const orderPayload = buildPosOrderPayload({
-                cartItems,
-                selectedCustomer: customer,
-                diningOption: dining,
-                selectedTable: table,
-                restaurantId: undefined,
-                kitchenId: kitchenData?.Kitchen_id || kitchenData?.[0]?.Kitchen_id || 1,
-                taxAmount: useNewProps ? taxAmountProp : calculateTax(),
-                taxBreakdown,
-                slot: normalizeDiningOption(dining) === 'Dine in' && table ? selectedSlot : null,
-                currency,
-            });
-            const orderRequest = preparePosOrderRequest(orderPayload);
+            const orderRequest = buildCurrentOrderRequest();
             const orderData = orderRequest.payload;
             const orderSignature = orderRequest.signature;
             if (createdOrderId && createdOrderSignatureRef.current === orderSignature) {
@@ -920,6 +928,8 @@ const RightPanelAll = ({
                 setCreatedOrderTotals({
                     subTotal: orderData.SubTotal,
                     taxAmount: orderData.Tax,
+                    discount: 0,
+                    discounts: [],
                     total: orderData.Total,
                     taxSetup: taxSetup ? { ...taxSetup } : null,
                     taxBreakdown: taxBreakdown.map(tax => ({ ...tax }))
@@ -1025,6 +1035,14 @@ const RightPanelAll = ({
                 if (!orderPayload) {
                     throw new Error(t('invoicePreviewError', 'Unable to prepare the invoice preview.'));
                 }
+                const invoiceOrderPayload = {
+                    ...orderPayload,
+                    SubTotal: createdOrderTotals?.subTotal ?? orderPayload.SubTotal,
+                    Tax: createdOrderTotals?.taxAmount ?? orderPayload.Tax,
+                    Discount: createdOrderTotals?.discount ?? orderPayload.Discount ?? 0,
+                    discounts: createdOrderTotals?.discounts ?? orderPayload.discounts ?? [],
+                    Total: createdOrderTotals?.total ?? orderPayload.Total
+                };
                 const table = getActiveTable();
                 const tableName = table
                     ? (typeof table === 'string'
@@ -1040,7 +1058,7 @@ const RightPanelAll = ({
                 preview = buildGeneratedPosInvoicePreview({
                     invoiceResponse,
                     orderId,
-                    orderPayload,
+                    orderPayload: invoiceOrderPayload,
                     taxBreakdown: createdOrderTotals?.taxBreakdown || taxBreakdown,
                     customer: getActiveCustomer(),
                     tableName,
@@ -1066,6 +1084,34 @@ const RightPanelAll = ({
         }
     };
 
+    const handleOrderTotalsUpdated = useCallback((totals) => {
+        const total = Number(totals.total);
+        if (!Number.isFinite(total)) return;
+
+        setOrderTotal(total);
+        setCreatedOrderTotals((current) => {
+            const subtotal = Number(totals.subtotal);
+            const taxAmount = Number(totals.tax);
+            const discount = Number(totals.discount);
+            return {
+                ...current,
+                subTotal: Number.isFinite(subtotal) ? subtotal : current?.subTotal ?? 0,
+                taxAmount: Number.isFinite(taxAmount) ? taxAmount : current?.taxAmount ?? 0,
+                discount: Number.isFinite(discount) ? discount : current?.discount ?? 0,
+                total,
+                discounts: Array.isArray(totals.discounts)
+                    ? totals.discounts
+                    : current?.discounts ?? [],
+                appliedDiscount: totals.applied_discount ?? current?.appliedDiscount ?? null
+            };
+        });
+
+        if (totals.source === 'discount-applied') {
+            setInvoicePreview(null);
+            if (createdOrderId) generatedInvoicesRef.current.delete(String(createdOrderId));
+        }
+    }, [createdOrderId]);
+
     const handlePosPaymentSuccess = (paymentResult) => {
         setShowPaymentModal(false);
         const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
@@ -1073,6 +1119,8 @@ const RightPanelAll = ({
             orderTotal: paymentResult.orderTotal ?? orderTotal,
             subTotal: createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal()),
             tax: createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax()),
+            discount: createdOrderTotals?.discount ?? 0,
+            discounts: createdOrderTotals?.discounts ?? [],
             customerName: customer?.Name || 'Guest',
             paymentMethod: paymentResult.paymentMethod || 'Paid',
             orderId: createdOrderId,
@@ -1297,14 +1345,28 @@ const RightPanelAll = ({
     const customerPhone = currentCustomer?.phone || currentCustomer?.Phone_Number || '';
     const cashierName = authUser?.Name || authUser?.name || 'Staff';
 
-    const displaySubtotal = createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal());
-    const displayTaxSetup = createdOrderTotals ? createdOrderTotals.taxSetup : taxSetup;
-    const displayTaxBreakdown = createdOrderTotals
+    const currentSavedOrderSignature = createdOrderId
+        ? JSON.stringify(buildCurrentOrderPayload())
+        : null;
+    const hasCurrentSavedOrder = Boolean(
+        createdOrderId
+        && currentSavedOrderSignature === createdOrderSignatureRef.current
+    );
+    const displaySubtotal = hasCurrentSavedOrder && createdOrderTotals
+        ? createdOrderTotals.subTotal
+        : (useNewProps ? subTotalProp : calculateSubtotal());
+    const displayTaxSetup = hasCurrentSavedOrder && createdOrderTotals ? createdOrderTotals.taxSetup : taxSetup;
+    const displayTaxBreakdown = hasCurrentSavedOrder && createdOrderTotals
         ? createdOrderTotals.taxBreakdown
         : taxBreakdown;
     const displayTaxRate = Number(displayTaxSetup?.rate ?? (useNewProps ? taxRateProp : 0)) || 0;
-    const displayTaxAmount = createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax());
-    const displayTotal = createdOrderTotals?.total ?? (useNewProps ? totalProp : calculateTotal());
+    const displayTaxAmount = hasCurrentSavedOrder && createdOrderTotals
+        ? createdOrderTotals.taxAmount
+        : (useNewProps ? taxAmountProp : calculateTax());
+    const displayDiscount = hasCurrentSavedOrder ? createdOrderTotals?.discount ?? 0 : 0;
+    const displayTotal = hasCurrentSavedOrder && createdOrderTotals
+        ? createdOrderTotals.total
+        : (useNewProps ? totalProp : calculateTotal());
 
     return (
         <>
@@ -1666,7 +1728,7 @@ const RightPanelAll = ({
                             <div className="mb-4 space-y-2 bg-gray-50 p-3 rounded-lg">
                                 <div className="flex justify-between text-sm">
                                     <span className="text-gray-600">{t('subtotal', 'Subtotal')}:</span>
-                                    <span className="font-medium">{formatCurrency(useNewProps ? subTotalProp : calculateSubtotal(), currency)}</span>
+                                    <span className="font-medium">{formatCurrency(displaySubtotal, currency)}</span>
                                 </div>
                                 {taxMappingIssues.length > 0 && (
                                     <p role="alert" className="text-xs text-red-700">
@@ -1683,9 +1745,15 @@ const RightPanelAll = ({
                                     currency={currency}
                                     t={t}
                                 />
+                                {displayDiscount > 0 && (
+                                    <div className="flex justify-between text-sm text-green-700">
+                                        <span>{t('discount', 'Discount')}:</span>
+                                        <span>-{formatCurrency(displayDiscount, currency)}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between text-base font-bold border-t pt-2 mt-2">
                                     <span className="text-[#6A1B9A]">{t('total', 'Total')}:</span>
-                                    <span className="text-[#D32F2F]">{formatCurrency(useNewProps ? totalProp : calculateTotal(), currency)}</span>
+                                    <span className="text-[#D32F2F]">{formatCurrency(displayTotal, currency)}</span>
                                 </div>
                             </div>
                         )}
@@ -1844,6 +1912,12 @@ const RightPanelAll = ({
                                                     currency={currency}
                                                     t={t}
                                                 />
+                                                {displayDiscount > 0 && (
+                                                    <div className="flex justify-between text-sm text-green-700">
+                                                        <span>{t('discount', 'Discount')}:</span>
+                                                        <span>-{formatCurrency(displayDiscount, currency)}</span>
+                                                    </div>
+                                                )}
                                                 <div className="flex justify-between text-lg font-bold">
                                                     <span>{t('total', 'Total')}:</span>
                                                     <span>{formatCurrency(displayTotal, currency)}</span>
@@ -1957,6 +2031,7 @@ const RightPanelAll = ({
                 tableName={tableDisplay}
                 paymentOptions={paymentOptions}
                 onPaymentSuccess={handlePosPaymentSuccess}
+                onOrderTotalsUpdated={handleOrderTotalsUpdated}
             />
 
             {invoicePreview && (
@@ -2040,7 +2115,49 @@ const RightPanelAll = ({
                                         <p className="text-xs text-gray-500 mb-1">Tax</p>
                                         <p className="font-semibold text-xs">{formatCurrency(paymentReceipt.tax, currency)}</p>
                                     </div>
+                                    {paymentReceipt.discount > 0 && (
+                                        <div className="bg-green-50 p-2.5 rounded-lg">
+                                            <p className="text-xs text-gray-500 mb-1">{t('discount', 'Discount')}</p>
+                                            <p className="font-semibold text-xs">-{formatCurrency(paymentReceipt.discount, currency)}</p>
+                                        </div>
+                                    )}
                                 </div>
+
+                                {paymentReceipt.discounts?.length > 0 && (
+                                    <div className="mb-3 rounded-lg bg-green-50 p-3">
+                                        <p className="mb-2 text-xs font-semibold text-gray-700">
+                                            {t('discount', 'Discount')}
+                                        </p>
+                                        <div className="space-y-1">
+                                            {paymentReceipt.discounts.map((discount, index) => {
+                                                const label = discount.coupon_code
+                                                    || discount.reason
+                                                    || discount.type
+                                                    || t('checkoutModal.appliedDiscount', 'Applied discount');
+                                                const basisAmount = discount.basis_amount ?? discount.basisAmount;
+                                                return (
+                                                    <div key={`${label}-${index}`} className="flex justify-between gap-3 text-xs">
+                                                        <span className="min-w-0 truncate">
+                                                            {label}
+                                                            {basisAmount !== undefined && (
+                                                                <span className="block text-gray-500">
+                                                                    {t('checkoutModal.discountBasis', 'Basis')}: {formatCurrency(basisAmount, currency)}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        <span>-{formatCurrency(
+                                                            discount.amount
+                                                                ?? discount.discount_amount
+                                                                ?? discount.computed_amount
+                                                                ?? 0,
+                                                            currency
+                                                        )}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
 
                                 {paymentReceipt.splitPayments?.length > 0 && (
                                     <div className="mb-3 rounded-lg bg-amber-50 p-3">
@@ -2361,6 +2478,12 @@ const RightPanelAll = ({
                                             currency={currency}
                                             t={t}
                                         />
+                                        {displayDiscount > 0 && (
+                                            <div className="flex justify-between text-gray-700">
+                                                <span>{t('discount', 'Discount')}:</span>
+                                                <span>-{formatCurrency(displayDiscount, currency)}</span>
+                                            </div>
+                                        )}
                                         <div className="flex justify-between text-sm font-bold text-gray-900 pt-1.5 border-t border-dotted border-gray-200">
                                             <span>{t('total', 'TOTAL')}:</span>
                                             <span className="text-[#D32F2F]">{formatCurrency(displayTotal, currency)}</span>
@@ -2495,6 +2618,12 @@ const RightPanelAll = ({
                         currency={currency}
                         t={t}
                     />
+                    {displayDiscount > 0 && (
+                        <div className="flex justify-between text-gray-700">
+                            <span>{t('discount', 'Discount')}:</span>
+                            <span>-{formatCurrency(displayDiscount, currency)}</span>
+                        </div>
+                    )}
                     <div className="flex justify-between text-sm font-extrabold pt-1 border-t border-dotted border-gray-300">
                         <span>{t('total', 'TOTAL')}:</span>
                         <span>{formatCurrency(displayTotal, currency)}</span>

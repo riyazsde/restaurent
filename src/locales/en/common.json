@@ -355,7 +355,20 @@
     "couponNamePlaceholder": "Enter coupon name",
     "couponCodePlaceholder": "Enter coupon code",
     "categoryPlaceholder": "e.g. Happy hour discount",
-    "offerPlaceholder": "e.g. 50% Off on {{currency}} 199"
+    "offerPlaceholder": "e.g. 50% Off on {{currency}} 199",
+    "redeemableRuleHint": "To redeem this coupon in POS, configure a structured discount rule. Leave the type and value empty for a non-redeemable promotion. Activate the coupon and set its validity and eligibility limits as needed.",
+    "discountType": "DISCOUNT TYPE",
+    "noStructuredRule": "No structured rule",
+    "fixedDiscount": "Fixed amount",
+    "percentageDiscount": "Percentage",
+    "discountValue": "DISCOUNT VALUE",
+    "validFrom": "VALID FROM",
+    "validTo": "VALID TO",
+    "minimumOrderAmount": "MINIMUM ORDER AMOUNT",
+    "applicableItemIds": "APPLICABLE ITEM IDS",
+    "applicableItemIdsPlaceholder": "Leave empty for all items",
+    "usageLimit": "USAGE LIMIT",
+    "discountRuleRequired": "Choose a discount type and enter a discount value greater than zero."
   },
   "loyalty": {
     "title": "Loyalty Programs",

@@ -1,5 +1,31 @@
 import api from '../api/api';
 
+const buildPromotionPayload = (data, includeId = false) => ({
+    ...(includeId ? {
+        Promotion_id: data.Promotion_id ?? data.id ?? data._id
+    } : {}),
+    coupon_name: data.coupon_name?.trim(),
+    coupon_code: data.coupon_code?.trim(),
+    category: data.category?.trim(),
+    offer: data.offer?.trim(),
+    Status: data.Status !== undefined ? Boolean(data.Status) : true,
+    ...(data.discount_type ? { discount_type: data.discount_type } : {}),
+    ...(data.discount_value !== undefined && data.discount_value !== ''
+        ? { discount_value: Number(data.discount_value) }
+        : {}),
+    ...(data.valid_from ? { valid_from: data.valid_from } : {}),
+    ...(data.valid_to ? { valid_to: data.valid_to } : {}),
+    ...(data.minimum_order_amount !== undefined && data.minimum_order_amount !== ''
+        ? { minimum_order_amount: Number(data.minimum_order_amount) }
+        : {}),
+    ...(Array.isArray(data.applicable_item_ids)
+        ? { applicable_item_ids: data.applicable_item_ids }
+        : {}),
+    ...(data.usage_limit !== undefined && data.usage_limit !== ''
+        ? { usage_limit: Number(data.usage_limit) }
+        : {})
+});
+
 class PromotionService {
     async getAll(params = { page: 1, limit: 10, search: '' }) {
         try {
@@ -30,13 +56,7 @@ class PromotionService {
 
     async create(data) {
         try {
-            const payload = {
-                coupon_name: data.coupon_name?.trim(),
-                coupon_code: data.coupon_code?.trim(),
-                category: data.category?.trim(),
-                offer: data.offer?.trim(),
-                Status: data.Status !== undefined ? Boolean(data.Status) : true
-            };
+            const payload = buildPromotionPayload(data);
             const response = await api.post('/restaurant/promotions/create', payload);
             return response.data;
         } catch (error) {
@@ -46,14 +66,7 @@ class PromotionService {
 
     async update(data) {
         try {
-            const payload = {
-                Promotion_id: data.Promotion_id ?? data.id ?? data._id,
-                coupon_name: data.coupon_name?.trim(),
-                coupon_code: data.coupon_code?.trim(),
-                category: data.category?.trim(),
-                offer: data.offer?.trim(),
-                Status: data.Status !== undefined ? Boolean(data.Status) : true
-            };
+            const payload = buildPromotionPayload(data, true);
             const response = await api.put('/restaurant/promotions/update', payload);
             return response.data;
         } catch (error) {

@@ -19,6 +19,7 @@
     "localTime": "Device local time (timezone shown)",
     "tax": "Tax",
     "subtotal": "Subtotal",
+    "discount": "Discount",
     "serviceCharge": "Service Charge",
     "total": "Total",
     "deliveryType": "Delivery Type",
@@ -84,7 +85,7 @@
     "basis": "Taxable basis: {{amount}}",
     "inclusive": "Tax included in item prices",
     "exclusive": "Tax added to item prices",
-    "discountTreatment": "Discounts are not applied before tax in this POS calculation. Historical invoices are not recalculated.",
+    "discountTreatment": "Applied discounts are calculated by the server from subtotal and tax. Item-limited coupons use eligible items. Historical invoices are not recalculated.",
     "rounding": "Tax rounded to {{digits}} decimal places in the store currency.",
     "unavailable": "Tax rate and taxable basis were not stored for this invoice. No historical recalculation was performed."
   },

@@ -211,4 +211,43 @@ describe('POS Stripe payment endpoints', () => {
       '/employee/pos_order/456/split-settlement/1/cash/confirm'
     );
   });
+
+  it('applies restaurant-scoped coupon and manual discounts to the saved order', async () => {
+    const couponRequest = { coupon_code: 'WELCOME10' };
+    const manualRequest = {
+      manual_discount: 500,
+      reason: 'Manager-approved goodwill adjustment'
+    };
+    api.post.mockResolvedValue({
+      data: { success: true, data: { order_id: 429, total: 4488 } },
+      status: 200
+    });
+
+    await posService.applyPosOrderDiscount(429, couponRequest);
+    await posService.applyPosOrderDiscount(429, manualRequest);
+
+    expect(api.post).toHaveBeenNthCalledWith(
+      1,
+      '/restaurant/pos_order/429/discount/apply',
+      couponRequest
+    );
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      '/restaurant/pos_order/429/discount/apply',
+      manualRequest
+    );
+  });
+
+  it('applies discounts through the authenticated employee order route', async () => {
+    useAuthStore.setState({ userRole: 'Employee' });
+    const discountRequest = { coupon_code: 'WELCOME10' };
+    api.post.mockResolvedValue({ data: { success: true, data: { total: 4488 } }, status: 200 });
+
+    await posService.applyPosOrderDiscount(456, discountRequest);
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/employee/pos_order/456/discount/apply',
+      discountRequest
+    );
+  });
 });

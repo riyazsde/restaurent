@@ -91,7 +91,8 @@ export default function PosCheckoutModal({
     customer = null,
     tableName = '',
     paymentOptions = [],
-    onPaymentSuccess
+    onPaymentSuccess,
+    onOrderTotalsUpdated
 }) {
     const { t } = useTranslation('pos');
     const navigate = useNavigate();
@@ -215,6 +216,10 @@ export default function PosCheckoutModal({
     }, [attemptStatusData, terminalStatus, cardAttemptId, orderId, onPaymentSuccess, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError]);
 
     const handleStartCardPayment = async () => {
+        if (isApplyingDiscount) {
+            toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
+            return;
+        }
         if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
@@ -386,6 +391,10 @@ export default function PosCheckoutModal({
     }, [momoActive, orderId, onPaymentSuccess, selectedMomoProvider, customerPhone, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError]);
 
     const handleStartMobileMoney = async () => {
+        if (isApplyingDiscount) {
+            toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
+            return;
+        }
         if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
@@ -449,6 +458,12 @@ export default function PosCheckoutModal({
     const completedSplitOrderRef = useRef(null);
     const [isCreatingStripeLink, setIsCreatingStripeLink] = useState(false);
     const [stripeErrorMessage, setStripeErrorMessage] = useState('');
+    const [discountMode, setDiscountMode] = useState('coupon');
+    const [couponCode, setCouponCode] = useState('');
+    const [manualDiscount, setManualDiscount] = useState('');
+    const [manualDiscountReason, setManualDiscountReason] = useState('');
+    const [discountError, setDiscountError] = useState('');
+    const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
     const getSplitTenderLabel = useCallback((method) => ({
         Cash: t('checkoutModal.tenderCash', 'Cash'),
         Stripe: t('checkoutModal.tenderStripe', 'Stripe'),
@@ -481,6 +496,10 @@ export default function PosCheckoutModal({
         setSplitOrderTotal(null);
         setSplitOrder(null);
         setSplitSettlement(null);
+        setCouponCode('');
+        setManualDiscount('');
+        setManualDiscountReason('');
+        setDiscountError('');
         setHasSplitPlan(false);
         setSplitStatusReady(false);
         setSplitOrderLoadError('');
@@ -497,15 +516,24 @@ export default function PosCheckoutModal({
             if (!isCurrentRequest()) return null;
             const orderData = getResponseData(orderResponse);
             const total = Number(orderData?.Total ?? orderData?.total);
-            if (!Number.isSafeInteger(total) || total <= 0) {
+            if (!Number.isFinite(total) || total <= 0) {
                 throw new Error(t(
                     'checkoutModal.splitOrderTotalUnavailable',
-                    'The saved order does not have a valid whole-number total.'
+                    'The saved order does not have a valid positive total.'
                 ));
             }
 
             setSplitOrder(orderData);
             setSplitOrderTotal(total);
+            onOrderTotalsUpdated?.({
+                subtotal: orderData?.SubTotal ?? orderData?.subtotal,
+                tax: orderData?.Tax ?? orderData?.tax,
+                discount: orderData?.Discount ?? orderData?.discount ?? 0,
+                total,
+                discounts: orderData?.discounts,
+                applied_discount: orderData?.applied_discount,
+                source: 'server-refresh'
+            });
 
             let settlementResponse;
             try {
@@ -562,7 +590,7 @@ export default function PosCheckoutModal({
         } finally {
             if (isCurrentRequest()) setIsLoadingSplitOrder(false);
         }
-    }, [orderId, t]);
+    }, [onOrderTotalsUpdated, orderId, t]);
 
     useEffect(() => {
         if (!isOpen) {
@@ -591,6 +619,142 @@ export default function PosCheckoutModal({
     );
     const splitDifference = splitOrderTotal === null ? 0 : splitOrderTotal - splitSharesTotal;
     const changeDue = Math.max(0, (Number(tenderedAmount) || 0) - normalizedOrderTotal);
+    const rawDiscountTotal = Number(splitOrder?.Discount ?? splitOrder?.discount ?? 0);
+    const discountTotal = Number.isFinite(rawDiscountTotal) ? rawDiscountTotal : 0;
+    const hasPaymentInProgress = Boolean(
+        cardAttemptId
+        || momoActive
+        || isCreatingStripeLink
+        || isProcessingCash
+        || isCreatingSplitPlan
+        || startTerminalMutation.isPending
+        || startMobileMoneyMutation.isPending
+    );
+    const orderDiscounts = Array.isArray(splitOrder?.discounts)
+        ? splitOrder.discounts
+        : (splitOrder?.applied_discount ? [splitOrder.applied_discount] : []);
+    const discountControlsDisabled = isApplyingDiscount
+        || !orderId
+        || !splitOrder
+        || hasSplitPlan
+        || hasPaymentInProgress
+        || !splitStatusReady
+        || isLoadingSplitOrder
+        || Boolean(splitOrderLoadError);
+
+    const handleApplyDiscount = async (event) => {
+        event.preventDefault();
+        setDiscountError('');
+
+        if (hasSplitPlan || hasPaymentInProgress || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
+            setDiscountError(t(
+                hasSplitPlan
+                    ? 'checkoutModal.discountBlockedBySplit'
+                    : 'checkoutModal.discountBlockedByPayment',
+                hasSplitPlan
+                    ? 'A discount cannot be applied after a split settlement has been created.'
+                    : 'Finish or cancel the active payment before applying a discount.'
+            ));
+            return;
+        }
+
+        let payload;
+        if (discountMode === 'coupon') {
+            const normalizedCode = couponCode.trim();
+            if (!normalizedCode) {
+                setDiscountError(t('checkoutModal.couponRequired', 'Enter a coupon code.'));
+                return;
+            }
+            payload = { coupon_code: normalizedCode };
+        } else {
+            const amount = Number(manualDiscount);
+            if (!Number.isFinite(amount) || amount <= 0) {
+                setDiscountError(t('checkoutModal.manualDiscountInvalid', 'Enter a discount amount greater than zero.'));
+                return;
+            }
+            if (!manualDiscountReason.trim()) {
+                setDiscountError(t('checkoutModal.manualDiscountReasonRequired', 'Enter a reason for the manual discount.'));
+                return;
+            }
+            payload = {
+                manual_discount: amount,
+                reason: manualDiscountReason.trim()
+            };
+        }
+
+        setIsApplyingDiscount(true);
+        try {
+            const response = await posService.applyPosOrderDiscount(orderId, payload);
+            if (response?.success === false) {
+                throw new Error(response.message || t('checkoutModal.discountApplyError', 'Unable to apply this discount.'));
+            }
+
+            const result = getResponseData(response);
+            const total = Number(result?.total ?? result?.Total);
+            if (!Number.isFinite(total) || total < 0) {
+                throw new Error(t(
+                    'checkoutModal.discountResponseInvalid',
+                    'The server did not return a valid updated order total.'
+                ));
+            }
+
+            const appliedDiscount = result?.applied_discount;
+            const discounts = Array.isArray(result?.discounts)
+                ? result.discounts
+                : [
+                    ...(Array.isArray(splitOrder?.discounts) ? splitOrder.discounts : []),
+                    ...(appliedDiscount ? [appliedDiscount] : [])
+                ];
+            const updatedOrder = {
+                ...splitOrder,
+                SubTotal: result?.subtotal ?? result?.SubTotal ?? splitOrder?.SubTotal ?? splitOrder?.subtotal,
+                Tax: result?.tax ?? result?.Tax ?? splitOrder?.Tax ?? splitOrder?.tax,
+                Discount: result?.discount ?? result?.Discount ?? splitOrder?.Discount ?? splitOrder?.discount ?? 0,
+                Total: total,
+                discounts,
+                applied_discount: appliedDiscount ?? splitOrder?.applied_discount
+            };
+
+            setSplitOrder(updatedOrder);
+            setSplitOrderTotal(total);
+            onOrderTotalsUpdated?.({
+                subtotal: updatedOrder.SubTotal,
+                tax: updatedOrder.Tax,
+                discount: updatedOrder.Discount,
+                total,
+                discounts,
+                applied_discount: updatedOrder.applied_discount,
+                source: 'discount-applied'
+            });
+            setCouponCode('');
+            setManualDiscount('');
+            setManualDiscountReason('');
+            toast.success(t('checkoutModal.discountApplied', 'Discount applied. The server updated the order total.'));
+        } catch (error) {
+            const message = getErrorMessage(
+                error,
+                t('checkoutModal.discountApplyError', 'Unable to apply this discount.')
+            );
+            if (!error?.status) {
+                try {
+                    await loadSplitOrderData();
+                    setDiscountError(t(
+                        'checkoutModal.discountOutcomeUnknown',
+                        'The response could not be confirmed. Order totals were refreshed; check applied discounts before retrying.'
+                    ));
+                } catch (refreshError) {
+                    setDiscountError(`${message} ${getErrorMessage(
+                        refreshError,
+                        t('checkoutModal.splitOrderLoadError', 'Unable to refresh the saved order.')
+                    )}`);
+                }
+            } else {
+                setDiscountError(message);
+            }
+        } finally {
+            setIsApplyingDiscount(false);
+        }
+    };
 
     const updateSplitPayments = (updater) => {
         if (!hasSplitPlan) splitIdempotencyKeyRef.current = null;
@@ -598,6 +762,10 @@ export default function PosCheckoutModal({
     };
 
     const handleProcessSplitPayment = async () => {
+        if (isApplyingDiscount) {
+            toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
+            return;
+        }
         if (!orderId) {
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
@@ -745,6 +913,10 @@ export default function PosCheckoutModal({
     }, [getSplitStatusLabel, getSplitTenderLabel, hasSplitPlan, isOpen, onPaymentSuccess, orderId, splitOrderTotal, splitSettlement, t]);
 
     const handleStartStripeCheckout = async () => {
+        if (isApplyingDiscount) {
+            toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
+            return;
+        }
         if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
@@ -789,6 +961,10 @@ export default function PosCheckoutModal({
     };
 
     const handleProcessCashPayment = async () => {
+        if (isApplyingDiscount) {
+            toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
+            return;
+        }
         if (hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || splitOrderLoadError) {
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
@@ -925,11 +1101,182 @@ export default function PosCheckoutModal({
                     </div>
                 )}
 
+                <details open className="border-b border-gray-200 bg-white px-5 py-3">
+                    <summary className="cursor-pointer list-none text-sm font-semibold text-gray-900">
+                        <span className="flex items-center justify-between gap-3">
+                            <span>{t('checkoutModal.discountsAndCoupons', 'Discounts and coupons')}</span>
+                            <span className="text-xs font-medium text-gray-600">
+                                {t('checkoutModal.discountAppliedTotal', 'Applied')}: {formatCurrency(discountTotal, currency)}
+                            </span>
+                        </span>
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                        <p className="text-xs leading-relaxed text-gray-600">
+                            {t(
+                                'checkoutModal.discountCalculationInfo',
+                                'The server validates eligibility and calculates the discount from the saved order subtotal and tax. Item-limited coupons use eligible items; tax allocation and rounding are handled by the server.'
+                            )}
+                        </p>
+
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                aria-pressed={discountMode === 'coupon'}
+                                onClick={() => {
+                                    setDiscountMode('coupon');
+                                    setDiscountError('');
+                                }}
+                                className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                                    discountMode === 'coupon'
+                                        ? 'bg-purple-100 text-purple-900'
+                                        : 'bg-gray-100 text-gray-700'
+                                }`}
+                            >
+                                {t('checkoutModal.couponCode', 'Coupon code')}
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={discountMode === 'manual'}
+                                onClick={() => {
+                                    setDiscountMode('manual');
+                                    setDiscountError('');
+                                }}
+                                className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                                    discountMode === 'manual'
+                                        ? 'bg-purple-100 text-purple-900'
+                                        : 'bg-gray-100 text-gray-700'
+                                }`}
+                            >
+                                {t('checkoutModal.manualDiscount', 'Manual discount')}
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleApplyDiscount} className="space-y-2">
+                            {discountMode === 'coupon' ? (
+                                <label className="block text-xs font-medium text-gray-700">
+                                    {t('checkoutModal.couponCode', 'Coupon code')}
+                                    <input
+                                        type="text"
+                                        value={couponCode}
+                                        onChange={(event) => setCouponCode(event.target.value)}
+                                        autoComplete="off"
+                                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-purple-500 focus:outline-none"
+                                    />
+                                </label>
+                            ) : (
+                                <>
+                                    <label className="block text-xs font-medium text-gray-700">
+                                        {t('checkoutModal.manualDiscountAmount', 'Discount amount')}{currency ? ` (${currency})` : ''}
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            inputMode="decimal"
+                                            value={manualDiscount}
+                                            onChange={(event) => setManualDiscount(event.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-purple-500 focus:outline-none"
+                                        />
+                                    </label>
+                                    <label className="block text-xs font-medium text-gray-700">
+                                        {t('checkoutModal.manualDiscountReason', 'Reason (required)')}
+                                        <input
+                                            type="text"
+                                            value={manualDiscountReason}
+                                            onChange={(event) => setManualDiscountReason(event.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 focus:border-purple-500 focus:outline-none"
+                                        />
+                                    </label>
+                                </>
+                            )}
+                            <button
+                                type="submit"
+                                disabled={discountControlsDisabled}
+                                className="w-full rounded-lg bg-purple-700 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isApplyingDiscount
+                                    ? t('checkoutModal.applyingDiscount', 'Applying discount...')
+                                    : t('checkoutModal.applyDiscount', 'Apply discount')}
+                            </button>
+                        </form>
+
+                        {discountError && (
+                            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert">
+                                {discountError}
+                            </p>
+                        )}
+                        {hasSplitPlan && (
+                            <p className="text-xs text-amber-800" role="status">
+                                {t(
+                                    'checkoutModal.discountBlockedBySplit',
+                                    'A discount cannot be applied after a split settlement has been created.'
+                                )}
+                            </p>
+                        )}
+                        {hasPaymentInProgress && !hasSplitPlan && (
+                            <p className="text-xs text-amber-800" role="status">
+                                {t(
+                                    'checkoutModal.discountBlockedByPayment',
+                                    'Finish or cancel the active payment before applying a discount.'
+                                )}
+                            </p>
+                        )}
+
+                        {splitOrder && (
+                            <div className="space-y-1 border-t border-dashed border-gray-200 pt-2 text-xs">
+                                <div className="flex justify-between gap-3 text-gray-600">
+                                    <span>{t('subtotal', 'Subtotal')}</span>
+                                    <span>{formatCurrency(splitOrder.SubTotal ?? splitOrder.subtotal ?? 0, currency)}</span>
+                                </div>
+                                <div className="flex justify-between gap-3 text-gray-600">
+                                    <span>{t('tax', 'Tax')}</span>
+                                    <span>{formatCurrency(splitOrder.Tax ?? splitOrder.tax ?? 0, currency)}</span>
+                                </div>
+                                {discountTotal > 0 && (
+                                    <div className="flex justify-between gap-3 text-green-700">
+                                        <span>{t('discount', 'Discount')}</span>
+                                        <span>-{formatCurrency(discountTotal, currency)}</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between gap-3 border-t border-dotted border-gray-200 pt-1 font-bold text-gray-900">
+                                    <span>{t('checkoutModal.serverCalculatedTotal', 'Server-calculated total')}</span>
+                                    <span>{formatCurrency(splitOrder.Total ?? splitOrder.total ?? 0, currency)}</span>
+                                </div>
+                                {orderDiscounts.map((discount, index) => {
+                                    const basisAmount = discount?.basis_amount ?? discount?.basisAmount;
+                                    const label = discount?.coupon_code
+                                        || discount?.reason
+                                        || discount?.type
+                                        || t('checkoutModal.appliedDiscount', 'Applied discount');
+                                    return (
+                                        <div key={`${label}-${index}`} className="flex justify-between gap-3 text-gray-500">
+                                            <span className="min-w-0 truncate">
+                                                {label}
+                                                {basisAmount !== undefined && (
+                                                    <span className="block">
+                                                        {t('checkoutModal.discountBasis', 'Basis')}: {formatCurrency(basisAmount, currency)}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span>{formatCurrency(
+                                                discount?.amount
+                                                    ?? discount?.discount_amount
+                                                    ?? discount?.computed_amount
+                                                    ?? 0,
+                                                currency
+                                            )}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </details>
+
                 {/* Payment Method Selector Tabs */}
                 <div className="grid grid-cols-4 border-b border-gray-200 bg-gray-50/80 p-1 gap-1">
                     <button
                         type="button"
-                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                        disabled={isApplyingDiscount || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => setSelectedTab('stripe')}
                         className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'stripe'
@@ -942,7 +1289,7 @@ export default function PosCheckoutModal({
                     </button>
                     <button
                         type="button"
-                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                        disabled={isApplyingDiscount || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => { setSelectedTab('card'); handleResetCardAttempt(); }}
                         className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'card'
@@ -956,7 +1303,7 @@ export default function PosCheckoutModal({
 
                     <button
                         type="button"
-                        disabled={hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                        disabled={isApplyingDiscount || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                         onClick={() => { setSelectedTab('momo'); setMomoActive(false); }}
                         className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'momo'
@@ -1004,7 +1351,7 @@ export default function PosCheckoutModal({
                             <button
                                 type="button"
                                 onClick={handleStartStripeCheckout}
-                                disabled={isCreatingStripeLink || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                disabled={isApplyingDiscount || isCreatingStripeLink || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {isCreatingStripeLink
@@ -1150,7 +1497,7 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleStartCardPayment}
-                                        disabled={startTerminalMutation.isPending || posTerminals.length === 0 || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                        disabled={isApplyingDiscount || startTerminalMutation.isPending || posTerminals.length === 0 || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                         style={{
                                             background: 'linear-gradient(90deg, #6A1B9A 0%, #D32F2F 100%)'
                                         }}
@@ -1326,7 +1673,7 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleStartMobileMoney}
-                                        disabled={startMobileMoneyMutation.isPending || !customerPhone.trim() || !selectedMomoProvider || !selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active' || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                        disabled={isApplyingDiscount || startMobileMoneyMutation.isPending || !customerPhone.trim() || !selectedMomoProvider || !selectedMomoConfig || getMobileMoneyProviderStatus(selectedMomoConfig) !== 'active' || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {startMobileMoneyMutation.isPending ? (
@@ -1662,6 +2009,7 @@ export default function PosCheckoutModal({
                                         onClick={handleProcessSplitPayment}
                                         disabled={
                                             isCreatingSplitPlan ||
+                                            isApplyingDiscount ||
                                             isLoadingSplitOrder ||
                                             Boolean(cardAttemptId || momoActive || isCreatingStripeLink) ||
                                             splitOrderTotal === null ||
@@ -1727,7 +2075,7 @@ export default function PosCheckoutModal({
                             <button
                                 type="button"
                                 onClick={handleProcessCashPayment}
-                                disabled={isProcessingCash || Number(tenderedAmount) < normalizedOrderTotal || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                disabled={isApplyingDiscount || isProcessingCash || Number(tenderedAmount) < normalizedOrderTotal || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                 className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                             >
                                 {isProcessingCash ? (

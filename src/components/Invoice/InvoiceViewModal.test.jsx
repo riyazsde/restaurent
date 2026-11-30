@@ -124,7 +124,8 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
                         POS_Order_id: 426,
                         SubTotal: 4250,
                         Tax: 338,
-                        Total: 4588,
+                        Discount: 250,
+                        Total: 4338,
                         Tax_Breakdown: [{
                             title: 'Demo Tax',
                             rate: 8,
@@ -143,7 +144,8 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Demo Tax (8%)')).toBeInTheDocument();
         expect(screen.getByText('Taxable basis: 4,250 XOF')).toBeInTheDocument();
         expect(screen.getByText('Tax added to item prices')).toBeInTheDocument();
-        expect(screen.getByText(/Discounts are not applied/)).toBeInTheDocument();
+        expect(screen.getByText(/Applied discounts are calculated/)).toBeInTheDocument();
+        expect(screen.getByText('-250 XOF')).toBeInTheDocument();
     });
 
     it('does not infer tax detail for a historical invoice without a saved breakdown', () => {

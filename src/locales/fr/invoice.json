@@ -19,6 +19,7 @@
     "localTime": "Heure locale de l'appareil (fuseau horaire indiqué)",
     "tax": "Taxe",
     "subtotal": "Sous-total",
+    "discount": "Remise",
     "serviceCharge": "Frais de service",
     "total": "Total",
     "deliveryType": "Type de livraison",
@@ -84,7 +85,7 @@
     "basis": "Base imposable : {{amount}}",
     "inclusive": "Taxe incluse dans les prix des articles",
     "exclusive": "Taxe ajoutée aux prix des articles",
-    "discountTreatment": "Aucune remise n'est appliquée avant la taxe dans ce calcul du POS. Les factures historiques ne sont pas recalculées.",
+    "discountTreatment": "Les remises appliquées sont calculées par le serveur à partir du sous-total et des taxes. Les coupons limités à des articles utilisent les articles admissibles. Les factures historiques ne sont pas recalculées.",
     "rounding": "Taxe arrondie à {{digits}} décimales dans la devise du magasin.",
     "unavailable": "Le taux et la base imposable n'ont pas été enregistrés pour cette facture. Aucun recalcul historique n'a été effectué."
   },

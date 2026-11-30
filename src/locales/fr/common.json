@@ -355,7 +355,20 @@
     "couponNamePlaceholder": "Entrez le nom du coupon",
     "couponCodePlaceholder": "Entrez le code promo",
     "categoryPlaceholder": "ex. Réduction happy hour",
-    "offerPlaceholder": "ex. 50 % de réduction à partir de {{currency}} 199"
+    "offerPlaceholder": "ex. 50 % de réduction à partir de {{currency}} 199",
+    "redeemableRuleHint": "Pour utiliser ce coupon dans le POS, configurez une règle de remise structurée. Laissez le type et la valeur vides pour une promotion non utilisable comme coupon. Activez le coupon et définissez sa période de validité et ses critères d'admissibilité si nécessaire.",
+    "discountType": "TYPE DE REMISE",
+    "noStructuredRule": "Aucune règle structurée",
+    "fixedDiscount": "Montant fixe",
+    "percentageDiscount": "Pourcentage",
+    "discountValue": "VALEUR DE LA REMISE",
+    "validFrom": "VALIDE À PARTIR DU",
+    "validTo": "VALIDE JUSQU'AU",
+    "minimumOrderAmount": "MONTANT MINIMUM DE COMMANDE",
+    "applicableItemIds": "IDENTIFIANTS DES ARTICLES ADMISSIBLES",
+    "applicableItemIdsPlaceholder": "Laisser vide pour tous les articles",
+    "usageLimit": "LIMITE D'UTILISATION",
+    "discountRuleRequired": "Choisissez un type de remise et saisissez une valeur supérieure à zéro."
   },
   "loyalty": {
     "title": "Programmes de fidélité",
