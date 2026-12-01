@@ -41,6 +41,7 @@ describe('Stripe payment return page', () => {
     beforeEach(() => {
         posService.confirmStripePayment.mockReset();
         posService.cancelStripePayment.mockReset();
+        mockNavigate.mockReset();
         window.sessionStorage.clear();
         useAuthStore.setState({ isLoading: false, userRole: 'Restaurant' });
     });
@@ -70,5 +71,17 @@ describe('Stripe payment return page', () => {
         await waitFor(() => {
             expect(posService.cancelStripePayment).toHaveBeenCalledWith('456');
         });
+    });
+
+    it('returns employee accounts to the employee POS regardless of role casing', async () => {
+        useAuthStore.setState({ userRole: 'employee' });
+        rememberStripeOrderId(789);
+        posService.cancelStripePayment.mockResolvedValue({ success: true });
+
+        renderReturnPage('/payment/cancel');
+        await screen.findByText(/Stripe Checkout was cancelled/i);
+        fireEvent.click(screen.getByRole('button', { name: /Return to POS/i }));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/employee/quick-order');
     });
 });

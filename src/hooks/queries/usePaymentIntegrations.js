@@ -55,8 +55,8 @@ export const useSaveMerchantPaymentConfig = (options = {}) => {
  */
 export const useStartTerminalPayment = (options = {}) => {
     return useMutation({
-        mutationFn: async (payload) => {
-            const response = await terminalPaymentsApi.start(payload);
+        mutationFn: async ({ payload, idempotencyKey }) => {
+            const response = await terminalPaymentsApi.start(payload, idempotencyKey);
             return response.data;
         },
         ...options

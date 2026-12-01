@@ -2,7 +2,11 @@ import api from './api';
 
 export const terminalPaymentsApi = {
   // Start idempotent terminal payment attempt (POST /employee/terminal-payments/start)
-  start: (data) => api.post('/employee/terminal-payments/start', data),
+  start: (data, idempotencyKey) => api.post(
+    '/employee/terminal-payments/start',
+    data,
+    idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+  ),
 
   // Submit terminal result (POST /employee/terminal-payments/:attemptId/result)
   submitResult: (attemptId, data, config = {}) =>

@@ -102,26 +102,61 @@ describe('POS Stripe payment endpoints', () => {
     );
   });
 
-  it('uses employee routes and preserves the confirmation HTTP status', async () => {
+  it('creates a cash payment on the restaurant route without sending an amount', async () => {
+    const paymentData = {
+      Order_id: 429,
+      Payment_Options_id: 5,
+      payment_method: 'Cash',
+      paymentStatus: 'Success'
+    };
+    api.post.mockResolvedValue({ data: { success: true } });
+
+    await posService.createPayment(paymentData);
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/restaurant/payment_by_restaurant/create-payment',
+      paymentData
+    );
+  });
+
+  it('uses the restaurant cash-payment route with an employee token', async () => {
+    useAuthStore.setState({ userRole: 'Employee' });
+    const paymentData = {
+      Order_id: 429,
+      Payment_Options_id: 5,
+      payment_method: 'Cash',
+      paymentStatus: 'Success'
+    };
+    api.post.mockResolvedValue({ data: { success: true } });
+
+    await posService.createPayment(paymentData);
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/restaurant/payment_by_restaurant/create-payment',
+      paymentData
+    );
+  });
+
+  it('uses restaurant payment routes with an employee token and preserves confirmation status', async () => {
     useAuthStore.setState({ userRole: 'Employee' });
     api.post.mockResolvedValue({ data: { success: true }, status: 202 });
 
     const response = await posService.confirmStripePayment(456);
 
     expect(api.post).toHaveBeenCalledWith(
-      '/employee/pos_order/456/payment/confirm'
+      '/restaurant/pos_order/456/payment/confirm'
     );
     expect(response).toEqual({ success: true, httpStatus: 202 });
   });
 
-  it('accepts employee role strings in lowercase and mixed case', async () => {
+  it('uses the restaurant payment route for employees regardless of role casing', async () => {
     useAuthStore.setState({ userRole: 'employee' });
     api.post.mockResolvedValue({ data: { success: true }, status: 200 });
 
     await posService.createStripePaymentLink(789);
 
     expect(api.post).toHaveBeenCalledWith(
-      '/employee/pos_order/789/payment-link',
+      '/restaurant/pos_order/789/payment-link',
       {}
     );
   });
@@ -191,7 +226,7 @@ describe('POS Stripe payment endpoints', () => {
     );
   });
 
-  it('uses employee-scoped split settlement routes', async () => {
+  it('uses restaurant split settlement routes with an employee token', async () => {
     useAuthStore.setState({ userRole: 'Employee' });
     api.post.mockResolvedValue({ data: { success: true }, status: 200 });
     api.get.mockResolvedValue({ data: { success: true, data: {} } });
@@ -202,13 +237,13 @@ describe('POS Stripe payment endpoints', () => {
 
     expect(api.post).toHaveBeenNthCalledWith(
       1,
-      '/employee/pos_order/456/split-settlement',
+      '/restaurant/pos_order/456/split-settlement',
       { mode: 'equal' }
     );
-    expect(api.get).toHaveBeenCalledWith('/employee/pos_order/456/split-settlement');
+    expect(api.get).toHaveBeenCalledWith('/restaurant/pos_order/456/split-settlement');
     expect(api.post).toHaveBeenNthCalledWith(
       2,
-      '/employee/pos_order/456/split-settlement/1/cash/confirm'
+      '/restaurant/pos_order/456/split-settlement/1/cash/confirm'
     );
   });
 
@@ -238,7 +273,7 @@ describe('POS Stripe payment endpoints', () => {
     );
   });
 
-  it('applies discounts through the authenticated employee order route', async () => {
+  it('applies discounts through the restaurant order route with an employee token', async () => {
     useAuthStore.setState({ userRole: 'Employee' });
     const discountRequest = { coupon_code: 'WELCOME10' };
     api.post.mockResolvedValue({ data: { success: true, data: { total: 4488 } }, status: 200 });
@@ -246,7 +281,7 @@ describe('POS Stripe payment endpoints', () => {
     await posService.applyPosOrderDiscount(456, discountRequest);
 
     expect(api.post).toHaveBeenCalledWith(
-      '/employee/pos_order/456/discount/apply',
+      '/restaurant/pos_order/456/discount/apply',
       discountRequest
     );
   });

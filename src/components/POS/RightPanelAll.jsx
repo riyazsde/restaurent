@@ -914,19 +914,12 @@ const RightPanelAll = ({
                 if (!posOrderId) {
                     throw new Error('The created order response did not include an order ID.');
                 }
+                const serverTotal = Number(response.data?.Total ?? response.data?.total);
                 setCreatedOrderId(posOrderId);
                 createdOrderSignatureRef.current = orderSignature;
                 createdOrderPayloadRef.current = orderData;
-                setOrderTotal(orderData.Total);
-                setCreatedOrderTotals({
-                    subTotal: orderData.SubTotal,
-                    taxAmount: orderData.Tax,
-                    discount: 0,
-                    discounts: [],
-                    total: orderData.Total,
-                    taxSetup: taxSetup ? { ...taxSetup } : null,
-                    taxBreakdown: taxBreakdown.map(tax => ({ ...tax }))
-                });
+                setOrderTotal(Number.isFinite(serverTotal) ? serverTotal : 0);
+                setCreatedOrderTotals(null);
                 return posOrderId;
             } else {
                 toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });

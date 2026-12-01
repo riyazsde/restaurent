@@ -491,20 +491,15 @@ export const buildPosOrderPayload = ({
     selectedTable,
     restaurantId,
     kitchenId,
-    taxAmount = 0,
-    taxBreakdown = [],
     posType = 'Food',
-    slot,
-    currency
+    slot
 }) => {
     const customerId = selectedCustomer?.Customer_id || selectedCustomer?.id;
     const tableId = selectedTable?.table_id?.Table_id || selectedTable?.Table_id || selectedTable?.id;
     const isDineIn = normalizeDiningOption(diningOption) === 'Dine in';
 
     const items = cartItems.map(item => {
-        const { basePrice, variantPrice, addonPrice } = calculateItemPrices(item);
         const quantity = Number(item.item_Quentry) || 1;
-        const unitPrice = roundCurrencyAmount(basePrice + variantPrice + addonPrice, currency);
         const itemName = item.itemDetails?.['item-name']
             || item.itemDetails?.item_name
             || item.itemDetails?.Title
@@ -532,30 +527,19 @@ export const buildPosOrderPayload = ({
             variant_name_snapshot: variantName,
             addon_names: addonNames,
             addon_names_snapshot: addonNames,
-            item_price: Number(basePrice) || 0,
-            variant_price: Number(variantPrice) || 0,
-            addon_price: Number(addonPrice) || 0,
-            unit_price: unitPrice,
-            line_total: roundCurrencyAmount(unitPrice * quantity, currency),
             notes: item.notes || ''
         };
     });
 
-    const { subTotal } = calculateCartTotals(cartItems, 0, currency);
-    const finalTax = roundCurrencyAmount(Number(taxAmount) || 0, currency);
-    const finalTotal = roundCurrencyAmount(subTotal + finalTax, currency);
     const payload = {
         items,
-        SubTotal: subTotal,
-        Tax: finalTax,
-        Tax_Breakdown: taxBreakdown,
-        Total: finalTotal,
-        Grand_Total: finalTotal,
-        total_amount: finalTotal,
+        Tax: 0,
         Dining_Option: diningOption,
         Order_Type: posType,
         Restaurant_id: restaurantId,
         Kitchen_id: kitchenId,
+        Order_Status: 'Preparing',
+        payment_status: 'Pending',
         Status: true
     };
 

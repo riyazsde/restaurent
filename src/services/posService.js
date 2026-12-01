@@ -11,7 +11,7 @@ const getAuthenticatedNamespace = () => (
 );
 
 const getPosOrderPaymentPath = (orderId, action = '') => {
-  return `/${getAuthenticatedNamespace()}/pos_order/${orderId}${action}`;
+  return `/restaurant/pos_order/${orderId}${action}`;
 };
 
 class PosService {

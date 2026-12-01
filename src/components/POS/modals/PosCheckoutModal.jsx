@@ -19,6 +19,7 @@ import {
     FiArrowLeft
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
+import useAuthStore from '../../../store/authStore';
 import { 
     useMerchantPaymentConfigs, 
     useStartTerminalPayment, 
@@ -41,6 +42,7 @@ import {
 } from '../../../utils/terminalStatus';
 import {
     buildSplitSettlementPayload,
+    hasSplitSettlement,
     isSplitSettlementPaid,
     validateSplitSettlement
 } from '../../../utils/posSplitSettlement';
@@ -74,6 +76,10 @@ const getOrderLineQuantity = (item) => Number(
     item?.item_Quentry ?? item?.quantity ?? item?.Quantity ?? 1
 );
 
+const getTerminalSerial = (device) => (
+    device?.Serial_Number || device?.serial_number || device?.serial || device?.Serial || ''
+);
+
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -96,11 +102,14 @@ export default function PosCheckoutModal({
 }) {
     const { t } = useTranslation('pos');
     const navigate = useNavigate();
+    const userRole = useAuthStore((state) => state.userRole);
+    const isEmployee = String(userRole || '').trim().toLowerCase() === 'employee';
     const [hasSplitPlan, setHasSplitPlan] = useState(false);
     const [isLoadingSplitOrder, setIsLoadingSplitOrder] = useState(false);
     const [splitOrderLoadError, setSplitOrderLoadError] = useState('');
     const [splitStatusReady, setSplitStatusReady] = useState(false);
     const splitStatusRequestRef = useRef(0);
+    const splitSettlementSectionRef = useRef(null);
 
     // Tabs: 'card' | 'momo' | 'cash'
     const [selectedTab, setSelectedTab] = useState('stripe');
@@ -120,29 +129,36 @@ export default function PosCheckoutModal({
     // CARD PAYMENT (Z500C) STATE
     // -------------------------------------------------------------
     const posTerminals = useMemo(() => {
-        return allDevices.filter((d) => 
-            d.type === 'POS Terminal' || 
-            d.Devices_ModelNo === 'Z500C' || 
-            String(d.Serial_Number || '').toUpperCase().startsWith('Z500') ||
-            String(d.Name || d.device_name || '').toLowerCase().includes('terminal')
-        );
+        return allDevices.filter((device) => {
+            const status = device.Status ?? device.status;
+            const isActive = (status == null || ['true', '1', 'active', 'enabled'].includes(String(status).trim().toLowerCase()))
+                && !['true', '1'].includes(String(device.isLocked).trim().toLowerCase());
+            const isTerminal = device.type === 'POS Terminal'
+                || device.Devices_ModelNo === 'Z500C'
+                || String(getTerminalSerial(device)).toUpperCase().startsWith('Z500')
+                || String(device.Name || device.device_name || '').toLowerCase().includes('terminal');
+            return isActive && isTerminal && Boolean(getTerminalSerial(device));
+        });
     }, [allDevices]);
 
-    const activeCardConfig = useMemo(() => {
-        return merchantConfigs.find(
-            (c) => (c.provider || c.Provider || '').toUpperCase() === 'ACQUIRING_BANK'
-        );
-    }, [merchantConfigs]);
+    const activeCardConfig = useMemo(() => merchantConfigs.find((config) => {
+        const provider = String(config?.provider || config?.Provider || '').toUpperCase();
+        const isEnabled = config?.enabled !== false
+            && String(config?.enabled).toLowerCase() !== 'false';
+        return provider === 'ACQUIRING_BANK' && isEnabled;
+    }), [merchantConfigs]);
 
     const [selectedTerminalSerial, setSelectedTerminalSerial] = useState('');
     const [cardAttemptId, setCardAttemptId] = useState(null);
     const [cardBridgeOffline, setCardBridgeOffline] = useState(false);
     const [cardErrorMessage, setCardErrorMessage] = useState(null);
+    const [cardVerificationMessage, setCardVerificationMessage] = useState('');
+    const [cardOrderVerificationKey, setCardOrderVerificationKey] = useState(0);
 
     // Auto-select first active terminal if available
     useEffect(() => {
         if (posTerminals.length > 0 && !selectedTerminalSerial) {
-            const first = posTerminals[0].Serial_Number || posTerminals[0].serial;
+            const first = getTerminalSerial(posTerminals[0]);
             if (first) setSelectedTerminalSerial(first);
         }
     }, [posTerminals, selectedTerminalSerial]);
@@ -162,41 +178,37 @@ export default function PosCheckoutModal({
 
         const verifyFinalOrderAndComplete = async (attemptDetails = {}) => {
             try {
-                // Step 5: Verify final order status via GET /api/v1/restaurant/pos_order/getbyid/:id
-                const orderRes = await posService.getOrderById(orderId);
-                const orderData = orderRes?.data || orderRes;
-                const orderPaymentStatus = normalizeTerminalStatus(orderData?.payment_status || orderData?.paymentStatus);
-                const isOrderPaid =
-                    orderPaymentStatus === 'Approved' ||
-                    isTerminalSuccessStatus(terminalStatus);
+                const orderResponse = await posService.getOrderById(orderId);
+                const orderData = getResponseData(orderResponse);
+                const savedOrder = orderData?.order || orderData;
+                const orderPaymentStatus = normalizeTerminalStatus(
+                    savedOrder?.payment_status || savedOrder?.paymentStatus
+                );
 
-                if (!isCancelled && isOrderPaid) {
+                if (!isCancelled && isTerminalSuccessStatus(orderPaymentStatus)) {
                     toast.success(t('checkoutModal.cardApproved', 'Card payment approved by acquiring bank!'));
-                    if (onPaymentSuccess) {
-                        onPaymentSuccess({
-                            paymentMethod: 'Bank_Card',
-                            attemptId: cardAttemptId,
-                            maskedPan: attemptDetails.masked_pan || '**** **** **** 4242',
-                            cardScheme: attemptDetails.card_scheme || 'Card',
-                            authCode: attemptDetails.authorization_code || 'AUTH001',
-                            payment_status: 'Success'
-                        });
-                    }
+                    onPaymentSuccess?.({
+                        paymentMethod: 'Bank_Card',
+                        attemptId: cardAttemptId,
+                        maskedPan: attemptDetails.masked_pan,
+                        cardScheme: attemptDetails.card_scheme || 'Card',
+                        authCode: attemptDetails.authorization_code,
+                        payment_status: 'Success'
+                    });
+                    return;
                 }
-            } catch {
-                // Fallback if order check fails but terminal attempt is explicitly Approved/Success/Paid.
-                if (!isCancelled && isTerminalSuccessStatus(terminalStatus)) {
-                    toast.success(t('checkoutModal.cardApproved', 'Card payment approved by acquiring bank!'));
-                    if (onPaymentSuccess) {
-                        onPaymentSuccess({
-                            paymentMethod: 'Bank_Card',
-                            attemptId: cardAttemptId,
-                            maskedPan: attemptDetails.masked_pan || '**** **** **** 4242',
-                            cardScheme: attemptDetails.card_scheme || 'Card',
-                            authCode: attemptDetails.authorization_code || 'AUTH001',
-                            payment_status: 'Success'
-                        });
-                    }
+                if (!isCancelled) {
+                    setCardVerificationMessage(t(
+                        'checkoutModal.cardPaymentPendingConfirmation',
+                        'The terminal approved the card, but the server has not confirmed the order payment yet.'
+                    ));
+                }
+            } catch (error) {
+                if (!isCancelled) {
+                    setCardVerificationMessage(getErrorMessage(
+                        error,
+                        t('checkoutModal.cardVerificationError', 'Unable to verify the card payment with the server.')
+                    ));
                 }
             }
         };
@@ -213,9 +225,16 @@ export default function PosCheckoutModal({
         return () => {
             isCancelled = true;
         };
-    }, [attemptStatusData, terminalStatus, cardAttemptId, orderId, onPaymentSuccess, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError]);
+    }, [attemptStatusData, terminalStatus, cardAttemptId, orderId, onPaymentSuccess, t, hasSplitPlan, splitStatusReady, isLoadingSplitOrder, splitOrderLoadError, cardOrderVerificationKey]);
 
     const handleStartCardPayment = async () => {
+        if (!isEmployee) {
+            toast.error(t(
+                'checkoutModal.employeeAuthRequired',
+                'Terminal card transactions must be started by an authenticated employee account (Cashier). Please log in with your Cashier code.'
+            ));
+            return;
+        }
         if (isApplyingDiscount) {
             toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
             return;
@@ -228,50 +247,71 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
         }
-        if (!selectedTerminalSerial) {
+        if (!selectedTerminalSerial || !posTerminals.some(
+            (terminal) => String(getTerminalSerial(terminal)) === String(selectedTerminalSerial)
+        )) {
             toast.error(t('checkoutModal.terminalRequired', 'Please select a Z500C terminal'));
             return;
         }
 
+        const merchantAccountId = String(
+            activeCardConfig?.merchant_account_id || activeCardConfig?.account_id || ''
+        ).trim();
+        if (!merchantAccountId) {
+            toast.error(t(
+                'checkoutModal.cardConfigRequired',
+                'Configure and enable an acquiring-bank merchant account before using the card terminal.'
+            ));
+            return;
+        }
+
         setCardErrorMessage(null);
+        setCardVerificationMessage('');
         setCardBridgeOffline(false);
 
         const idempotencyKey = `ORDER-${orderId}-CARD-ATTEMPT-${Date.now()}`;
-        const merchantAccountId = activeCardConfig?.merchant_account_id || 'ACQ-MERCHANT-001';
 
         try {
-            // Step 1: Fetch the order to verify eligibility & payment status (GET /restaurant/pos_order/getbyid/:id)
-            try {
-                const orderCheck = await posService.getOrderById(orderId);
-                const orderInfo = orderCheck?.data || orderCheck;
-                const orderPaymentStatus = normalizeTerminalStatus(orderInfo?.payment_status || orderInfo?.paymentStatus);
-                if (isTerminalSuccessStatus(orderPaymentStatus)) {
-                    toast.info(t('checkoutModal.cardApproved', 'Order is already marked as Paid!'));
-                    if (onPaymentSuccess) {
-                        onPaymentSuccess({
-                            paymentMethod: 'Bank_Card',
-                            payment_status: 'Success'
-                        });
-                    }
-                    return;
-                }
-            } catch {
-                // Proceed to terminal start if pre-fetch is unavailable
+            const orderCheck = await posService.getOrderById(orderId);
+            const orderInfo = getResponseData(orderCheck);
+            const savedOrder = orderInfo?.order || orderInfo;
+            const orderPaymentStatus = normalizeTerminalStatus(
+                savedOrder?.payment_status || savedOrder?.paymentStatus
+            );
+            if (isTerminalSuccessStatus(orderPaymentStatus)) {
+                toast.info(t('checkoutModal.cardApproved', 'Order is already marked as Paid!'));
+                onPaymentSuccess?.({
+                    paymentMethod: 'Bank_Card',
+                    payment_status: 'Success'
+                });
+                return;
+            }
+
+            const orderStatus = String(
+                savedOrder?.Order_Status || savedOrder?.order_status || savedOrder?.status || ''
+            ).trim().toLowerCase();
+            if (!['served', 'completed'].includes(orderStatus)) {
+                throw new Error(t(
+                    'checkoutModal.cardOrderNotReady',
+                    'The order must be Served or Completed before starting a card terminal payment.'
+                ));
             }
 
             // Step 2: Start terminal payment (POST /api/v1/employee/terminal-payments/start)
             const payload = {
                 order_id: Number(orderId),
                 device_serial: selectedTerminalSerial,
-                idempotency_key: idempotencyKey,
-                currency: currency,
                 provider: 'ACQUIRING_BANK',
                 merchant_account_id: merchantAccountId
             };
 
-            const response = await startTerminalMutation.mutateAsync(payload);
-            const attemptId = response?.data?.attempt_id || response?.terminal_request?.attempt_id;
-            const bridgeConnected = response?.bridge_connected;
+            const response = await startTerminalMutation.mutateAsync({
+                payload,
+                idempotencyKey
+            });
+            const responseData = response?.data ?? response;
+            const attemptId = responseData?.attempt_id || responseData?.terminal_request?.attempt_id;
+            const bridgeConnected = responseData?.bridge_connected;
 
             if (bridgeConnected === false) {
                 setCardBridgeOffline(true);
@@ -279,9 +319,13 @@ export default function PosCheckoutModal({
                 return;
             }
 
-            if (attemptId) {
-                setCardAttemptId(attemptId);
+            if (!attemptId) {
+                throw new Error(t(
+                    'checkoutModal.cardAttemptMissing',
+                    'The terminal service did not return a payment attempt ID.'
+                ));
             }
+            setCardAttemptId(attemptId);
         } catch (err) {
             let msg = err?.response?.data?.message || err?.message || t('checkoutModal.cardStartError', 'Failed to start card payment');
             if (typeof msg === 'string' && msg.toLowerCase().includes('employee')) {
@@ -296,6 +340,7 @@ export default function PosCheckoutModal({
         setCardAttemptId(null);
         setCardBridgeOffline(false);
         setCardErrorMessage(null);
+        setCardVerificationMessage('');
     };
 
     // -------------------------------------------------------------
@@ -399,6 +444,10 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
         }
+        if (!orderId) {
+            toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
+            return;
+        }
         if (!customerPhone.trim()) {
             toast.error(t('checkoutModal.phoneRequired', 'Please enter customer phone number'));
             return;
@@ -457,6 +506,7 @@ export default function PosCheckoutModal({
     const [confirmingPayerIndex, setConfirmingPayerIndex] = useState(null);
     const completedSplitOrderRef = useRef(null);
     const [isCreatingStripeLink, setIsCreatingStripeLink] = useState(false);
+    const stripeIdempotencyKeyRef = useRef(null);
     const [stripeErrorMessage, setStripeErrorMessage] = useState('');
     const [discountMode, setDiscountMode] = useState('coupon');
     const [couponCode, setCouponCode] = useState('');
@@ -486,6 +536,7 @@ export default function PosCheckoutModal({
 
     useEffect(() => {
         splitIdempotencyKeyRef.current = null;
+        stripeIdempotencyKeyRef.current = null;
         completedSplitOrderRef.current = null;
         setSelectedTab('stripe');
         setCashMode('single');
@@ -517,7 +568,8 @@ export default function PosCheckoutModal({
             const orderResponse = await posService.getOrderById(orderId);
             if (!isCurrentRequest()) return null;
             const orderData = getResponseData(orderResponse);
-            const total = Number(orderData?.Total ?? orderData?.total);
+            const savedOrder = orderData?.order || orderData;
+            const total = Number(savedOrder?.Total ?? savedOrder?.total);
             if (!Number.isFinite(total) || total <= 0) {
                 throw new Error(t(
                     'checkoutModal.splitOrderTotalUnavailable',
@@ -525,15 +577,15 @@ export default function PosCheckoutModal({
                 ));
             }
 
-            setSplitOrder(orderData);
+            setSplitOrder(savedOrder);
             setSplitOrderTotal(total);
             onOrderTotalsUpdated?.({
-                subtotal: orderData?.SubTotal ?? orderData?.subtotal,
-                tax: orderData?.Tax ?? orderData?.tax,
-                discount: orderData?.Discount ?? orderData?.discount ?? 0,
+                subtotal: savedOrder?.SubTotal ?? savedOrder?.subtotal,
+                tax: savedOrder?.Tax ?? savedOrder?.tax,
+                discount: savedOrder?.Discount ?? savedOrder?.discount ?? 0,
                 total,
-                discounts: orderData?.discounts,
-                applied_discount: orderData?.applied_discount,
+                discounts: savedOrder?.discounts,
+                applied_discount: savedOrder?.applied_discount,
                 source: 'server-refresh'
             });
 
@@ -560,7 +612,7 @@ export default function PosCheckoutModal({
             }
 
             const settlement = getResponseData(settlementResponse);
-            if (!Array.isArray(settlement?.payments)) {
+            if (!hasSplitSettlement(settlement)) {
                 if (planExpected) {
                     throw new Error(t(
                         'checkoutModal.splitStatusError',
@@ -783,7 +835,7 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.splitOrderLoadError', 'Unable to load the saved order total. Try again.'));
             return;
         }
-        if (cardAttemptId || momoActive || isCreatingStripeLink) {
+        if (hasPaymentInProgress) {
             toast.error(t(
                 'checkoutModal.splitActivePaymentBlock',
                 'Finish or cancel the active full-order payment before creating a split plan.'
@@ -939,7 +991,13 @@ export default function PosCheckoutModal({
         setIsCreatingStripeLink(true);
         setStripeErrorMessage('');
         try {
-            const response = await posService.createStripePaymentLink(orderId);
+            if (!stripeIdempotencyKeyRef.current) {
+                stripeIdempotencyKeyRef.current = `pos-order-${orderId}-stripe-${Date.now()}`;
+            }
+            const response = await posService.createStripePaymentLink(
+                orderId,
+                stripeIdempotencyKeyRef.current
+            );
             const paymentUrl = getStripeCheckoutUrl(response);
             if (!paymentUrl) {
                 throw new Error(t('checkoutModal.stripeCheckoutError', 'Stripe Checkout URL was not returned'));
@@ -976,6 +1034,11 @@ export default function PosCheckoutModal({
             return;
         }
 
+        if (!orderId) {
+            toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
+            return;
+        }
+
         const cashOptionId = findPaymentOptionId(paymentOptions, 'cash');
         if (cashOptionId === null) {
             toast.error(t(
@@ -989,51 +1052,26 @@ export default function PosCheckoutModal({
         try {
             const paymentData = {
                 Payment_Options_id: cashOptionId,
+                payment_method: 'Cash',
                 paymentStatus: 'Success',
-                Order_id: orderId,
-                merchant_reference: `CASH-${orderId}-${Date.now()}`
+                Order_id: orderId
             };
 
-            let isSuccess = false;
-            let responseMsg = '';
-            try {
-                const response = await posService.createPayment(paymentData);
-                if (response && response.success !== false) {
-                    isSuccess = true;
-                } else {
-                    const errStr = String(response?.error || response?.message || '');
-                    // If backend hits duplicate null merchant_reference index on customertransactions, still complete order
-                    if (errStr.includes('E11000') || errStr.includes('merchant_reference')) {
-                        isSuccess = true;
-                    } else {
-                        responseMsg = response?.message || '';
-                    }
-                }
-            } catch (apiErr) {
-                const errStr = String(apiErr?.data?.error || apiErr?.message || '');
-                if (errStr.includes('E11000') || errStr.includes('merchant_reference')) {
-                    isSuccess = true;
-                } else {
-                    throw apiErr;
-                }
+            const response = await posService.createPayment(paymentData);
+            if (response?.success !== true) {
+                throw new Error(response?.message || t(
+                    'checkoutModal.cashError',
+                    'Failed to process cash payment'
+                ));
             }
 
-            if (isSuccess) {
-                if (orderId) {
-                    await posService.updateOrderStatus({ id: orderId, Order_Status: 'Served' }).catch(() => {});
-                }
-                toast.success(t('checkoutModal.cashSuccess', 'Cash payment recorded successfully!'));
-                if (onPaymentSuccess) {
-                    onPaymentSuccess({
-                        paymentMethod: 'Cash',
-                        tenderedAmount: Number(tenderedAmount),
-                        changeDue: changeDue,
-                        orderTotal: normalizedOrderTotal
-                    });
-                }
-            } else {
-                toast.error(responseMsg || t('checkoutModal.cashError', 'Failed to process cash payment'));
-            }
+            toast.success(t('checkoutModal.cashSuccess', 'Cash payment recorded successfully!'));
+            onPaymentSuccess?.({
+                paymentMethod: 'Cash',
+                tenderedAmount: Number(tenderedAmount),
+                changeDue,
+                orderTotal: normalizedOrderTotal
+            });
         } catch (err) {
             toast.error(err?.response?.data?.message || err?.message || t('checkoutModal.cashError', 'Failed to record cash payment'));
         } finally {
@@ -1114,6 +1152,16 @@ export default function PosCheckoutModal({
                                 'Stripe, card, mobile money, and single cash payment are unavailable while the split is active. Select Cash > Split payment below to review shares. Confirm a cash share only after receiving the cash. The current split API cannot complete non-cash shares.'
                             )}
                         </p>
+                        <button
+                            type="button"
+                            onClick={() => splitSettlementSectionRef.current?.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'start'
+                            })}
+                            className="mt-2 text-xs font-semibold underline"
+                        >
+                            {t('checkoutModal.viewSplitShares', 'View cash shares')}
+                        </button>
                     </div>
                 )}
 
@@ -1311,7 +1359,11 @@ export default function PosCheckoutModal({
                     </button>
                     <button
                         type="button"
-                        disabled={isApplyingDiscount || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                        disabled={!isEmployee || isApplyingDiscount || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                        title={!isEmployee ? t(
+                            'checkoutModal.cardEmployeeOnly',
+                            'Card terminal payments are available to employee accounts only.'
+                        ) : undefined}
                         onClick={() => { setSelectedTab('card'); handleResetCardAttempt(); }}
                         className={`py-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             selectedTab === 'card'
@@ -1445,6 +1497,31 @@ export default function PosCheckoutModal({
                                                 AwaitingBankConfirmation
                                             </span>
                                         </>
+                                    ) : isTerminalSuccessStatus(terminalStatus) ? (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
+                                                <IoIosClock className="w-8 h-8" />
+                                            </div>
+                                            <h4 className="text-base font-bold text-gray-900">
+                                                {t('checkoutModal.awaitingServerPaymentConfirmation', 'Awaiting server payment confirmation')}
+                                            </h4>
+                                            <p className="text-xs text-gray-600 mt-1">
+                                                {cardVerificationMessage || t(
+                                                    'checkoutModal.cardPaymentPendingConfirmation',
+                                                    'The terminal approved the card, but the server has not confirmed the order payment yet.'
+                                                )}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setCardVerificationMessage('');
+                                                    setCardOrderVerificationKey((key) => key + 1);
+                                                }}
+                                                className="mt-4 px-4 py-2 bg-purple-900 text-white rounded-xl text-xs font-semibold hover:bg-purple-800 transition-colors"
+                                            >
+                                                {t('checkoutModal.verifyCardPayment', 'Check payment status')}
+                                            </button>
+                                        </>
                                     ) : (
                                         <>
                                             <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-4">
@@ -1490,8 +1567,8 @@ export default function PosCheckoutModal({
                                                 className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500 font-poppins"
                                             >
                                                 {posTerminals.map((term) => (
-                                                    <option key={term.MyDevices_id || term.My_devices_id || term._id || term.id || term.Serial_Number} value={term.Serial_Number}>
-                                                        {term.Name || term.device_name || 'Counter Terminal'} ({term.Serial_Number})
+                                                    <option key={term.MyDevices_id || term.My_devices_id || term._id || term.id || getTerminalSerial(term)} value={getTerminalSerial(term)}>
+                                                        {term.Name || term.device_name || 'Counter Terminal'} ({getTerminalSerial(term)})
                                                     </option>
                                                 ))}
                                             </select>
@@ -1507,7 +1584,7 @@ export default function PosCheckoutModal({
                                         <div className="flex justify-between">
                                             <span>{t('checkoutModal.acquirer', 'Acquiring Account')}:</span>
                                             <span className="font-semibold text-gray-900">
-                                                {activeCardConfig?.display_name || 'Bank Card Acquirer'} ({activeCardConfig?.merchant_account_id || 'ACQ-MERCHANT-001'})
+                                                {activeCardConfig?.display_name || 'Bank Card Acquirer'} ({activeCardConfig?.merchant_account_id || activeCardConfig?.account_id || t('checkoutModal.accountNotConfigured', 'Not configured')})
                                             </span>
                                         </div>
                                         <div className="flex justify-between">
@@ -1768,7 +1845,7 @@ export default function PosCheckoutModal({
                                         </div>
                                     )}
                                     {hasSplitPlan ? (
-                                        <div className="space-y-3">
+                                        <div ref={splitSettlementSectionRef} className="space-y-3">
                                             <div className="flex items-center justify-between rounded-xl border border-amber-100 bg-amber-50 p-3">
                                                 <div>
                                                     <p className="text-sm font-semibold text-gray-900">
@@ -1930,19 +2007,9 @@ export default function PosCheckoutModal({
                                                     <label className="mb-1 block text-xs font-semibold text-gray-700">
                                                         {t('checkoutModal.paymentTender', 'Tender')}
                                                     </label>
-                                                    <select
-                                                        value={payment.payment_method}
-                                                        disabled={isCreatingSplitPlan}
-                                                        onChange={(event) => updateSplitPayments((current) => current.map((item, itemIndex) => (
-                                                            itemIndex === index ? { ...item, payment_method: event.target.value } : item
-                                                        )))}
-                                                        className="w-full rounded-xl border border-gray-300 bg-white px-2 py-2.5 text-sm"
-                                                    >
-                                                        <option value="Cash">{t('checkoutModal.tenderCash', 'Cash')}</option>
-                                                        <option value="Stripe">{t('checkoutModal.tenderStripe', 'Stripe')}</option>
-                                                        <option value="Bank_Card">{t('checkoutModal.tenderCard', 'Bank card')}</option>
-                                                        <option value="Mobile_Money">{t('checkoutModal.tenderMobileMoney', 'Mobile Money')}</option>
-                                                    </select>
+                                                    <div className="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+                                                        {t('checkoutModal.tenderCash', 'Cash')}
+                                                    </div>
                                                 </div>
                                                 <button
                                                     type="button"

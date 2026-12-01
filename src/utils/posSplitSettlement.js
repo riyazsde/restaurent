@@ -1,4 +1,4 @@
-const PAYMENT_METHODS = new Set(['Cash', 'Stripe', 'Bank_Card', 'Mobile_Money']);
+const PAYMENT_METHODS = new Set(['Cash']);
 
 const getItemQuantity = (item) => Number(
     item?.item_Quentry ?? item?.quantity ?? item?.Quantity ?? 1
@@ -85,6 +85,10 @@ export const buildSplitSettlementPayload = ({ mode, payers, idempotencyKey }) =>
         return normalized;
     })
 });
+
+export const hasSplitSettlement = (settlement) => (
+    Array.isArray(settlement?.payments) && settlement.payments.length > 0
+);
 
 export const isSplitSettlementPaid = (settlement) => (
     String(settlement?.payment_status ?? '').toLowerCase() === 'success'

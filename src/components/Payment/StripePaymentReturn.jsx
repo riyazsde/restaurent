@@ -83,7 +83,11 @@ const StripePaymentReturn = () => {
         handleReturnAction();
     }, [handleReturnAction, isAuthLoading]);
 
-    const returnToPos = () => navigate(userRole === 'Employee' ? '/employee/quick-order' : '/dashboard/pos');
+    const returnToPos = () => navigate(
+        String(userRole || '').trim().toLowerCase() === 'employee'
+            ? '/employee/quick-order'
+            : '/dashboard/pos'
+    );
     const canRetry = ['pending', 'error'].includes(state);
 
     return (

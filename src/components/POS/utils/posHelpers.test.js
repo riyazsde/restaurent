@@ -144,7 +144,7 @@ describe('POS bill and checkout amounts', () => {
         ]);
     });
 
-    test('sends the same selected-item prices and tax used by the bill total', () => {
+    test('sends menu item identifiers without client-calculated prices or totals', () => {
         const taxBreakdown = [{
             id: 'tax-5',
             title: 'Demo Tax',
@@ -163,24 +163,22 @@ describe('POS bill and checkout amounts', () => {
         });
 
         expect(payload.items[0]).toMatchObject({
-            item_price: 10.25,
-            variant_price: 1.5,
-            addon_price: 0.75,
-            unit_price: 12.5,
-            line_total: 25,
             item_name_snapshot: 'Chocolate Brownie',
             item_Quentry: 2
         });
-        expect(payload.SubTotal).toBe(25);
-        expect(payload.Tax).toBe(2.5);
-        expect(payload.Tax_Breakdown).toBe(taxBreakdown);
-        expect(payload.Total).toBe(27.5);
-        expect(payload.Grand_Total).toBe(27.5);
-        expect(payload.total_amount).toBe(27.5);
-        expect(
-            (payload.items[0].item_price + payload.items[0].variant_price + payload.items[0].addon_price) *
-            payload.items[0].item_Quentry + payload.Tax
-        ).toBe(27.5);
+        expect(payload.items[0]).not.toHaveProperty('item_price');
+        expect(payload.items[0]).not.toHaveProperty('variant_price');
+        expect(payload.items[0]).not.toHaveProperty('addon_price');
+        expect(payload.items[0]).not.toHaveProperty('line_total');
+        expect(payload).toMatchObject({
+            Tax: 0,
+            Order_Status: 'Preparing',
+            payment_status: 'Pending'
+        });
+        expect(payload).not.toHaveProperty('SubTotal');
+        expect(payload).not.toHaveProperty('Total');
+        expect(payload).not.toHaveProperty('Grand_Total');
+        expect(payload).not.toHaveProperty('total_amount');
     });
 
     test('builds a walk-in dine-in order without requiring customer or table data', () => {
@@ -242,17 +240,13 @@ describe('POS bill and checkout amounts', () => {
         });
 
         expect(orderPayload.items[0]).toMatchObject({
-            item_price: 3000,
-            addon_price: 3000,
-            unit_price: 6000,
-            line_total: 6000
+            item_id: 25,
+            item_Quentry: 1
         });
         expect(orderPayload).toMatchObject({
-            SubTotal: 6000,
-            Tax: 300,
-            Total: 6300,
-            Grand_Total: 6300,
-            total_amount: 6300
+            Tax: 0,
+            Order_Status: 'Preparing',
+            payment_status: 'Pending'
         });
     });
 
@@ -293,7 +287,7 @@ describe('POS bill and checkout amounts', () => {
         });
     });
 
-    test('rounds each line and the saved order total to the configured currency precision', () => {
+    test('rounds the client-side cart preview without sending those totals with the order', () => {
         const fractionalCart = [{
             item_id: 18,
             item_Quentry: 2,
@@ -316,13 +310,13 @@ describe('POS bill and checkout amounts', () => {
         });
 
         expect(payload).toMatchObject({
-            SubTotal: 20,
-            Tax: 2,
-            Total: 22,
-            Grand_Total: 22,
-            total_amount: 22,
-            items: [{ unit_price: 10, line_total: 20 }]
+            Tax: 0,
+            payment_status: 'Pending',
+            items: [{ item_id: 18, item_Quentry: 2 }]
         });
+        expect(payload).not.toHaveProperty('Total');
+        expect(payload.items[0]).not.toHaveProperty('unit_price');
+        expect(payload.items[0]).not.toHaveProperty('line_total');
     });
 
     test('rounds whole-currency tax once from the configured cart-wide rate', () => {
@@ -379,15 +373,13 @@ describe('POS bill and checkout amounts', () => {
             taxAmount: 325
         });
         expect(payload.items[0]).toMatchObject({
-            item_Variants_id: 19,
-            variant_price: 0,
-            unit_price: 3250,
-            line_total: 3250
+            item_Variants_id: 19
         });
-        expect(payload.Total).toBe(3575);
+        expect(payload.items[0]).not.toHaveProperty('variant_price');
+        expect(payload).not.toHaveProperty('Total');
     });
 
-    test('builds the Fresh Lime QA order total using monetary tax and a zero-price variant', () => {
+    test('builds the Fresh Lime order without client-calculated totals or prices', () => {
         const payload = buildPosOrderPayload({
             cartItems: [{
                 item_id: 101,
@@ -406,15 +398,17 @@ describe('POS bill and checkout amounts', () => {
 
         expect(payload).toMatchObject({
             Dining_Option: 'Take away',
-            Tax: 325,
-            Total: 6825,
+            Tax: 0,
+            Order_Status: 'Preparing',
+            payment_status: 'Pending',
             items: [{
                 item_id: 101,
                 item_Quentry: 1,
-                item_Variants_id: 12,
-                unit_price: 6500,
-                line_total: 6500
+                item_Variants_id: 12
             }]
         });
+        expect(payload).not.toHaveProperty('Total');
+        expect(payload.items[0]).not.toHaveProperty('unit_price');
+        expect(payload.items[0]).not.toHaveProperty('line_total');
     });
 });

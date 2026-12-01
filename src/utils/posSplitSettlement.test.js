@@ -1,5 +1,6 @@
 import {
     buildSplitSettlementPayload,
+    hasSplitSettlement,
     isSplitSettlementPaid,
     validateSplitSettlement
 } from './posSplitSettlement';
@@ -41,7 +42,7 @@ describe('split settlement requests', () => {
         })).toBe('totalMismatch');
     });
 
-    it('requires every ordered quantity to be allocated once and omits zero allocations', () => {
+    it('rejects non-cash split payers and requires every ordered quantity to be allocated once', () => {
         const payers = [
             { payer: 'Alice', payment_method: 'Cash', allocations: { 0: '1' } },
             { payer: 'Bob', payment_method: 'Mobile_Money', allocations: { 1: '2' } }
@@ -53,28 +54,38 @@ describe('split settlement requests', () => {
             payers,
             orderTotal: 4988,
             orderItems
+        })).toBe('invalidPayer');
+        const cashPayers = [
+            payers[0],
+            { ...payers[1], payment_method: 'Cash' }
+        ];
+        expect(validateSplitSettlement({
+            mode: 'items',
+            payers: cashPayers,
+            orderTotal: 4988,
+            orderItems
         })).toBeNull();
         expect(buildSplitSettlementPayload({
             mode: 'items',
-            payers,
+            payers: cashPayers,
             idempotencyKey: 'items-v1'
         })).toEqual({
             mode: 'items',
             idempotency_key: 'items-v1',
             payers: [
                 { payer: 'Alice', payment_method: 'Cash', items: [{ line_index: 0, quantity: 1 }] },
-                { payer: 'Bob', payment_method: 'Mobile_Money', items: [{ line_index: 1, quantity: 2 }] }
+                { payer: 'Bob', payment_method: 'Cash', items: [{ line_index: 1, quantity: 2 }] }
             ]
         });
         expect(validateSplitSettlement({
             mode: 'items',
-            payers: [{ ...payers[0], allocations: { 0: 2 } }, payers[1]],
+            payers: [{ ...cashPayers[0], allocations: { 0: 2 } }, cashPayers[1]],
             orderTotal: 4988,
             orderItems
         })).toBe('invalidAllocation');
         expect(validateSplitSettlement({
             mode: 'items',
-            payers: [{ ...payers[0], allocations: { 0: 1, 2: 1 } }, payers[1]],
+            payers: [{ ...cashPayers[0], allocations: { 0: 1, 2: 1 } }, cashPayers[1]],
             orderTotal: 4988,
             orderItems
         })).toBe('invalidAllocation');
@@ -89,5 +100,11 @@ describe('split settlement requests', () => {
             payment_status: 'Pending',
             payments: [{ payment_status: 'Paid' }, { payment_status: 'Pending' }]
         })).toBe(false);
+    });
+
+    it('does not treat an empty payments list as an active split settlement', () => {
+        expect(hasSplitSettlement({ payments: [] })).toBe(false);
+        expect(hasSplitSettlement({})).toBe(false);
+        expect(hasSplitSettlement({ payments: [{ payer: 'Alice', payment_method: 'Cash' }] })).toBe(true);
     });
 });
