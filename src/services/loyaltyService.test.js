@@ -129,13 +129,17 @@ describe('loyalty tier persistence validation', () => {
         });
 
         expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))[0].tier).toBe('Gold Plus');
-        expect(api.put).toHaveBeenCalledWith('/restaurant/loyalty/tiers/update', expect.objectContaining({
-            id: 42,
-            tier: 'Gold Plus'
-        }));
+        expect(api.put).toHaveBeenCalledWith('/restaurant/loyalty/tiers/42', {
+            tier: 'Gold Plus',
+            emoji: '',
+            threshold: 600,
+            multiplier: '1.75X',
+            benefits: '',
+            status: true
+        });
         await loyaltyService.deleteTier(42);
         expect(JSON.parse(localStorage.getItem('loyalty_tiers_data'))).toEqual([]);
-        expect(api.delete).toHaveBeenCalledWith('/restaurant/loyalty/tiers/delete/42');
+        expect(api.delete).toHaveBeenCalledWith('/restaurant/loyalty/tiers/42');
     });
 
     it('keeps the cached tier when the server rejects a delete', async () => {

@@ -41,7 +41,6 @@ import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
 import { buildCustomerPayload } from '../../utils/customerPayload';
 import InvoiceViewModal from '../Invoice/InvoiceViewModal';
-import { getCurrencyFractionDigits } from '../../utils/currencyUtils';
 import {
     buildGeneratedPosInvoicePreview,
     getDefaultDiningOption
@@ -68,32 +67,6 @@ const SLOT_TYPE_LABELS = {
     morning: 'Morning',
     lunch: 'Lunch',
     dinner: 'Dinner',
-};
-
-const TaxCalculationNote = ({ taxSetup, taxableBasis, currency, t }) => {
-    const isInclusive = String(taxSetup.type || '').trim().toLowerCase() === 'inclusive';
-    return (
-        <div className="mt-1 text-[10px] leading-relaxed text-gray-500">
-            <p>
-                {t(isInclusive ? 'taxBasisInclusive' : 'taxBasisExclusive', {
-                    amount: formatCurrency(taxableBasis, currency),
-                    defaultValue: isInclusive
-                        ? 'Taxable basis (excluding included tax): {{amount}}'
-                        : 'Taxable basis (before tax): {{amount}}'
-                })}
-            </p>
-            <p>{t(
-                'taxDiscountTreatment',
-                'An applied discount is calculated by the server from the order subtotal and tax. Item-limited coupons use eligible items, and the server handles tax allocation and rounding.'
-            )}</p>
-            <p>
-                {t('taxRounding', {
-                    digits: getCurrencyFractionDigits(currency),
-                    defaultValue: 'Tax rounded to {{digits}} decimal places.'
-                })}
-            </p>
-        </div>
-    );
 };
 
 const TaxBreakdownDisplay = ({ breakdown, amount, rate, currency, t }) => {
@@ -126,21 +99,9 @@ const TaxBreakdownDisplay = ({ breakdown, amount, rate, currency, t }) => {
                             <span className="text-gray-600">{label}:</span>
                             <span className="font-medium">{formatCurrency(tax.taxAmount, currency)}</span>
                         </div>
-                        <TaxCalculationNote
-                            taxSetup={tax}
-                            taxableBasis={tax.taxableBasis}
-                            currency={currency}
-                            t={t}
-                        />
                     </div>
                 );
             })}
-            <p className="text-[10px] leading-relaxed text-gray-500">
-                {t(
-                    'taxItemRule',
-                    'Items use their assigned active tax. An unassigned item uses the only active tax; if multiple taxes are active, assign one to each item.'
-                )}
-            </p>
         </div>
     );
 };
@@ -273,6 +234,7 @@ const SlotPicker = ({
 /* Main component                                                     */
 /* ------------------------------------------------------------------ */
 const RightPanelAll = ({
+    orderResetKey,
     selectedDining,
     onDiningTypeSelect,
     onDropdownToggle,
@@ -372,6 +334,37 @@ const RightPanelAll = ({
     const selectedSlot = selectedSlotProp === undefined ? localSelectedSlot : selectedSlotProp;
     const setSelectedSlot = setSelectedSlotProp || setLocalSelectedSlot;
     /* ---------------------------------------------------- */
+
+    useEffect(() => {
+        if (orderResetKey === undefined) return;
+
+        setShowBillModal(false);
+        setInvoicePreview(null);
+        setShowDeleteModal(false);
+        setDeleteItemIndex(null);
+        setIsDropdownOpen(false);
+        setIsTableDropdownOpen(false);
+        setShowPaymentModal(false);
+        setSelectedPaymentMethod(null);
+        setCreatedOrderId(null);
+        createdOrderSignatureRef.current = null;
+        createdOrderPayloadRef.current = null;
+        generatedInvoicesRef.current.clear();
+        setOrderTotal(0);
+        setCreatedOrderTotals(null);
+        setShowReceiptModal(false);
+        setPaymentReceipt(null);
+        setSelectedCustomer(null);
+        setSelectedTable(null);
+        setLocalSelectedSlot(null);
+        setBillNote('');
+        setNote('');
+        setSelectedNoteItemIndex(null);
+        setNoteTarget('item');
+        setIsModalOpen1(false);
+        setShowNewCustomerModal(false);
+        setEditingCustomer(null);
+    }, [orderResetKey]);
 
     useEffect(() => {
         if (remotePaymentOptions && remotePaymentOptions.length > 0) {

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus, QrCode, FileText, Armchair, LayoutGrid, Search, AlertCircle, RefreshCw } from 'lucide-react';
@@ -19,6 +19,7 @@ import { useSearchStore } from '../../store/searchStore';
 import RightPanelAll from './RightPanelAll';
 import SegmentedTab from '../common/SegmentedTab';
 import GradientOutlineButton from '../common/GradientOutlineButton';
+import ConfirmDialog from '../common/ConfirmDialog';
 import QRMenuOrdersModal from './modals/QRMenuOrdersModal';
 import NotesListModal from './modals/NotesListModal';
 
@@ -29,6 +30,23 @@ const POS = () => {
     const categoryScrollRef = useRef(null);
     useDragScroll(categoryScrollRef);
     const { searchQuery, setSearchQuery, setSearchPlaceholder } = useSearchStore();
+    const [isNewOrderConfirmationOpen, setIsNewOrderConfirmationOpen] = useState(false);
+    const [orderResetKey, setOrderResetKey] = useState(0);
+
+    const resetForNewOrder = () => {
+        pos.resetPOS();
+        setSearchQuery('');
+        setOrderResetKey((currentKey) => currentKey + 1);
+        setIsNewOrderConfirmationOpen(false);
+    };
+
+    const startNewOrder = () => {
+        if (pos.cartItems.length > 0) {
+            setIsNewOrderConfirmationOpen(true);
+            return;
+        }
+        resetForNewOrder();
+    };
 
     useEffect(() => {
         setSearchPlaceholder(t('searchDishes', 'Search Dishes'));
@@ -115,10 +133,10 @@ const POS = () => {
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <GradientOutlineButton
                         variant="solid"
-                        onClick={() => navigate('/dashboard/menuitems/create', { state: { from: '/dashboard/pos' } })}
+                        onClick={startNewOrder}
                         icon={<Plus className="w-4 h-4 stroke-[2.5]" />}
                     >
-                        {t('new', 'New')}
+                        {t('newOrder', 'New order')}
                     </GradientOutlineButton>
 
                     <GradientOutlineButton
@@ -281,7 +299,7 @@ const POS = () => {
                                         onClick={() => navigate('/dashboard/menuitems/create', { state: { from: '/dashboard/pos' } })}
                                         className="mt-5 rounded-lg bg-purple-800 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-900"
                                     >
-                                        {t('addMenuItem', 'Add menu item')}
+                                        {t('addMenuItem', 'Add item to menu')}
                                     </button>
                                 </div>
                             ) : pos.filteredItems.length === 0 ? (
@@ -403,6 +421,7 @@ const POS = () => {
                 {/* Right Panel */}
                 <div className="lg:col-span-1">
                     <RightPanelAll
+                        orderResetKey={orderResetKey}
                         selectedDining={pos.selectedDining}
                         onDiningTypeSelect={pos.setSelectedDining}
                         onDropdownToggle={pos.handleDropdownToggle}
@@ -628,6 +647,16 @@ const POS = () => {
                 isOpen={pos.isNotesListOpen}
                 onClose={() => pos.setIsNotesListOpen(false)}
                 activeTableId={pos.selectedTable?.table_id?.Table_id || pos.selectedTable?.table_number || ''}
+            />
+
+            <ConfirmDialog
+                isOpen={isNewOrderConfirmationOpen}
+                onClose={() => setIsNewOrderConfirmationOpen(false)}
+                onConfirm={resetForNewOrder}
+                title={t('newOrderConfirmationTitle', 'Start a new order?')}
+                subtitle={t('newOrderConfirmationMessage', 'This will clear the current cart and its unsaved items.')}
+                cancelText={t('keepCurrentOrder', 'Keep current order')}
+                confirmText={t('discardAndStartNewOrder', 'Discard and start new order')}
             />
         </div>
     );

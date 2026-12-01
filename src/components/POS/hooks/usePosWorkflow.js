@@ -607,6 +607,8 @@ export const usePosWorkflow = () => {
         setCartItems([]);
         setSelectedDining(null);
         setSelectedCustomer(null);
+        setCustomerSearchTerm('');
+        setShowCustomerDropdown(false);
         setDiningOption(null);
         setSelectedTable(null);
         setSelectedFloor(null);
@@ -615,6 +617,9 @@ export const usePosWorkflow = () => {
         setSelectedCategoryId(null);
         setItemSearchTerm('');
         setShowTableSelection(false);
+        setShowBoxes(false);
+        setShowBoxes3(false);
+        setDropdownOpen(false);
     };
 
     const handleDropdownToggle = (isOpen) => {

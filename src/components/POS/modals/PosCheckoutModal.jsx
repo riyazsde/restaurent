@@ -487,6 +487,7 @@ export default function PosCheckoutModal({
     useEffect(() => {
         splitIdempotencyKeyRef.current = null;
         completedSplitOrderRef.current = null;
+        setSelectedTab('stripe');
         setCashMode('single');
         setSplitMode('equal');
         setSplitPayments([
@@ -496,6 +497,7 @@ export default function PosCheckoutModal({
         setSplitOrderTotal(null);
         setSplitOrder(null);
         setSplitSettlement(null);
+        setDiscountMode('coupon');
         setCouponCode('');
         setManualDiscount('');
         setManualDiscountReason('');
@@ -1101,6 +1103,20 @@ export default function PosCheckoutModal({
                     </div>
                 )}
 
+                {hasSplitPlan && (
+                    <div className="mx-5 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+                        <p className="font-semibold">
+                            {t('checkoutModal.activeSplitPaymentTitle', 'This order already has an active split payment.')}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed">
+                            {t(
+                                'checkoutModal.activeSplitPaymentInstructions',
+                                'Stripe, card, mobile money, and single cash payment are unavailable while the split is active. Select Cash > Split payment below to review shares. Confirm a cash share only after receiving the cash. The current split API cannot complete non-cash shares.'
+                            )}
+                        </p>
+                    </div>
+                )}
+
                 <details open className="border-b border-gray-200 bg-white px-5 py-3">
                     <summary className="cursor-pointer list-none text-sm font-semibold text-gray-900">
                         <span className="flex items-center justify-between gap-3">
@@ -1111,13 +1127,17 @@ export default function PosCheckoutModal({
                         </span>
                     </summary>
                     <div className="mt-3 space-y-3">
-                        <p className="text-xs leading-relaxed text-gray-600">
-                            {t(
-                                'checkoutModal.discountCalculationInfo',
-                                'The server validates eligibility and calculates the discount from the saved order subtotal and tax. Item-limited coupons use eligible items; tax allocation and rounding are handled by the server.'
-                            )}
-                        </p>
+                        {!hasSplitPlan && (
+                            <p className="text-xs leading-relaxed text-gray-600">
+                                {t(
+                                    'checkoutModal.discountCalculationInfo',
+                                    'The server validates eligibility and calculates the discount from the saved order subtotal and tax. Item-limited coupons use eligible items; tax allocation and rounding are handled by the server.'
+                                )}
+                            </p>
+                        )}
 
+                        {!hasSplitPlan && (
+                        <>
                         <div className="flex gap-2">
                             <button
                                 type="button"
@@ -1198,6 +1218,8 @@ export default function PosCheckoutModal({
                                     : t('checkoutModal.applyDiscount', 'Apply discount')}
                             </button>
                         </form>
+                        </>
+                        )}
 
                         {discountError && (
                             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert">
@@ -1207,8 +1229,8 @@ export default function PosCheckoutModal({
                         {hasSplitPlan && (
                             <p className="text-xs text-amber-800" role="status">
                                 {t(
-                                    'checkoutModal.discountBlockedBySplit',
-                                    'A discount cannot be applied after a split settlement has been created.'
+                                    'checkoutModal.discountLockedBySplit',
+                                    'Discounts cannot be changed while this split payment is active.'
                                 )}
                             </p>
                         )}

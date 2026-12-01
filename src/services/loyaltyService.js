@@ -1,5 +1,5 @@
 import api from '../api/api';
-import { validateLoyaltyTierValues } from '../utils/loyaltyTierValidation';
+import { parseTierAmount, validateLoyaltyTierValues } from '../utils/loyaltyTierValidation';
 
 const TIERS_STORAGE_KEY = 'loyalty_tiers_data';
 const HAPPY_HOUR_STORAGE_KEY = 'loyalty_happy_hour_data';
@@ -160,9 +160,17 @@ class LoyaltyService {
             id,
             emoji: data.emoji || this.getEmojiForTier(data.tier)
         } : t);
+        const apiTier = {
+            tier: data.tier,
+            emoji: data.emoji ?? '',
+            threshold: parseTierAmount(data.threshold, 'threshold'),
+            multiplier: data.multiplier,
+            benefits: data.benefits ?? '',
+            status: data.status !== undefined ? Boolean(data.status) : true
+        };
 
         try {
-            await api.put('/restaurant/loyalty/tiers/update', data);
+            await api.put(`/restaurant/loyalty/tiers/${id}`, apiTier);
         } catch (error) {
             if (error.response) throw error;
         }
@@ -175,7 +183,7 @@ class LoyaltyService {
         if (targetId === undefined || targetId === null) throw new Error('A loyalty tier ID is required.');
 
         try {
-            await api.delete(`/restaurant/loyalty/tiers/delete/${targetId}`);
+            await api.delete(`/restaurant/loyalty/tiers/${targetId}`);
         } catch (error) {
             if (error.response) throw error;
         }
