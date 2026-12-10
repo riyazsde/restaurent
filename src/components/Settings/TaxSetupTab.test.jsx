@@ -52,8 +52,16 @@ describe('TaxSetupTab accessibility', () => {
     it('does not show sample taxes when the authenticated tax list is empty', () => {
         render(<TaxSetupTab />);
 
-        expect(screen.getByText('No tax setup available. Click "+ New" to add one.')).toBeInTheDocument();
+        expect(screen.getByText('No tax data found. Add a tax to get started.')).toBeInTheDocument();
         expect(screen.queryByText('Gst')).not.toBeInTheDocument();
+    });
+
+    it('opens the tax form from the empty-state Add Tax action', () => {
+        render(<TaxSetupTab />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add Tax' }));
+
+        expect(screen.getByRole('dialog', { name: 'New Tax Setup' })).toBeInTheDocument();
     });
 
     it('renders all tax records returned for the signed-in restaurant', () => {
@@ -76,11 +84,14 @@ describe('TaxSetupTab accessibility', () => {
         expect(screen.getByText('Local')).toBeInTheDocument();
     });
 
-    it('shows a fetch error instead of presenting an empty list as valid data', () => {
+    it('keeps fetch errors visible and lets the user open the tax form', () => {
         useTaxSetup.mockReturnValue({ data: [], isLoading: false, isError: true });
 
         render(<TaxSetupTab />);
 
         expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch tax data');
+        fireEvent.click(screen.getByRole('button', { name: 'Add Tax' }));
+
+        expect(screen.getByRole('dialog', { name: 'New Tax Setup' })).toBeInTheDocument();
     });
 });

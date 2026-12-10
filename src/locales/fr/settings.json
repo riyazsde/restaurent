@@ -304,7 +304,8 @@
       "serviceCharge": "Frais de service",
       "action": "Action"
     },
-    "noTaxData": "Aucune configuration de taxe disponible. Cliquez sur \"+ Nouveau\" pour en ajouter une.",
+    "noTaxData": "Aucune donnée de taxe trouvée. Ajoutez une taxe pour commencer.",
+    "addTax": "Ajouter une taxe",
     "newTax": "Nouvelle taxe",
     "editTax": "Modifier la taxe",
     "deleteTax": "Supprimer la taxe",

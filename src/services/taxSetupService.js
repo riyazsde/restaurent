@@ -8,6 +8,9 @@ class TaxSetupService {
       const response = await api.get(API_ENDPOINTS.TAX_SETUP_GET_BY_AUTH);
       return response.data;
     } catch (error) {
+      if (error.response?.status === 404) {
+        return { success: true, data: [] };
+      }
       throw this.handleError(error);
     }
   }

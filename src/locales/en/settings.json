@@ -314,7 +314,8 @@
       "serviceCharge": "Service Charge",
       "action": "Action"
     },
-    "noTaxData": "No tax setup available. Click \"+ New\" to add one.",
+    "noTaxData": "No tax data found. Add a tax to get started.",
+    "addTax": "Add Tax",
     "newTax": "New Tax",
     "editTax": "Edit Tax",
     "deleteTax": "Delete Tax",

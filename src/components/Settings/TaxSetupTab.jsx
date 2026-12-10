@@ -232,6 +232,11 @@ const TaxSetupTab = () => {
         });
     };
 
+    const openNewTaxModal = (opener) => {
+        taxDialogOpenerRef.current = opener;
+        setShowNewModal(true);
+    };
+
     if (isLoading) {
         return <SettingsTableSkeleton />;
     }
@@ -247,10 +252,7 @@ const TaxSetupTab = () => {
                 </h1>
                 <button
                     type="button"
-                    onClick={(event) => {
-                        taxDialogOpenerRef.current = event.currentTarget;
-                        setShowNewModal(true);
-                    }}
+                    onClick={(event) => openNewTaxModal(event.currentTarget)}
                     className="flex items-center justify-center px-4 py-1.5 rounded-lg border border-[#A855F7] bg-white text-black font-semibold text-sm hover:bg-purple-50 transition-colors shadow-2xs cursor-pointer"
                 >
                     <span>+ {(t('common.new', 'New') || 'New').replace(/^\+\s*/, '')}</span>
@@ -342,13 +344,29 @@ const TaxSetupTab = () => {
                         {isError ? (
                             <tr>
                                 <td colSpan="5" role="alert" className="px-4 py-6 text-center text-red-700">
-                                    {t('taxSetup.fetchError', 'Failed to fetch tax data')}
+                                    <p>{t('taxSetup.fetchError', 'Failed to fetch tax data')}</p>
+                                    <button
+                                        type="button"
+                                        onClick={(event) => openNewTaxModal(event.currentTarget)}
+                                        className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#A855F7] px-4 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-50"
+                                    >
+                                        <Plus aria-hidden="true" size={16} />
+                                        {t('taxSetup.addTax', 'Add Tax')}
+                                    </button>
                                 </td>
                             </tr>
                         ) : displayedTaxes.length === 0 ? (
                             <tr>
                                 <td colSpan="5" className="px-4 py-6 text-center text-gray-500">
-                                    {t('taxSetup.noTaxData', 'No tax setup available. Click "+ New" to add one.')}
+                                    <p>{t('taxSetup.noTaxData', 'No tax data found. Add a tax to get started.')}</p>
+                                    <button
+                                        type="button"
+                                        onClick={(event) => openNewTaxModal(event.currentTarget)}
+                                        className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#A855F7] px-4 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-50"
+                                    >
+                                        <Plus aria-hidden="true" size={16} />
+                                        {t('taxSetup.addTax', 'Add Tax')}
+                                    </button>
                                 </td>
                             </tr>
                         ) : displayedTaxes.map((item, index) => (
