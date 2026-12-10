@@ -10,6 +10,7 @@ import useAuthStore from './store/authStore';
 import Register from './components/Register'
 import Signin from './components/Signin'
 import LandingPage from './components/LandingPage'
+import PublicInfoPage from './components/PublicInfoPage'
 import Forget from './components/Forget/Forget'
 import VerifyOtp from './components/Forget/VerifyOtp'
 import AdminLayout from './components/AdminLayout/AdminLayout'
@@ -91,6 +92,11 @@ const App = () => {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/features" element={<PublicInfoPage />} />
+        <Route path="/subscriptions" element={<PublicInfoPage />} />
+        <Route path="/contact-us" element={<PublicInfoPage />} />
+        <Route path="/how-it-works" element={<PublicInfoPage />} />
+        <Route path="/about-us" element={<PublicInfoPage />} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
         <Route path="/signin" element={<PublicRoute><Signin /></PublicRoute>} />
         <Route path="/forget" element={<PublicRoute><Forget /></PublicRoute>} />

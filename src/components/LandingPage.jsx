@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle, Zap, Users, Play, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { features } from '../core/data';
@@ -7,37 +7,39 @@ import { ModalFactory } from './factories/ModalFactory';
 import { useQuery } from '@tanstack/react-query';
 import { planApi } from '../api/plan.api';
 import { websiteApi } from '../api/website.api';
-import logo from './assets/LOGOPlande.svg';
 import useAuthStore from '../store/authStore';
-import useLanguageStore from '../store/languageStore';
-import { getCookie } from '../utils/cookies';
-import { COOKIE_NAMES } from '../utils/constants';
 import { filterPublicPricingPlans } from '../utils/publicPricingPlans';
+import PublicSiteHeader from './PublicSiteHeader';
+import PublicSiteFooter from './PublicSiteFooter';
 
 const LandingPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation('common');
   const heroRef = useRef(null);
-  const { isAuthenticated, userRole, initAuth } = useAuthStore();
-  const { setLanguageForAuth } = useLanguageStore();
+  const { initAuth } = useAuthStore();
   const testimonialsRef = useRef(null);
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
   useEffect(() => {
     initAuth();
   }, [initAuth]);
   useEffect(() => {
-    if (!location.state?.scrollToSubscriptions) return;
-    document.getElementById('subscriptions')?.scrollIntoView({ behavior: 'smooth' });
+    const sectionIds = {
+      features: 'features',
+      subscriptions: 'subscriptions',
+      howItWorks: 'how-it-works',
+      about: 'about'
+    };
+    const sectionId = location.state?.scrollToSection
+      || (location.state?.scrollToSubscriptions ? 'subscriptions' : null);
+    const targetId = sectionIds[sectionId];
+    if (!targetId) return;
+    document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
     navigate('/', { replace: true, state: null });
   }, [location.state, navigate]);
 
-  const authToken = getCookie(COOKIE_NAMES.AUTH_TOKEN);
-  const isLoggedIn = isAuthenticated || !!authToken;
-
   const [modalState, setModalState] = useState({ isOpen: false, type: null, payload: {} });
   const [activePlan, setActivePlan] = useState('bundle');
-  const [isSubscribed, setIsSubscribed] = useState(false);
   const [isPastHero, setIsPastHero] = useState(false);
   const TESTIMONIAL_COUNT = 3;
   const TESTIMONIAL_SCROLL_STEP = 600;
@@ -190,61 +192,7 @@ const LandingPage = () => {
 
   return (
     <div className="font-sans text-gray-900 bg-white">
-      {/* Navigation */}
-      <nav
-        className="fixed top-4 md:top-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-7xl z-50 flex items-center justify-between px-6 md:px-8 py-2.5 md:py-3 text-white rounded-full border transition-all duration-300"
-        style={{
-          backgroundColor: isPastHero ? 'rgba(11, 13, 20, 0.96)' : 'rgba(255, 255, 255, 0.08)',
-          backdropFilter: isPastHero ? 'blur(20px)' : 'blur(12px)',
-          WebkitBackdropFilter: isPastHero ? 'blur(20px)' : 'blur(12px)',
-          borderColor: isPastHero ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.2)',
-          boxShadow: isPastHero ? '0 12px 40px rgba(0, 0, 0, 0.65)' : '0 4px 20px rgba(0, 0, 0, 0.15)',
-        }}
-      >
-        <div className="flex items-center gap-2 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <img src={logo} alt="Triaxx Logo" className="h-6 md:h-20" />
-        </div>
-        <div className="hidden md:flex items-center gap-8 text-[14px] font-medium">
-          <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="text-white hover:text-white transition-colors cursor-pointer" style={{ color: '#ffffff' }}>Home</button>
-          <button onClick={() => document.getElementById('subscriptions')?.scrollIntoView({ behavior: 'smooth' })} className="text-gray-300 hover:text-white transition-colors cursor-pointer" style={{ color: '#d1d5db' }}>Subscriptions</button>
-          <button onClick={() => openModal('CONTACT')} className="text-gray-300 hover:text-white transition-colors cursor-pointer" style={{ color: '#d1d5db' }}>Contact Us</button>
-          <button onClick={() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' })} className="text-gray-300 hover:text-white transition-colors cursor-pointer" style={{ color: '#d1d5db' }}>About Us</button>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={async () => {
-              if (isLoggedIn) {
-                navigate(userRole === 'Employee' ? '/employee/quick-order' : '/dashboard/home');
-              } else {
-                await setLanguageForAuth('en');
-                navigate('/register');
-              }
-            }}
-            className="relative flex items-center gap-3 transition-all pl-5 md:pl-6 pr-1.5 py-1.5 rounded-full text-[14px] md:text-[15px] font-medium text-white hover:bg-white/10 active:scale-[0.98] group"
-          >
-            {/* Gradient Outline using CSS Mask */}
-            <div
-              className="absolute inset-0 rounded-full p-[1px] bg-gradient-to-r from-[#6409C0] to-[#F0389B] pointer-events-none"
-              style={{ WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' }}
-            ></div>
-
-            <span className="relative z-10 font-semibold text-white tracking-wide" style={{ color: '#ffffff' }}>
-              {isLoggedIn ? 'Login' : 'Register Now'}
-            </span>
-            <div className="relative z-10 w-7 h-7 md:w-8 md:h-8 bg-white rounded-full flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-              <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 md:w-[18px] md:h-[18px]">
-                <defs>
-                  <linearGradient id="purpleRedGradientNav" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#6409C0" />
-                    <stop offset="100%" stopColor="#F0389B" />
-                  </linearGradient>
-                </defs>
-                <path d="M7 17L17 7M7 7h10v10" stroke="url(#purpleRedGradientNav)" />
-              </svg>
-            </div>
-          </button>
-        </div>
-      </nav>
+      <PublicSiteHeader isPastHero={isPastHero} onContact={() => openModal('CONTACT')} />
 
       {/* Hero Section */}
       <section ref={heroRef} className="relative min-h-screen flex items-center pt-24 pb-12 overflow-hidden">
@@ -345,7 +293,7 @@ const LandingPage = () => {
       </section>
 
       {/* How It Works Section */}
-      <section className="py-24 bg-white relative overflow-hidden">
+      <section id="how-it-works" className="py-24 bg-white relative overflow-hidden">
         {/* Soft background blob */}
         <div className="absolute left-[10%] top-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-50/50 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
 
@@ -446,7 +394,7 @@ const LandingPage = () => {
       </section>
 
       {/* Key Features Section */}
-      <section className="py-24">
+      <section id="features" className="py-24">
         <div className="container mx-auto px-6 text-center">
           <h2 className="text-4xl font-bold mb-16">Key Features to grow <span className="text-brand-accent">10X</span></h2>
         </div>
@@ -1033,102 +981,7 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-white pt-16 pb-16">
-        <div className="container mx-auto px-6 max-w-7xl">
-          <div className="border-t border-gray-200 pt-16 flex flex-col lg:flex-row justify-between gap-16 lg:gap-24">
-            {/* Left Side */}
-            <div className="lg:w-[30%] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-3 mb-10">
-                  <svg viewBox="0 0 40 40" className="w-10 h-10 text-[#A2386E]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10 14h20M20 14v12M17 26h6M14 14l-3 3v4h5" />
-                  </svg>
-                  <span className="text-[32px] font-black tracking-widest text-[#A2386E]">TRIAXX</span>
-                </div>
-
-                <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-4">Location</h4>
-                <div className="text-[14px] text-[#4B5563] space-y-5">
-                  <p className="leading-relaxed">
-                    <strong className="text-[#1A1A1A] font-semibold">Corporate Head Office:</strong> 3787 Jerry Dove Drive, Florence,<br />
-                    South city, 29501, South Africa
-                  </p>
-                  <div className="space-y-1">
-                    <p><strong className="text-[#1A1A1A] font-semibold">Phone:</strong> 843-496-7759</p>
-                    <p><strong className="text-[#1A1A1A] font-semibold">Fax:</strong> 02-222264303</p>
-                    <p><strong className="text-[#1A1A1A] font-semibold">Email:</strong> info@mastershub.com</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-20 text-[13px] text-[#A2386E]">
-                ©2025 All rights reserved
-              </div>
-            </div>
-
-            {/* Right Side */}
-            <div className="lg:w-[60%] flex flex-col">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16">
-                <div>
-                  <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-6">Quick Links</h4>
-                  <ul className="space-y-4 text-[14px] text-[#4B5563]">
-                    <li><a href="#" className="hover:text-[#A2386E] transition-colors">Features</a></li>
-                    <li><a href="#" className="hover:text-[#A2386E] transition-colors">Subscription</a></li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => openModal('CONTACT')}
-                        className="hover:text-[#A2386E] transition-colors text-left"
-                      >
-                        Contact Us
-                      </button>
-                    </li>
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-6">Others</h4>
-                  <ul className="space-y-4 text-[14px] text-[#4B5563]">
-                    <li><a href="#" className="hover:text-[#A2386E] transition-colors">How it works</a></li>
-                    <li><a href="#" className="hover:text-[#A2386E] transition-colors">About Us</a></li>
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-6">About us</h4>
-                  {/* Empty column matching screenshot */}
-                </div>
-              </div>
-
-              <div className="mt-16 md:mt-24 max-w-xl">
-                {isSubscribed ? (
-                  <div className="py-4">
-                    <h4 className="text-[24px] md:text-[28px] font-bold text-[#1A1A1A] mb-8 tracking-tight">You have Successfully Subscribed</h4>
-                    <button onClick={() => openModal('CONTACT')} className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3.5 px-8 rounded-lg text-[16px] font-medium shadow-md">
-                      Talk to a POS Expert
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-3">Signup Newsletter & Become Member</h4>
-                    <p className="text-[14px] text-[#4B5563] mb-8 leading-[1.6]">
-                      Sign up for exclusive offers, original stories, Features, events,<br />Early Access and more.
-                    </p>
-                    <div className="flex flex-col gap-6 w-full md:w-4/5">
-                      <input
-                        type="email"
-                        placeholder="E-mail*"
-                        className="w-full bg-transparent border-b-[3px] border-[#1A1A1A] pb-2 text-[15px] text-[#1A1A1A] placeholder-[#1A1A1A] focus:outline-none focus:border-[#A2386E] transition-colors"
-                      />
-                      <button onClick={() => setIsSubscribed(true)} className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3 px-8 rounded-md text-[15px] font-medium w-fit shadow-md">
-                        Sign Me Up
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PublicSiteFooter onContact={() => openModal('CONTACT')} />
 
       <ModalFactory
         type={modalState.type}

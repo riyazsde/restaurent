@@ -587,6 +587,77 @@
     }
   },
     "publicSite": {
+      "navigation": {
+        "label": "Main navigation",
+        "home": "Home",
+        "features": "Features",
+        "subscriptions": "Subscriptions",
+        "contact": "Contact Us",
+        "about": "About Us",
+        "howItWorks": "How it works",
+        "register": "Register Now",
+        "login": "Login"
+      },
+      "footer": {
+        "label": "Footer navigation",
+        "quickLinks": "Quick Links",
+        "others": "Others",
+        "aboutUs": "About us"
+      },
+      "infoPages": {
+        "features": {
+          "title": "Restaurant features, built for daily service",
+          "description": "Explore the tools Triaxx POS brings together to manage orders, inventory and restaurant operations.",
+          "action": "Explore features",
+          "sectionTitle": "Tools your team can use every day",
+          "offlineTitle": "Keep serving when the internet drops",
+          "offlineDescription": "Continue making sales during an internet outage or in areas with unreliable connectivity.",
+          "offlineDetail": "Triaxx POS is designed to keep essential point-of-sale work available offline, then reconnect when service returns.",
+          "inventoryTitle": "Stay in control of your inventory",
+          "inventoryDescription": "Understand stock movement across sales channels and locations, and keep products available where they are needed.",
+          "inventoryItems": [
+            { "title": "Stock management", "description": "Maintain one view of stock across your sales channels." },
+            { "title": "Stock tracking", "description": "Keep an eye on top-performing products and changing stock levels." },
+            { "title": "Demand forecasting", "description": "Make informed decisions about what and when to reorder." },
+            { "title": "Inventory reports", "description": "Review stock levels and monitor incoming products." }
+          ],
+          "loadError": "Some feature information could not be loaded."
+        },
+        "subscriptions": {
+          "title": "Plans designed around your restaurant",
+          "description": "Compare the available Triaxx POS software and software-plus-hardware plans, then choose the setup that suits your team.",
+          "action": "View available plans",
+          "saasOnly": "SaaS Only — no contract",
+          "bundle": "Bundle — 2-year contract",
+          "bestValue": "Best value",
+          "perMonth": "/ month",
+          "getStarted": "Get started",
+          "noPlans": "No plans are currently available for this option.",
+          "loadError": "Plans could not be loaded. Please try again later.",
+          "bundleContract": "Two-year contract. Early termination fees may apply."
+        },
+        "contact": {
+          "title": "Let’s talk about your restaurant",
+          "description": "Our team can answer questions about Triaxx POS and help you find the right next step.",
+          "action": "Contact a POS specialist",
+          "detailsTitle": "Get in touch",
+          "address": "Corporate Head Office: 3787 Jerry Dove Drive, Florence, South city, 29501, South Africa",
+          "phoneLabel": "Phone",
+          "emailLabel": "Email"
+        },
+        "howItWorks": {
+          "title": "A straightforward setup for your team",
+          "description": "Set up your restaurant, add your menu, and start managing everyday work with Triaxx POS.",
+          "action": "See how it works",
+          "stepsTitle": "From setup to service"
+        },
+        "about": {
+          "title": "Built for restaurant and bar teams",
+          "description": "Learn how Triaxx POS brings essential restaurant workflows together in one platform, with tools designed around the way service teams work.",
+          "action": "Meet Triaxx POS",
+          "sectionTitle": "Technology shaped around restaurant work"
+        }
+      },
       "pricing": {
         "bundleLabel": "Bundle",
         "saasLabel": "SaaS plan"

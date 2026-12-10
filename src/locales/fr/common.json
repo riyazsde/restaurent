@@ -587,6 +587,77 @@
     }
   },
     "publicSite": {
+      "navigation": {
+        "label": "Navigation principale",
+        "home": "Accueil",
+        "features": "Fonctionnalités",
+        "subscriptions": "Abonnements",
+        "contact": "Contactez-nous",
+        "about": "À propos",
+        "howItWorks": "Comment ça marche",
+        "register": "S’inscrire",
+        "login": "Connexion"
+      },
+      "footer": {
+        "label": "Navigation de pied de page",
+        "quickLinks": "Liens rapides",
+        "others": "Autres",
+        "aboutUs": "À propos"
+      },
+      "infoPages": {
+        "features": {
+          "title": "Des fonctionnalités pensées pour le service quotidien",
+          "description": "Découvrez les outils Triaxx POS qui réunissent commandes, stocks et opérations du restaurant.",
+          "action": "Découvrir les fonctionnalités",
+          "sectionTitle": "Des outils utiles au quotidien pour votre équipe",
+          "offlineTitle": "Continuez le service en cas de coupure Internet",
+          "offlineDescription": "Continuez à encaisser pendant une panne Internet ou dans les zones où la connexion est instable.",
+          "offlineDetail": "Triaxx POS est conçu pour maintenir les opérations essentielles du point de vente hors ligne, puis se reconnecter lorsque le service revient.",
+          "inventoryTitle": "Gardez le contrôle de vos stocks",
+          "inventoryDescription": "Comprenez les mouvements de stock entre vos canaux de vente et vos établissements afin que les produits soient disponibles au bon endroit.",
+          "inventoryItems": [
+            { "title": "Gestion des stocks", "description": "Consultez les stocks de vos canaux de vente dans une vue unique." },
+            { "title": "Suivi des stocks", "description": "Surveillez les produits les plus vendus et l’évolution des niveaux de stock." },
+            { "title": "Prévision de la demande", "description": "Décidez en connaissance de cause quoi commander et à quel moment." },
+            { "title": "Rapports d’inventaire", "description": "Consultez les niveaux de stock et suivez les produits attendus." }
+          ],
+          "loadError": "Certaines informations sur les fonctionnalités n’ont pas pu être chargées."
+        },
+        "subscriptions": {
+          "title": "Des formules adaptées à votre restaurant",
+          "description": "Comparez les formules logicielles Triaxx POS et les offres avec matériel, puis choisissez la configuration adaptée à votre équipe.",
+          "action": "Voir les formules disponibles",
+          "saasOnly": "SaaS uniquement — sans contrat",
+          "bundle": "Offre groupée — contrat de 2 ans",
+          "bestValue": "Meilleure offre",
+          "perMonth": "/ mois",
+          "getStarted": "Commencer",
+          "noPlans": "Aucune formule n’est disponible pour cette option pour le moment.",
+          "loadError": "Les formules n’ont pas pu être chargées. Veuillez réessayer plus tard.",
+          "bundleContract": "Contrat de deux ans. Des frais de résiliation anticipée peuvent s’appliquer."
+        },
+        "contact": {
+          "title": "Parlons de votre restaurant",
+          "description": "Notre équipe peut répondre à vos questions sur Triaxx POS et vous aider à choisir la prochaine étape.",
+          "action": "Contacter un spécialiste POS",
+          "detailsTitle": "Nous contacter",
+          "address": "Siège social : 3787 Jerry Dove Drive, Florence, South city, 29501, Afrique du Sud",
+          "phoneLabel": "Téléphone",
+          "emailLabel": "E-mail"
+        },
+        "howItWorks": {
+          "title": "Une configuration simple pour votre équipe",
+          "description": "Configurez votre restaurant, ajoutez votre menu et gérez vos tâches quotidiennes avec Triaxx POS.",
+          "action": "Voir comment ça marche",
+          "stepsTitle": "De la configuration au service"
+        },
+        "about": {
+          "title": "Conçu pour les équipes de restaurants et de bars",
+          "description": "Découvrez comment Triaxx POS réunit les processus essentiels d’un restaurant sur une seule plateforme, avec des outils adaptés au travail des équipes.",
+          "action": "Découvrir Triaxx POS",
+          "sectionTitle": "Une technologie conçue pour la restauration"
+        }
+      },
       "pricing": {
         "bundleLabel": "Forfait groupé",
         "saasLabel": "Forfait SaaS"
