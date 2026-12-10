@@ -413,6 +413,8 @@
     "delete": "Supprimer",
     "deleting": "Suppression...",
     "noRecipesFound": "Aucune recette trouvée. Cliquez sur '+ Nouveau' pour en créer une !",
+    "emptyRecipes": "Aucune recette pour le moment. Créez une recette pour commencer.",
+    "createFirstRecipe": "Créer une nouvelle recette",
     "loadError": "Échec du chargement des recettes. Veuillez réessayer.",
     "createSuccess": "Recette créée avec succès",
     "updateSuccess": "Recette mise à jour avec succès",

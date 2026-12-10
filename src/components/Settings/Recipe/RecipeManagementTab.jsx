@@ -371,6 +371,17 @@ const RecipeManagementTab = () => {
                 <div className="text-center text-red-500 py-10">
                     {t('recipe.loadError', 'Failed to load recipes. Please try again.')}
                 </div>
+            ) : recipes.length === 0 && !searchQuery.trim() ? (
+                <div className="text-center text-gray-500 py-20 bg-white rounded-2xl border border-gray-200 border-dashed">
+                    <p className="mb-4">{t('recipe.emptyRecipes', 'No recipes yet. Create a new recipe to get started.')}</p>
+                    <button
+                        type="button"
+                        onClick={openCreateForm}
+                        className="rounded-xl bg-[#8200DB] px-5 py-2.5 font-semibold text-white transition-colors hover:bg-[#7200c4]"
+                    >
+                        {t('recipe.createFirstRecipe', 'Create a new recipe')}
+                    </button>
+                </div>
             ) : filteredRecipes.length === 0 ? (
                 <div className="text-center text-gray-500 py-20 bg-white rounded-2xl border border-gray-200 border-dashed">
                     {t('recipe.noRecipesFound', "No recipes found. Click '+ New' to create one!")}

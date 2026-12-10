@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import TaxSetupTab from './TaxSetupTab';
+import { useTaxSetup } from '../../hooks/queries/useTaxSetup';
 
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -9,7 +10,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('../../hooks/queries/useTaxSetup', () => ({
-    useTaxSetup: () => ({ data: [], isLoading: false }),
+    useTaxSetup: jest.fn(),
     useCreateTax: () => ({ mutateAsync: jest.fn(), isPending: false }),
     useUpdateTax: () => ({ mutateAsync: jest.fn(), isPending: false }),
     useDeleteTax: () => ({ mutateAsync: jest.fn(), isPending: false })
@@ -29,6 +30,10 @@ jest.mock('react-toastify', () => ({
 }));
 
 describe('TaxSetupTab accessibility', () => {
+    beforeEach(() => {
+        useTaxSetup.mockReturnValue({ data: [], isLoading: false, isError: false });
+    });
+
     it('labels the new-tax dialog, dismisses with Escape, and restores focus to its opener', () => {
         render(<TaxSetupTab />);
         const openButton = screen.getByRole('button', { name: '+ New' });
@@ -42,5 +47,40 @@ describe('TaxSetupTab accessibility', () => {
 
         expect(dialog).not.toBeInTheDocument();
         expect(openButton).toHaveFocus();
+    });
+
+    it('does not show sample taxes when the authenticated tax list is empty', () => {
+        render(<TaxSetupTab />);
+
+        expect(screen.getByText('No tax setup available. Click "+ New" to add one.')).toBeInTheDocument();
+        expect(screen.queryByText('Gst')).not.toBeInTheDocument();
+    });
+
+    it('renders all tax records returned for the signed-in restaurant', () => {
+        useTaxSetup.mockReturnValue({
+            data: [
+                { Tax_setup_id: 1, title: 'VAT', rate: 8, type: 'Inclusive' },
+                { Tax_setup_id: 2, title: 'GST', rate: 5, type: 'Exclusive' },
+                { Tax_setup_id: 3, title: 'Service', rate: 10, type: 'Fixed' },
+                { Tax_setup_id: 4, title: 'Local', rate: 2, type: 'Percentage' }
+            ],
+            isLoading: false,
+            isError: false
+        });
+
+        render(<TaxSetupTab />);
+
+        expect(screen.getByText('VAT')).toBeInTheDocument();
+        expect(screen.getByText('GST')).toBeInTheDocument();
+        expect(screen.getByText('Service')).toBeInTheDocument();
+        expect(screen.getByText('Local')).toBeInTheDocument();
+    });
+
+    it('shows a fetch error instead of presenting an empty list as valid data', () => {
+        useTaxSetup.mockReturnValue({ data: [], isLoading: false, isError: true });
+
+        render(<TaxSetupTab />);
+
+        expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch tax data');
     });
 });

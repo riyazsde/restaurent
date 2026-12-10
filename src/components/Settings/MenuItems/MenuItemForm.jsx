@@ -463,7 +463,7 @@ const MenuItemForm = ({
                                     <option value="none">none</option>
                                     {Array.isArray(taxData) && taxData.filter(isTaxSetupActive).map((tax) => {
                                         const rawId = tax.Tax_setup_id ?? tax.Tax_id ?? tax.tax_id ?? tax.id;
-                                        if (rawId === undefined || rawId === null || tax.isSample) return null;
+                                        if (rawId === undefined || rawId === null) return null;
                                         const taxId = String(rawId);
                                         const taxName = tax.title || tax.Tax_name || tax.tax_name || tax.name || 'Tax';
                                         const taxRate = tax.rate ?? tax.Rate ?? tax.percentage ?? 0;

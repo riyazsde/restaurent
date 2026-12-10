@@ -32,10 +32,13 @@ export const useTaxSetup = () => {
         queryKey: [POS_KEYS.TAX_SETUP],
         queryFn: async () => {
             const res = await taxSetupService.getTaxSetupByAuth();
-            if (res && res.success !== false) {
-                return res.data || [];
+            if (res?.success === false) {
+                throw new Error(res.message || 'Failed to fetch tax setup');
             }
-            return [];
+            const taxes = res?.success !== undefined ? res.data : res;
+            if (taxes == null) return [];
+            if (!Array.isArray(taxes)) throw new Error('Unexpected tax setup response');
+            return taxes;
         },
         staleTime: 0,
         refetchOnMount: 'always',

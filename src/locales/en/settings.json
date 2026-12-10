@@ -427,6 +427,8 @@
     "delete": "Delete",
     "deleting": "Deleting...",
     "noRecipesFound": "No recipes found. Click '+ New' to create one!",
+    "emptyRecipes": "No recipes yet. Create a new recipe to get started.",
+    "createFirstRecipe": "Create a new recipe",
     "loadError": "Failed to load recipes. Please try again.",
     "createSuccess": "Recipe created successfully",
     "updateSuccess": "Recipe updated successfully",

@@ -7,6 +7,9 @@ class RecipeService {
       const response = await api.get('/admin/recipe/getbyauth');
       return response.data;
     } catch (error) {
+      if (error.response?.status === 404) {
+        return { success: true, data: [] };
+      }
       throw this.handleError(error);
     }
   }

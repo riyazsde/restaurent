@@ -6,16 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { useTaxSetup, useCreateTax, useUpdateTax, useDeleteTax } from '../../hooks/queries/useTaxSetup';
 import { useServiceCharge, useUpdateServiceCharge } from '../../hooks/queries/useStore';
 
-// Default mockup rows matching design prototype if no backend records exist yet
-const DEFAULT_TAX_ROWS = [
-    { Tax_setup_id: 'sample-1', title: 'Gst', rate: 8, type: 'Inclusive', isSample: true },
-    { Tax_setup_id: 'sample-2', title: 'Gst', rate: 8, type: 'Exclusive', isSample: true },
-    { Tax_setup_id: 'sample-3', title: 'Gst', rate: 8, type: 'Exclusive', isSample: true },
-];
-
 const TaxSetupTab = () => {
     const { t } = useTranslation('settings');
-    const { data: taxData = [], isLoading } = useTaxSetup();
+    const { data: taxData = [], isLoading, isError } = useTaxSetup();
     const { data: serviceChargeData } = useServiceCharge();
     const updateServiceChargeMutation = useUpdateServiceCharge();
     const createTaxMutation = useCreateTax();
@@ -197,13 +190,6 @@ const TaxSetupTab = () => {
     const handleDeleteTax = async () => {
         if (!selectedTax) return;
 
-        if (selectedTax.isSample) {
-            toast.success(t('taxSetup.deleteSuccess'));
-            setShowDeleteModal(false);
-            setSelectedTax(null);
-            return;
-        }
-
         try {
             const response = await deleteTaxMutation.mutateAsync(selectedTax.Tax_setup_id);
             if (response && response.success !== false) {
@@ -221,7 +207,7 @@ const TaxSetupTab = () => {
     const openEditModal = (tax) => {
         taxDialogOpenerRef.current = document.activeElement;
         setEditTaxForm({
-            id: tax.isSample ? null : tax.Tax_setup_id,
+            id: tax.Tax_setup_id,
             title: tax.title || '',
             rate: tax.rate || 0,
             type: tax.type || 'Inclusive',
@@ -250,7 +236,7 @@ const TaxSetupTab = () => {
         return <SettingsTableSkeleton />;
     }
 
-    const displayedTaxes = taxData && taxData.length > 0 ? taxData : DEFAULT_TAX_ROWS;
+    const displayedTaxes = Array.isArray(taxData) ? taxData : [];
 
     return (
         <div className="font-[Poppins] max-w-[850px] bg-white min-h-full">
@@ -353,7 +339,19 @@ const TaxSetupTab = () => {
                         </tr>
                     </thead>
                     <tbody className="bg-white">
-                        {displayedTaxes.map((item, index) => (
+                        {isError ? (
+                            <tr>
+                                <td colSpan="5" role="alert" className="px-4 py-6 text-center text-red-700">
+                                    {t('taxSetup.fetchError', 'Failed to fetch tax data')}
+                                </td>
+                            </tr>
+                        ) : displayedTaxes.length === 0 ? (
+                            <tr>
+                                <td colSpan="5" className="px-4 py-6 text-center text-gray-500">
+                                    {t('taxSetup.noTaxData', 'No tax setup available. Click "+ New" to add one.')}
+                                </td>
+                            </tr>
+                        ) : displayedTaxes.map((item, index) => (
                             <tr key={item.Tax_setup_id || index} className="hover:bg-purple-50/20 transition-colors">
                                 <td className="px-4 py-3.5 border border-[#E5D7E3] text-center font-bold text-black text-sm">
                                     {index + 1}
