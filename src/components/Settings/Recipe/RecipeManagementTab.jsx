@@ -308,7 +308,7 @@ const RecipeManagementTab = () => {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                     {/* Card 1: Total Recipes */}
-                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+                    <div className="min-w-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
                         <div className="flex justify-between items-center mb-2">
                             <span className="text-sm text-gray-500 font-medium">{t('recipe.totalRecipes', 'Total Recipes')}</span>
                             <svg className="w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -316,38 +316,38 @@ const RecipeManagementTab = () => {
                                 <line x1="6" y1="17" x2="18" y2="17"/>
                             </svg>
                         </div>
-                        <span className="text-4xl font-bold text-gray-900 mt-2">{stats.total_recipes}</span>
+                        <span className="min-w-0 break-words text-2xl leading-tight font-bold text-gray-900 mt-2">{stats.total_recipes}</span>
                     </div>
                     
                     {/* Card 2: Avg Gross Margin */}
-                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+                    <div className="min-w-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
                         <div className="flex justify-between items-center mb-2">
                             <span className="text-sm text-gray-500 font-medium">{t('recipe.avgGrossMargin', 'Avg Gross Margin')}</span>
                             <svg className="w-5 h-5 text-[#16A34A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                             </svg>
                         </div>
-                        <span className="text-4xl font-bold text-[#16A34A] mt-2">{stats.avg_gross_margin}%</span>
+                        <span className="min-w-0 break-words text-2xl leading-tight font-bold text-[#16A34A] mt-2">{stats.avg_gross_margin}%</span>
                     </div>
 
                     {/* Card 3: Avg Recipe Cost */}
-                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+                    <div className="min-w-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
                         <div className="flex justify-between items-center mb-2">
                             <span className="text-sm text-gray-500 font-medium">{t('recipe.avgRecipeCost', 'Avg Recipe Cost')}</span>
                             <span className="text-[#2563EB] font-bold text-base leading-none">{currency}</span>
                         </div>
-                        <span className="text-4xl font-bold text-[#2563EB] mt-2">{formatCurrency(stats.avg_recipe_cost, currency)}</span>
+                        <span className="min-w-0 break-words text-2xl leading-tight font-bold text-[#2563EB] mt-2">{formatCurrency(stats.avg_recipe_cost, currency)}</span>
                     </div>
 
                     {/* Card 4: Low Stock Recipes */}
-                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+                    <div className="min-w-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
                         <div className="flex justify-between items-center mb-2">
                             <span className="text-sm text-gray-500 font-medium">{t('recipe.lowStockRecipes', 'Low Stock Recipes')}</span>
                             <svg className="w-5 h-5 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                             </svg>
                         </div>
-                        <span className="text-4xl font-bold text-[#EA580C] mt-2">{stats.low_stock_recipes}</span>
+                        <span className="min-w-0 break-words text-2xl leading-tight font-bold text-[#EA580C] mt-2">{stats.low_stock_recipes}</span>
                     </div>
                 </div>
             )}

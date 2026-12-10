@@ -492,7 +492,7 @@
     "deleteMessage": "Are you sure you want to delete this inventory item? This action cannot be undone.",
     "delete": "Delete",
     "deleting": "Deleting...",
-    "noItems": "No inventory items found.",
+    "noItems": "No inventory found.",
     "createSuccess": "Inventory item created successfully",
     "updateSuccess": "Inventory item updated successfully",
     "deleteSuccess": "Inventory item deleted successfully",

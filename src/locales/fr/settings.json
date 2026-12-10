@@ -478,7 +478,7 @@
     "deleteMessage": "Êtes-vous sûr de vouloir supprimer cet article de stock ? Cette action est irréversible.",
     "delete": "Supprimer",
     "deleting": "Suppression...",
-    "noItems": "Aucun article de stock trouvé.",
+    "noItems": "Aucun stock trouvé.",
     "createSuccess": "Article de stock créé avec succès",
     "updateSuccess": "Article de stock mis à jour avec succès",
     "deleteSuccess": "Article de stock supprimé avec succès",

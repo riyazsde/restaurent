@@ -8,6 +8,9 @@ class InventoryService {
             const response = await api.get('/restaurant/inventory/getbyauth');
             return response.data;
         } catch (error) {
+            if (error.response?.status === 404) {
+                return { success: true, data: [] };
+            }
             throw error.response?.data || error;
         }
     }
@@ -78,6 +81,9 @@ class InventoryService {
             const response = await api.get('/restaurant/bar-inventory/getbyauth');
             return response.data;
         } catch (error) {
+            if (error.response?.status === 404) {
+                return { success: true, data: [] };
+            }
             throw error.response?.data || error;
         }
     }
