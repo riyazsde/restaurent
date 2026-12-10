@@ -130,7 +130,7 @@ const POS = () => {
                     </h1>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 sm:gap-3">
                     <GradientOutlineButton
                         variant="solid"
                         onClick={startNewOrder}
@@ -164,6 +164,7 @@ const POS = () => {
                     </GradientOutlineButton>
 
                     <SegmentedTab
+                        className="shrink-0"
                         tabs={[
                             { id: 'Food', label: t('food', 'Food') },
                             { id: 'Bar', label: t('bar', 'Bar') }

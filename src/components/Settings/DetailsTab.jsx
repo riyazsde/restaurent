@@ -11,6 +11,9 @@ import {
 } from '../../hooks/queries/useStore';
 import { SettingsFormSkeleton } from './SettingsSkeletons';
 import { IMAGE_BASE_URL } from '../../services/fileUploadService';
+import { isSavedPaymentMethodRequired } from '../../utils/subscriptionErrors';
+import { readMenuQrData } from '../../utils/menuQr';
+import { useGenerateMenuQrMutation } from '../../hooks/queries/useMenuItems';
 import store from '../assets/store.png';
 import MenuQRModal from './MenuItems/MenuQRModal';
 
@@ -21,15 +24,18 @@ const DetailsTab = () => {
     const updateStoreMutation = useUpdateStoreDetails();
     const uploadImageMutation = useUploadStoreImage();
     const renewSubscriptionMutation = useRenewSubscription();
+    const generateMenuQrMutation = useGenerateMenuQrMutation();
 
     const isSaving = updateStoreMutation.isPending;
     const isUploading = uploadImageMutation.isPending;
     const isRenewing = renewSubscriptionMutation.isPending;
+    const isGeneratingQr = generateMenuQrMutation.isPending;
 
     const [qrMenu, setQrMenu] = useState(false);
     const [orderViaQR, setOrderViaQR] = useState(false);
     const [collectFeedback, setCollectFeedback] = useState(false);
     const [showQrModal, setShowQrModal] = useState(false);
+    const [menuQrData, setMenuQrData] = useState(null);
     const fileInputRef = useRef(null);
     
     const [storeData, setStoreData] = useState({
@@ -128,7 +134,9 @@ const DetailsTab = () => {
                 toast.error(res?.message || t('store.renewError'));
             }
         } catch (error) {
-            toast.error(error.message || t('store.renewError'));
+            toast.error(isSavedPaymentMethodRequired(error)
+                ? t('store.renewSavedCardRequired')
+                : error.message || t('store.renewError'));
         }
     };
 
@@ -170,9 +178,29 @@ const DetailsTab = () => {
         }
     };
 
-    const handleViewDigitalMenu = () => {
-        const digitalUrl = `${window.location.origin}/menu/${storeData.id || 1}`;
-        window.open(digitalUrl, '_blank');
+    const requestMenuQr = async () => {
+        const response = await generateMenuQrMutation.mutateAsync();
+        const qrData = readMenuQrData(response, t('menuItems.qrGenerateError'));
+        setMenuQrData(qrData);
+        return qrData;
+    };
+
+    const handleGenerateQr = async () => {
+        try {
+            await requestMenuQr();
+            setShowQrModal(true);
+        } catch (error) {
+            toast.error(error.message || t('menuItems.qrGenerateError'));
+        }
+    };
+
+    const handleViewDigitalMenu = async () => {
+        try {
+            const qrData = await requestMenuQr();
+            window.location.assign(qrData.menu_url);
+        } catch (error) {
+            toast.error(error.message || t('menuItems.qrGenerateError'));
+        }
     };
 
     if (isStoreLoading || isSubLoading) {
@@ -198,8 +226,6 @@ const DetailsTab = () => {
             formattedRenewalDate = `${day}-${month}-${year}`;
         }
     }
-
-    const digitalMenuUrl = `${window.location.origin}/menu/${storeData.id || 1}`;
 
     return (
         <div className="w-full max-w-4xl font-poppins">
@@ -428,9 +454,9 @@ const DetailsTab = () => {
                         <div className="flex flex-col sm:flex-row gap-4 pt-1 pb-2">
                             <button 
                                 type="button"
-                                onClick={() => setShowQrModal(true)}
+                                onClick={handleGenerateQr}
                                 className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-purple-200 bg-white text-black font-semibold text-sm hover:bg-purple-50 transition shadow-sm"
-                                disabled={isSaving}
+                                disabled={isSaving || isGeneratingQr}
                             >
                                 <FiDownload size={16} /> {t('store.downloadQrCode')}
                             </button>
@@ -438,7 +464,7 @@ const DetailsTab = () => {
                                 type="button"
                                 onClick={handleViewDigitalMenu}
                                 className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-purple-200 bg-white text-black font-semibold text-sm hover:bg-purple-50 transition shadow-sm"
-                                disabled={isSaving}
+                                disabled={isSaving || isGeneratingQr}
                             >
                                 <FiExternalLink size={16} /> {t('store.viewDigitalMenu')}
                             </button>
@@ -515,7 +541,8 @@ const DetailsTab = () => {
             <MenuQRModal
                 isOpen={showQrModal}
                 onClose={() => setShowQrModal(false)}
-                menuUrl={digitalMenuUrl}
+                qrCodeData={menuQrData?.qr_code_data}
+                menuUrl={menuQrData?.menu_url}
             />
         </div>
     );

@@ -3,7 +3,7 @@ import { io } from 'socket.io-client';
 import { getCookie } from '../utils/cookies';
 
 // You can read this from environment variables
-const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api/v1', '') : 'https://pos-backend-7xuw.onrender.com');
+const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api/v1', '') : 'https://api.triaxx.systems');
 
 export const useChatSocket = (activeConversationId) => {
   const [isConnected, setIsConnected] = useState(false);

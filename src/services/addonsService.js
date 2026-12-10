@@ -7,19 +7,26 @@ class AddonsService {
       const response = await api.get('/restaurant/item_addons/getbyauth');
       return response.data;
     } catch (error) {
-      try {
-        const fallbackResponse = await api.get('/restaurant/item_addons/getall');
-        return fallbackResponse.data;
-      } catch {
-        throw this.handleError(error);
-      }
+      throw this.handleError(error);
+    }
+  }
+
+  // Get one item addon
+  async getAddonById(id) {
+    try {
+      const response = await api.get(`/restaurant/item_addons/get/${id}`);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
     }
   }
 
   // Create item addon
   async createAddon(addonData) {
     try {
-      const response = await api.post('/restaurant/item_addons/create', addonData);
+      const response = await api.post('/restaurant/item_addons/create', addonData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -29,7 +36,9 @@ class AddonsService {
   // Update item addon
   async updateAddon(addonData) {
     try {
-      const response = await api.put('/restaurant/item_addons/update', addonData);
+      const response = await api.put('/restaurant/item_addons/update', addonData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);

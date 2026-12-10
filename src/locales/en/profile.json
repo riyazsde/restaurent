@@ -7,17 +7,22 @@
     "subscription": {
         "title": "Subscription Details",
         "status": "Status:",
-        "renewsAt": "Renews at:",
-        "renewButton": "Renew Subscription",
-        "cancelModal": {
-            "title": "Cancel Subscription",
-            "no": "No",
-            "delete": "Delete"
-        },
-        "successModal": {
-            "title": "Subscription Cancelled !",
-            "ok": "OK"
-        }
+        "renewsOn": "Renews on",
+        "expiresOn": "Expires on",
+        "autoRenew": "Auto-renew",
+        "autoRenewOnDescription": "Your saved card will be charged at the end of the paid period. Enabling this does not charge you now.",
+        "autoRenewOffDescription": "Automatic renewal is off. Your subscription stays active until the end of the paid period.",
+        "autoRenewBillingNote": "A saved card is required for automatic renewal. If you have no saved card, add one through Stripe before enabling this setting.",
+        "turnOnAutoRenew": "Turn on automatic renewal",
+        "turnOffAutoRenew": "Turn off automatic renewal",
+        "updatingAutoRenew": "Updating automatic renewal",
+        "autoRenewEnabled": "Automatic renewal is on. No payment was taken now.",
+        "autoRenewDisabled": "Automatic renewal is off. Your paid period remains active.",
+        "autoRenewError": "Could not update automatic renewal. Please try again.",
+        "savedCardRequired": "Add a saved card through Stripe before enabling automatic renewal.",
+        "notAvailable": "Not available",
+        "loading": "Loading subscription details...",
+        "loadError": "Subscription details could not be loaded."
     },
     "form": {
         "email": "Email",

@@ -1,11 +1,38 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import newsletterService from '../services/newsletterService';
 
 const PublicSiteFooter = ({ onContact }) => {
   const { t } = useTranslation('common');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterError, setNewsletterError] = useState('');
+  const [isSubmittingNewsletter, setIsSubmittingNewsletter] = useState(false);
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const handleNewsletterSubmit = async (event) => {
+    event.preventDefault();
+    const email = newsletterEmail.trim();
+    if (!email || isSubmittingNewsletter) return;
+
+    setNewsletterError('');
+    setIsSubmittingNewsletter(true);
+    try {
+      const response = await newsletterService.subscribe(email);
+      if (response?.success === false) {
+        setNewsletterError(response.message || t('publicSite.footer.newsletterError'));
+        return;
+      }
+
+      setNewsletterEmail('');
+      setIsSubscribed(true);
+    } catch (error) {
+      setNewsletterError(error.response?.data?.message || t('publicSite.footer.newsletterError'));
+    } finally {
+      setIsSubmittingNewsletter(false);
+    }
+  };
 
   return (
     <footer className="bg-white pt-16 pb-16">
@@ -67,28 +94,48 @@ const PublicSiteFooter = ({ onContact }) => {
 
             <div className="mt-16 md:mt-24 max-w-xl">
               {isSubscribed ? (
-                <div className="py-4">
-                  <h4 className="text-[24px] md:text-[28px] font-bold text-[#1A1A1A] mb-8 tracking-tight">You have Successfully Subscribed</h4>
-                  <button onClick={onContact} className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3.5 px-8 rounded-lg text-[16px] font-medium shadow-md">
-                    Talk to a POS Expert
+                <div className="py-4" role="status" aria-live="polite">
+                  <h4 className="text-[24px] md:text-[28px] font-bold text-[#1A1A1A] mb-8 tracking-tight">{t('publicSite.footer.subscribed')}</h4>
+                  <button type="button" onClick={onContact} className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3.5 px-8 rounded-lg text-[16px] font-medium shadow-md">
+                    {t('publicSite.footer.talkToExpert')}
                   </button>
                 </div>
               ) : (
                 <>
-                  <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-3">Signup Newsletter &amp; Become Member</h4>
+                  <h4 className="text-[18px] font-bold text-[#1A1A1A] mb-3">{t('publicSite.footer.newsletterTitle')}</h4>
                   <p className="text-[14px] text-[#4B5563] mb-8 leading-[1.6]">
-                    Sign up for exclusive offers, original stories, Features, events,<br />Early Access and more.
+                    {t('publicSite.footer.newsletterDescription')}
                   </p>
-                  <div className="flex flex-col gap-6 w-full md:w-4/5">
+                  <form onSubmit={handleNewsletterSubmit} className="flex flex-col gap-4 w-full md:w-4/5">
                     <input
                       type="email"
-                      placeholder="E-mail*"
+                      name="Email"
+                      required
+                      autoComplete="email"
+                      aria-label={t('publicSite.footer.emailLabel')}
+                      aria-invalid={Boolean(newsletterError)}
+                      aria-describedby={newsletterError ? 'newsletter-error' : undefined}
+                      value={newsletterEmail}
+                      onChange={(event) => {
+                        setNewsletterEmail(event.target.value);
+                        if (newsletterError) setNewsletterError('');
+                      }}
+                      placeholder={t('publicSite.footer.emailPlaceholder')}
                       className="w-full bg-transparent border-b-[3px] border-[#1A1A1A] pb-2 text-[15px] text-[#1A1A1A] placeholder-[#1A1A1A] focus:outline-none focus:border-[#A2386E] transition-colors"
                     />
-                    <button onClick={() => setIsSubscribed(true)} className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3 px-8 rounded-md text-[15px] font-medium w-fit shadow-md">
-                      Sign Me Up
+                    {newsletterError && (
+                      <p id="newsletter-error" role="alert" className="text-sm text-red-700">
+                        {newsletterError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={isSubmittingNewsletter}
+                      className="bg-gradient-to-r from-[#702283] to-[#E53935] text-white hover:opacity-90 transition-opacity py-3 px-8 rounded-md text-[15px] font-medium w-fit shadow-md disabled:opacity-60"
+                    >
+                      {isSubmittingNewsletter ? t('publicSite.footer.subscribing') : t('publicSite.footer.signMeUp')}
                     </button>
-                  </div>
+                  </form>
                 </>
               )}
             </div>

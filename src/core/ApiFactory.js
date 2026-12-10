@@ -1,8 +1,9 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../utils/constants';
 
 // A generic instance configured with base URL and headers if needed
 const apiClient = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || 'https://api.example.com',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -33,7 +34,7 @@ export const ApiFactory = async (type, payload = {}) => {
   }
 
   // Simulate network delay and return mock data if no real API exists yet
-  if (process.env.NODE_ENV === 'development' && (!process.env.REACT_APP_API_URL || process.env.REACT_APP_API_URL.includes('example.com'))) {
+  if (process.env.NODE_ENV === 'development' && API_BASE_URL.includes('example.com')) {
     return new Promise((resolve) => {
       setTimeout(() => {
         resolve({ data: { success: true, message: `Mock success for ${type}`, payload } });

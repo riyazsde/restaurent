@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaCreditCard, FaThumbsUp } from 'react-icons/fa';
+import { FaCreditCard } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useChangePassword } from '../../hooks/queries/useAuth';
 import { useActiveSubscription, useToggleAutoRenew } from '../../hooks/queries/usePlan';
 import useAuthStore from '../../store/authStore';
+import { isSavedPaymentMethodRequired } from '../../utils/subscriptionErrors';
 
 const MyProfile = () => {
-  const { t } = useTranslation('profile');
+  const { t, i18n } = useTranslation('profile');
   const [showResetPassword, setShowResetPassword] = useState(false);
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
@@ -25,14 +24,22 @@ const MyProfile = () => {
   });
 
   // Fetch real subscription data from backend via TanStack Query hook
-  const { data: subData } = useActiveSubscription();
+  const { data: subData, isLoading: isSubscriptionLoading, isError: isSubscriptionError } = useActiveSubscription();
+  const autoRenewEnabled = subData?.autoRenew === true;
 
   const handleToggleAutoRenew = async () => {
+    const nextAutoRenew = !autoRenewEnabled;
     try {
-      await toggleAutoRenewMutation.mutateAsync();
-      toast.success('Auto-renew setting updated');
+      const response = await toggleAutoRenewMutation.mutateAsync({ autoRenew: nextAutoRenew });
+      const result = response?.data || response;
+      if (result?.success === false) {
+        throw new Error(result.message || t('subscription.autoRenewError'));
+      }
+      toast.success(t(nextAutoRenew ? 'subscription.autoRenewEnabled' : 'subscription.autoRenewDisabled'));
     } catch (err) {
-      toast.error(err.message || 'Failed to update auto-renew setting');
+      toast.error(isSavedPaymentMethodRequired(err)
+        ? t('subscription.savedCardRequired')
+        : err.message || t('subscription.autoRenewError'));
     }
   };
 
@@ -43,10 +50,10 @@ const MyProfile = () => {
     password: '••••••••',
     profileImage: user?.user_image || 'https://randomuser.me/api/portraits/women/44.jpg',
     subscription: {
-      planName: subData?.plan_name || subData?.plan?.name || subData?.plan || 'Standard POS Plan',
-      status: subData?.status || subData?.subscription_status || 'Active',
-      renewsAt: subData?.end_date || subData?.expires_at || subData?.renews_at || '2025-04-23',
-      autoRenew: subData?.auto_renew ?? true
+      planName: subData?.plan_name || subData?.plan?.name || subData?.plan || t('subscription.notAvailable'),
+      status: subData?.status || subData?.subscription_status || t('subscription.notAvailable'),
+      renewsAt: subData?.end_date || subData?.expires_at || subData?.renews_at || null,
+      autoRenew: autoRenewEnabled
     }
   };
 
@@ -55,11 +62,6 @@ const MyProfile = () => {
       ...passwordData,
       [e.target.name]: e.target.value
     });
-  };
-
-  const handleRenewSubscription = () => {
-    setShowCancelModal(false);
-    setShowSuccessModal(true);
   };
 
   const handleSubmitPasswordChange = async () => {
@@ -103,6 +105,12 @@ const MyProfile = () => {
 
   const isLoading = changePasswordMutation.isPending;
   const isUpdatingSub = toggleAutoRenewMutation.isPending;
+  const parsedRenewalDate = profileData.subscription.renewsAt
+    ? new Date(profileData.subscription.renewsAt)
+    : null;
+  const renewalDate = parsedRenewalDate && !Number.isNaN(parsedRenewalDate.getTime())
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(parsedRenewalDate)
+    : t('subscription.notAvailable');
 
   return (
     <div className="min-h-screen bg-white p-6 sm:p-8" style={{ fontFamily: 'Poppins' }}>
@@ -223,22 +231,44 @@ const MyProfile = () => {
                 {/* Renews At */}
                 <div className="mb-6">
                   <p className="text-sm font-normal text-gray-700">
-                    {t('subscription.renewsAt')} <span className="font-bold text-black ml-1">{profileData.subscription.renewsAt}</span>
+                    {t(profileData.subscription.autoRenew ? 'subscription.renewsOn' : 'subscription.expiresOn')}
+                    {' '}<span className="font-bold text-black ml-1">{renewalDate}</span>
                   </p>
                 </div>
 
-                {/* Renew Button */}
-                <div className="flex justify-center">
+                {isSubscriptionError && (
+                  <p role="alert" className="mb-4 text-sm text-red-700">{t('subscription.loadError')}</p>
+                )}
+                {isSubscriptionLoading && (
+                  <p role="status" className="mb-4 text-sm text-gray-500">{t('subscription.loading')}</p>
+                )}
+                <div className="flex items-center justify-between gap-4 border-t border-gray-100 pt-5">
+                  <div>
+                    <p className="font-semibold text-black">{t('subscription.autoRenew')}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                      {t(profileData.subscription.autoRenew ? 'subscription.autoRenewOnDescription' : 'subscription.autoRenewOffDescription')}
+                    </p>
+                  </div>
                   <button
-                    onClick={handleRenewSubscription}
-                    className="px-8 py-2.5 rounded-full text-white font-semibold text-sm shadow hover:opacity-95 transition-opacity"
-                    style={{
-                      background: 'linear-gradient(90deg, #6A1B9A 0%, #D32F2F 100%)',
-                    }}
+                    type="button"
+                    role="switch"
+                    aria-checked={profileData.subscription.autoRenew}
+                    aria-label={t('subscription.autoRenew')}
+                    onClick={handleToggleAutoRenew}
+                    disabled={isUpdatingSub || isSubscriptionLoading || isSubscriptionError || !subData}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${profileData.subscription.autoRenew ? 'bg-[#702283]' : 'bg-gray-300'}`}
                   >
-                    {t('subscription.renewButton')}
+                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${profileData.subscription.autoRenew ? 'translate-x-6' : 'translate-x-1'}`} />
+                    <span className="sr-only">
+                      {isUpdatingSub
+                        ? t('subscription.updatingAutoRenew')
+                        : t(profileData.subscription.autoRenew ? 'subscription.turnOffAutoRenew' : 'subscription.turnOnAutoRenew')}
+                    </span>
                   </button>
                 </div>
+                <p className="mt-4 text-xs leading-relaxed text-gray-500">
+                  {t('subscription.autoRenewBillingNote')}
+                </p>
               </div>
             </div>
           ) : (
@@ -338,83 +368,6 @@ const MyProfile = () => {
         </div>
       </div>
 
-      {/* Cancel Subscription Confirmation Modal */}
-      {showCancelModal && (
-        <>
-          <div
-            className="fixed inset-0 bg-black bg-opacity-40 z-[60]"
-            onClick={() => setShowCancelModal(false)}
-          />
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 text-center">
-              <h2 className="text-[28px] font-bold text-black mb-8" style={{ fontFamily: 'Poppins' }}>
-                {t('subscription.cancelModal.title')}
-              </h2>
-              <div className="flex justify-center gap-4">
-                <button
-                  onClick={() => setShowCancelModal(false)}
-                  className="px-12 py-2.5 border-2 rounded-md text-[16px] font-medium hover:bg-gray-50 transition-colors"
-                  style={{
-                    borderColor: '#6A1B9A',
-                    color: '#6A1B9A',
-                    fontFamily: 'Poppins',
-                  }}
-                >
-                  {t('subscription.cancelModal.no')}
-                </button>
-                <button
-                  onClick={handleRenewSubscription}
-                  className="px-12 py-2.5 rounded-md text-white text-[16px] font-medium hover:opacity-90 transition-opacity"
-                  style={{
-                    background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)',
-                    fontFamily: 'Poppins',
-                  }}
-                >
-                  {t('subscription.cancelModal.delete')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Success Modal */}
-      {showSuccessModal && (
-        <>
-          <div
-            className="fixed inset-0 bg-black bg-opacity-40 z-[60]"
-            onClick={() => setShowSuccessModal(false)}
-          />
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 text-center">
-              <div className="flex justify-center mb-6">
-                <FaThumbsUp className="text-[80px] text-yellow-500" />
-              </div>
-              <h2 
-                className="text-[32px] font-bold mb-4"
-                style={{
-                  background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  fontFamily: 'Poppins',
-                }}
-              >
-                {t('subscription.successModal.title')}
-              </h2>
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="mt-6 px-12 py-2.5 rounded-md text-white text-[16px] font-medium hover:opacity-90 transition-opacity"
-                style={{
-                  background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)',
-                  fontFamily: 'Poppins',
-                }}
-              >
-                {t('subscription.successModal.ok')}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 };

@@ -58,7 +58,9 @@ class ItemsService {
   // Create item
   async createItem(itemData) {
     try {
-      const response = await api.post('/admin/items/create', itemData);
+      const response = await api.post('/admin/items/create', itemData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -68,7 +70,9 @@ class ItemsService {
   // Update item
   async updateItem(itemData) {
     try {
-      const response = await api.put('/admin/items/update', itemData);
+      const response = await api.put('/admin/items/update', itemData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);

@@ -7,17 +7,22 @@
     "subscription": {
         "title": "Détails de l'abonnement",
         "status": "Statut :",
-        "renewsAt": "Renouvelle à :",
-        "renewButton": "Renouveler l'abonnement",
-        "cancelModal": {
-            "title": "Annuler l'abonnement",
-            "no": "Non",
-            "delete": "Supprimer"
-        },
-        "successModal": {
-            "title": "Abonnement annulé !",
-            "ok": "OK"
-        }
+        "renewsOn": "Renouvelle le",
+        "expiresOn": "Expire le",
+        "autoRenew": "Renouvellement automatique",
+        "autoRenewOnDescription": "Votre carte enregistrée sera débitée à la fin de la période payée. L'activation n'entraîne aucun débit immédiat.",
+        "autoRenewOffDescription": "Le renouvellement automatique est désactivé. Votre abonnement reste actif jusqu'à la fin de la période payée.",
+        "autoRenewBillingNote": "Une carte enregistrée est nécessaire pour le renouvellement automatique. Si aucune carte n'est enregistrée, ajoutez-en une via Stripe avant d'activer cette option.",
+        "turnOnAutoRenew": "Activer le renouvellement automatique",
+        "turnOffAutoRenew": "Désactiver le renouvellement automatique",
+        "updatingAutoRenew": "Mise à jour du renouvellement automatique",
+        "autoRenewEnabled": "Le renouvellement automatique est activé. Aucun paiement n'a été effectué.",
+        "autoRenewDisabled": "Le renouvellement automatique est désactivé. La période payée reste active.",
+        "autoRenewError": "Impossible de modifier le renouvellement automatique. Veuillez réessayer.",
+        "savedCardRequired": "Ajoutez une carte via Stripe avant d'activer le renouvellement automatique.",
+        "notAvailable": "Non disponible",
+        "loading": "Chargement des détails de l'abonnement...",
+        "loadError": "Impossible de charger les détails de l'abonnement."
     },
     "form": {
         "email": "E-mail",

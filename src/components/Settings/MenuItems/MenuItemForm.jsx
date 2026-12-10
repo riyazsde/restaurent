@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaEdit, FaTrash } from 'react-icons/fa';
-import { FiUpload, FiX } from 'react-icons/fi';
+import { FiSlash, FiUpload, FiX } from 'react-icons/fi';
 import { MdKeyboardArrowDown, MdKeyboardArrowUp } from 'react-icons/md';
 import { toast } from 'react-toastify';
 import { IMAGE_BASE_URL } from '../../../services/fileUploadService';
@@ -17,18 +17,22 @@ const MenuItemForm = ({
     editingItem,
     isLoading,
     isLoadingMappedItems,
+    isLoadingVariantDetails = false,
+    isLoadingAddonDetails = false,
     showVariants,
     setShowVariants,
     showAddons,
     setShowAddons,
-    availableVariants,
+    availableVariants = [],
     availableAddons,
     availableCategories = [],
     selectedVariants,
     selectedAddons,
     handleToggleVariant,
+    handleEditVariant,
+    handleManageVariant,
     handleToggleAddon,
-    handleDeleteVariant,
+    handleEditAddon,
     handleDeleteAddon,
     setShowVariantModal,
     setShowAddonModal,
@@ -481,10 +485,11 @@ const MenuItemForm = ({
                     <div className="relative p-[1.5px] rounded-xl overflow-hidden">
                         <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-70"></div>
                         <button
+                            type="button"
                             onClick={() => setShowVariants(!showVariants)}
                             className="relative w-full bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-4 flex items-center justify-between transition-colors"
                         >
-                            <span className="text-black font-medium">Show Variants</span>
+                            <span className="text-black font-medium">{t('menuItems.showVariants')}</span>
                             {showVariants ? (
                                 <MdKeyboardArrowUp className="text-black text-2xl" />
                             ) : (
@@ -498,27 +503,64 @@ const MenuItemForm = ({
                             <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-30"></div>
                             <div className="relative bg-[#fcf6fc]/50 rounded-[10.5px] p-5 space-y-3">
                                 <div className="max-h-60 overflow-y-auto space-y-2">
-                                    {availableVariants.map((variant) => (
-                                        <label key={variant.item_Variants_id} className="flex items-center gap-3 bg-white p-3 rounded-lg cursor-pointer hover:bg-gray-50 shadow-sm border border-gray-100">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedVariants.includes(variant.item_Variants_id)}
-                                                onChange={() => handleToggleVariant(variant.item_Variants_id)}
-                                                className="w-5 h-5 text-purple-600 rounded focus:ring-2 focus:ring-purple-500"
-                                            />
-                                            <div className="flex-1">
-                                                <p className="font-medium text-black">{variant.Variants}</p>
-                                                <p className="text-sm text-gray-500">{variant.prices} {currencySymbol}</p>
+                                    {availableVariants.length === 0 ? (
+                                        <p className="text-sm text-gray-500">{t('menuItems.noVariants')}</p>
+                                    ) : availableVariants.map((variant) => {
+                                        const variantId = variant.item_Variants_id;
+                                        return (
+                                            <div key={variantId} className="flex items-center gap-3 bg-white p-3 rounded-lg hover:bg-gray-50 shadow-sm border border-gray-100">
+                                                <label className="flex flex-1 items-center gap-3 min-w-0 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedVariants.some(id => String(id) === String(variantId))}
+                                                        onChange={() => handleToggleVariant(variantId)}
+                                                        className="w-5 h-5 text-purple-600 rounded focus:ring-2 focus:ring-purple-500"
+                                                    />
+                                                    <span className="flex-1 min-w-0">
+                                                        <span className="block font-medium text-black">{variant.Variants}</span>
+                                                        <span className="block text-sm text-gray-500">{variant.prices} {currencySymbol}</span>
+                                                    </span>
+                                                </label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEditVariant(variant)}
+                                                    disabled={isLoadingVariantDetails}
+                                                    title={t('menuItems.editVariant')}
+                                                    aria-label={`${t('menuItems.editVariant')}: ${variant.Variants}`}
+                                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg disabled:opacity-50"
+                                                >
+                                                    <FaEdit />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleManageVariant(variant, 'disable')}
+                                                    disabled={isLoadingVariantDetails}
+                                                    title={t('menuItems.disableVariant')}
+                                                    aria-label={`${t('menuItems.disableVariant')}: ${variant.Variants}`}
+                                                    className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg disabled:opacity-50"
+                                                >
+                                                    <FiSlash />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleManageVariant(variant, 'delete')}
+                                                    disabled={isLoadingVariantDetails}
+                                                    title={t('menuItems.deleteVariant')}
+                                                    aria-label={`${t('menuItems.deleteVariant')}: ${variant.Variants}`}
+                                                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50"
+                                                >
+                                                    <FaTrash />
+                                                </button>
                                             </div>
-                                        </label>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setShowVariantModal(true)}
                                     className="w-full py-3 rounded-lg bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] text-white font-medium hover:opacity-90 transition-opacity cursor-pointer"
                                 >
-                                    + Add Variant
+                                    + {t('menuItems.addVariant')}
                                 </button>
                             </div>
                         </div>
@@ -533,7 +575,7 @@ const MenuItemForm = ({
                             onClick={() => setShowAddons(!showAddons)}
                             className="relative w-full bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-4 flex items-center justify-between transition-colors cursor-pointer"
                         >
-                            <span className="text-black font-medium">Show Addons</span>
+                            <span className="text-black font-medium">{t('menuItems.showAddons')}</span>
                             {showAddons ? (
                                 <MdKeyboardArrowUp className="text-black text-2xl" />
                             ) : (
@@ -546,20 +588,49 @@ const MenuItemForm = ({
                         <div className="relative p-[1.5px] rounded-xl overflow-hidden mt-2">
                             <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-30"></div>
                             <div className="relative bg-[#fcf6fc]/50 rounded-[10.5px] p-5 space-y-3">
+                                {isLoadingAddonDetails && (
+                                    <p role="status" className="text-sm text-gray-600">{t('menuItems.loading')}</p>
+                                )}
                                 <div className="max-h-60 overflow-y-auto space-y-2">
                                     {availableAddons.map((addon) => (
-                                        <label key={addon.item_Addons_id} className="flex items-center gap-3 bg-white p-3 rounded-lg cursor-pointer hover:bg-gray-50 shadow-sm border border-gray-100">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedAddons.includes(addon.item_Addons_id)}
-                                                onChange={() => handleToggleAddon(addon.item_Addons_id)}
-                                                className="w-5 h-5 text-purple-600 rounded focus:ring-2 focus:ring-purple-500"
-                                            />
-                                            <div className="flex-1">
-                                                <p className="font-medium text-black">{addon.Addons}</p>
-                                                <p className="text-sm text-gray-500">{addon.prices} {currencySymbol}</p>
+                                        <div key={addon.item_Addons_id} className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-lg hover:bg-gray-50 shadow-sm border border-gray-100">
+                                            <label className="flex basis-full flex-1 items-center gap-3 min-w-0 cursor-pointer sm:basis-0">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedAddons.includes(addon.item_Addons_id)}
+                                                    onChange={() => handleToggleAddon(addon.item_Addons_id)}
+                                                    className="w-5 h-5 text-purple-600 rounded focus:ring-2 focus:ring-purple-500"
+                                                />
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="font-medium text-black truncate">{addon.Addons}</p>
+                                                    <p className="text-sm text-gray-500">{addon.prices} {currencySymbol}</p>
+                                                </div>
+                                            </label>
+                                            <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEditAddon(addon)}
+                                                    aria-label={`${t('menuItems.editAddon')}: ${addon.Addons}`}
+                                                    title={t('menuItems.editAddon')}
+                                                    disabled={isLoadingAddonDetails}
+                                                    className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm font-medium text-purple-700 hover:bg-purple-50 disabled:opacity-50"
+                                                >
+                                                    <FaEdit />
+                                                    <span>{t('menuItems.editAddon')}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteAddon(addon)}
+                                                    aria-label={`${t('menuItems.deleteAddon')}: ${addon.Addons}`}
+                                                    title={t('menuItems.deleteAddon')}
+                                                    disabled={isLoadingAddonDetails}
+                                                    className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                                >
+                                                    <FaTrash />
+                                                    <span>{t('menuItems.deleteAddon')}</span>
+                                                </button>
                                             </div>
-                                        </label>
+                                        </div>
                                     ))}
                                 </div>
                                 <button
@@ -567,7 +638,7 @@ const MenuItemForm = ({
                                     onClick={() => setShowAddonModal(true)}
                                     className="w-full py-3 rounded-lg bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] text-white font-medium hover:opacity-90 transition-opacity cursor-pointer"
                                 >
-                                    + Add Addon
+                                    + {t('menuItems.addAddon')}
                                 </button>
                             </div>
                         </div>

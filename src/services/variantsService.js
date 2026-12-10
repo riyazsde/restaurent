@@ -1,25 +1,32 @@
 import api from '../api/api';
 
 class VariantsService {
-  // Get all item variants
+  // Get active variants for the authenticated restaurant.
   async getAllVariants() {
     try {
       const response = await api.get('/restaurant/item_variants/getbyauth');
       return response.data;
     } catch (error) {
-      try {
-        const fallbackResponse = await api.get('/restaurant/item_variants/getall');
-        return fallbackResponse.data;
-      } catch {
-        throw this.handleError(error);
-      }
+      throw this.handleError(error);
+    }
+  }
+
+  // Get one item variant
+  async getVariantById(id) {
+    try {
+      const response = await api.get(`/restaurant/item_variants/get/${id}`);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
     }
   }
 
   // Create item variant
   async createVariant(variantData) {
     try {
-      const response = await api.post('/restaurant/item_variants/create', variantData);
+      const response = await api.post('/restaurant/item_variants/create', variantData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);
@@ -29,7 +36,9 @@ class VariantsService {
   // Update item variant
   async updateVariant(variantData) {
     try {
-      const response = await api.put('/restaurant/item_variants/update', variantData);
+      const response = await api.put('/restaurant/item_variants/update', variantData, {
+        headers: { 'Content-Type': 'application/json' }
+      });
       return response.data;
     } catch (error) {
       throw this.handleError(error);

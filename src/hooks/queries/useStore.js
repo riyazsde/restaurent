@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { toast } from 'react-toastify';
 import storeService from '../../services/storeService';
 import restaurantService from '../../services/restaurantService';
+import { PLAN_KEYS } from './usePlan';
 import fileUploadService from '../../services/fileUploadService';
 import { STORE_KEYS, POS_KEYS } from '../../utils/queryKeys';
 
@@ -98,17 +100,25 @@ export const useRestaurantSubscription = () => {
  */
 export const useRenewSubscription = () => {
     const queryClient = useQueryClient();
+    const idempotencyKeyRef = useRef(null);
 
     return useMutation({
         mutationFn: async (payload = {}) => {
-            const res = await storeService.renewSubscription(payload);
+            if (!idempotencyKeyRef.current) {
+                idempotencyKeyRef.current = `plan-renewal-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+            }
+            const res = await storeService.renewSubscription(payload, idempotencyKeyRef.current);
             if (res && res.success === false) {
                 throw new Error(res.message || 'Failed to renew subscription');
             }
             return res;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: [STORE_KEYS.SUBSCRIPTION] });
+        onSuccess: async () => {
+            idempotencyKeyRef.current = null;
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: [STORE_KEYS.SUBSCRIPTION] }),
+                queryClient.invalidateQueries({ queryKey: PLAN_KEYS.ACTIVE_SUBSCRIPTION })
+            ]);
         }
     });
 };

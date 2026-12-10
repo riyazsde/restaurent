@@ -200,7 +200,7 @@ export const API_ENDPOINTS = {
   WEBSITE_STATISTICS_DELETE: '/admin/website-statistics/delete'
 };
 
-export const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://pos-backend-7xuw.onrender.com/api/v1';
+export const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://api.triaxx.systems/api/v1';
 export const INVOICE_TABLE_HEADERS = [
   'Invoice ID', 'Tokens', 'Date', 'Tax', 'Subtotal', 'Service Charge',
   'Total', 'Delivery Type', 'Customer Type', 'Table', 'Action'

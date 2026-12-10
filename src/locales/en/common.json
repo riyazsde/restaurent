@@ -602,7 +602,16 @@
         "label": "Footer navigation",
         "quickLinks": "Quick Links",
         "others": "Others",
-        "aboutUs": "About us"
+        "aboutUs": "About us",
+        "newsletterTitle": "Signup Newsletter & Become Member",
+        "newsletterDescription": "Sign up for exclusive offers, original stories, features, events, early access and more.",
+        "emailLabel": "Email address",
+        "emailPlaceholder": "E-mail*",
+        "signMeUp": "Sign Me Up",
+        "subscribing": "Signing up...",
+        "subscribed": "You have successfully subscribed",
+        "talkToExpert": "Talk to a POS Expert",
+        "newsletterError": "We could not subscribe you right now. Please try again."
       },
       "infoPages": {
         "features": {

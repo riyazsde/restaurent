@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import MenuItemForm from '../Settings/MenuItems/MenuItemForm';
 import AddVariantModal from '../Settings/MenuItems/AddVariantModal';
 import AddAddonModal from '../Settings/MenuItems/AddAddonModal';
+import ConfirmDialog from '../common/ConfirmDialog';
 import { useMenuItems } from '../../hooks/queries/useMenuItems';
 import { useVariants } from '../../hooks/queries/useVariants';
 import { useAddons } from '../../hooks/queries/useAddons';
@@ -56,13 +57,17 @@ const CreateMenuItem = () => {
     const [showAddonModal, setShowAddonModal] = useState(false);
     const [newVariant, setNewVariant] = useState({ name: '', price: '' });
     const [newAddon, setNewAddon] = useState({ name: '', price: '' });
+    const [editingVariant, setEditingVariant] = useState(null);
+    const [editingAddon, setEditingAddon] = useState(null);
+    const [variantToManage, setVariantToManage] = useState(null);
+    const [addonToDelete, setAddonToDelete] = useState(null);
     const [isCreatingVariant, setIsCreatingVariant] = useState(false);
     const [isCreatingAddon, setIsCreatingAddon] = useState(false);
 
     // Hooks
     const { createMenuItem } = useMenuItems();
-    const { getVariants, createVariant } = useVariants();
-    const { getAddons, createAddon } = useAddons();
+    const { getVariants, getVariantById, createVariant, updateVariant, deleteVariant } = useVariants();
+    const { getAddons, getAddonById, createAddon, updateAddon, deleteAddon } = useAddons();
     const { getCategories } = useCategories();
     const { data: taxData = [] } = useTaxSetup();
 
@@ -145,49 +150,144 @@ const CreateMenuItem = () => {
         }
     };
 
-    const handleCreateVariant = () => {
-        if (!newVariant.name || !newVariant.price) {
+    const resetVariantModal = () => {
+        setShowVariantModal(false);
+        setNewVariant({ name: '', price: '' });
+        setEditingVariant(null);
+    };
+
+    const handleEditVariant = async (variant) => {
+        const variantId = variant.item_Variants_id;
+        if (!variantId) {
+            toast.error(t('menuItems.messages.variantFetchError'));
+            return;
+        }
+
+        try {
+            const details = await getVariantById.mutateAsync(variantId);
+            const editVariant = { ...variant, ...details, item_Variants_id: variantId };
+            setEditingVariant(editVariant);
+            setNewVariant({
+                name: editVariant.Variants || '',
+                price: editVariant.prices === undefined ? '' : String(editVariant.prices)
+            });
+            setShowVariantModal(true);
+        } catch (error) {
+            toast.error(error.message || t('menuItems.messages.variantFetchError'));
+        }
+    };
+
+    const handleSaveVariant = () => {
+        if (!newVariant.name.trim() || newVariant.price === '' || !Number.isFinite(Number(newVariant.price)) || Number(newVariant.price) < 0) {
             toast.error(t('menuItems.messages.fillVariantFields', 'Please fill all variant fields'));
             return;
         }
         setIsCreatingVariant(true);
-        createVariant.mutate({
-            Variants: newVariant.name,
-            prices: parseFloat(newVariant.price),
-            Status: true
-        }, {
+        const variantData = {
+            Variants: newVariant.name.trim(),
+            prices: Number(newVariant.price)
+        };
+        const saveMutation = editingVariant ? updateVariant : createVariant;
+        const payload = editingVariant
+            ? { id: editingVariant.item_Variants_id, ...variantData }
+            : { ...variantData, Status: true };
+
+        saveMutation.mutate(payload, {
             onSuccess: (data) => {
-                setNewVariant({ name: '', price: '' });
-                setShowVariantModal(false);
-                const varId = data?.item_Variants_id || data?.id;
-                if (varId) {
-                    setSelectedVariants(prev => [...prev, varId]);
+                resetVariantModal();
+                const variantId = data?.item_Variants_id || data?.id;
+                if (!editingVariant && variantId) {
+                    setSelectedVariants(prev => prev.some(id => String(id) === String(variantId)) ? prev : [...prev, variantId]);
                 }
             },
             onSettled: () => setIsCreatingVariant(false)
         });
     };
 
-    const handleCreateAddon = () => {
-        if (!newAddon.name || !newAddon.price) {
+    const handleManageVariant = (variant, action) => {
+        setVariantToManage({ variant, action });
+    };
+
+    const confirmManageVariant = () => {
+        const variantId = variantToManage?.variant?.item_Variants_id;
+        if (!variantId) return;
+
+        const mutation = variantToManage.action === 'disable' ? updateVariant : deleteVariant;
+        const payload = variantToManage.action === 'disable'
+            ? { id: variantId, Status: false }
+            : variantId;
+
+        mutation.mutate(payload, {
+            onSuccess: () => {
+                setSelectedVariants(prev => prev.filter(id => String(id) !== String(variantId)));
+                setVariantToManage(null);
+            }
+        });
+    };
+
+    const resetAddonModal = () => {
+        setShowAddonModal(false);
+        setNewAddon({ name: '', price: '' });
+        setEditingAddon(null);
+    };
+
+    const handleEditAddon = async (addon) => {
+        const addonId = addon.item_Addons_id;
+        if (!addonId) {
+            toast.error(t('menuItems.messages.addonFetchError'));
+            return;
+        }
+
+        try {
+            const addonDetails = await getAddonById.mutateAsync(addonId);
+            const editAddon = { ...addon, ...addonDetails, item_Addons_id: addonId };
+            setEditingAddon(editAddon);
+            setNewAddon({
+                name: editAddon.Addons || '',
+                price: editAddon.prices === undefined ? '' : String(editAddon.prices)
+            });
+            setShowAddonModal(true);
+        } catch (error) {
+            toast.error(error.message || t('menuItems.messages.addonFetchError'));
+        }
+    };
+
+    const handleSaveAddon = () => {
+        if (!newAddon.name.trim() || !newAddon.price || !Number.isFinite(Number(newAddon.price))) {
             toast.error(t('menuItems.messages.fillAddonFields', 'Please fill all addon fields'));
             return;
         }
         setIsCreatingAddon(true);
-        createAddon.mutate({
-            Addons: newAddon.name,
-            prices: parseFloat(newAddon.price),
-            Status: true
-        }, {
+        const addonData = {
+            Addons: newAddon.name.trim(),
+            prices: parseFloat(newAddon.price)
+        };
+        const saveMutation = editingAddon ? updateAddon : createAddon;
+        const payload = editingAddon
+            ? { id: editingAddon.item_Addons_id, ...addonData }
+            : { ...addonData, Status: true };
+
+        saveMutation.mutate(payload, {
             onSuccess: (data) => {
-                setNewAddon({ name: '', price: '' });
-                setShowAddonModal(false);
-                const addId = data?.item_Addons_id || data?.id;
-                if (addId) {
-                    setSelectedAddons(prev => [...prev, addId]);
+                resetAddonModal();
+                const newAddonId = data?.item_Addons_id || data?.id;
+                if (!editingAddon && newAddonId) {
+                    setSelectedAddons(prev => [...prev, newAddonId]);
                 }
             },
             onSettled: () => setIsCreatingAddon(false)
+        });
+    };
+
+    const confirmDeleteAddon = () => {
+        const addonId = addonToDelete?.item_Addons_id;
+        if (!addonId) return;
+
+        deleteAddon.mutate(addonId, {
+            onSuccess: () => {
+                setSelectedAddons(prev => prev.filter(id => String(id) !== String(addonId)));
+                setAddonToDelete(null);
+            }
         });
     };
 
@@ -204,6 +304,8 @@ const CreateMenuItem = () => {
                 availableCategories={availableCategories}
                 availableVariants={availableVariants}
                 availableAddons={availableAddons}
+                isLoadingVariantDetails={getVariantById.isPending}
+                isLoadingAddonDetails={getAddonById.isPending}
                 selectedVariants={selectedVariants}
                 selectedAddons={selectedAddons}
                 showVariants={showVariants}
@@ -212,28 +314,54 @@ const CreateMenuItem = () => {
                 setShowAddons={setShowAddons}
                 setShowVariantModal={setShowVariantModal}
                 setShowAddonModal={setShowAddonModal}
-                handleToggleVariant={(id) => setSelectedVariants(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id])}
+                handleToggleVariant={(id) => setSelectedVariants(prev => prev.some(v => String(v) === String(id)) ? prev.filter(v => String(v) !== String(id)) : [...prev, id])}
                 handleToggleAddon={(id) => setSelectedAddons(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id])}
+                handleEditVariant={handleEditVariant}
+                handleManageVariant={handleManageVariant}
+                handleEditAddon={handleEditAddon}
+                handleDeleteAddon={setAddonToDelete}
                 handleSave={handleSave}
                 onBack={handleClose}
             />
 
             <AddVariantModal
                 isOpen={showVariantModal}
-                onClose={() => setShowVariantModal(false)}
+                onClose={resetVariantModal}
                 newVariant={newVariant}
                 setNewVariant={setNewVariant}
-                onSave={handleCreateVariant}
-                isLoading={isCreatingVariant}
+                onSave={handleSaveVariant}
+                isLoading={isCreatingVariant || getVariantById.isPending || updateVariant.isPending}
+                editingVariant={editingVariant}
             />
 
             <AddAddonModal
                 isOpen={showAddonModal}
-                onClose={() => setShowAddonModal(false)}
+                onClose={resetAddonModal}
                 newAddon={newAddon}
                 setNewAddon={setNewAddon}
-                onSave={handleCreateAddon}
-                isLoading={isCreatingAddon}
+                onSave={handleSaveAddon}
+                isLoading={isCreatingAddon || updateAddon.isPending}
+                editingAddon={editingAddon}
+            />
+
+            <ConfirmDialog
+                isOpen={Boolean(variantToManage)}
+                onClose={() => setVariantToManage(null)}
+                onConfirm={confirmManageVariant}
+                title={t(variantToManage?.action === 'disable' ? 'menuItems.disableVariantTitle' : 'menuItems.deleteVariantTitle')}
+                subtitle={t(variantToManage?.action === 'disable' ? 'menuItems.disableVariantConfirmation' : 'menuItems.deleteVariantConfirmation')}
+                confirmText={t(variantToManage?.action === 'disable' ? 'menuItems.disableVariant' : 'menuItems.deleteVariant')}
+                isLoading={updateVariant.isPending || deleteVariant.isPending}
+            />
+
+            <ConfirmDialog
+                isOpen={Boolean(addonToDelete)}
+                onClose={() => setAddonToDelete(null)}
+                onConfirm={confirmDeleteAddon}
+                title={t('menuItems.deleteAddonTitle')}
+                subtitle={t('menuItems.deleteAddonConfirmation')}
+                confirmText={t('menuItems.deleteAddon')}
+                isLoading={deleteAddon.isPending}
             />
         </div>
     );

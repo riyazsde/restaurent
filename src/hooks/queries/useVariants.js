@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import variantsService from '../../services/variantsService';
 import { toast } from 'react-toastify';
 
@@ -8,12 +9,14 @@ export const QUERY_KEYS = {
 
 export const useVariants = () => {
     const queryClient = useQueryClient();
+    const { t } = useTranslation('settings');
 
     const getVariants = useQuery({
         queryKey: [QUERY_KEYS.VARIANTS],
         queryFn: async () => {
             const res = await variantsService.getAllVariants();
-            return res.success !== undefined ? res.data : res;
+            if (res.success === false) throw new Error(res.message || 'Failed to fetch variants');
+            return (res.success !== undefined ? res.data : res) || [];
         }
     });
 
@@ -23,9 +26,32 @@ export const useVariants = () => {
             if (res.success === false) throw new Error(res.message || 'Failed to create variant');
             return res.data || res;
         },
-        onSuccess: (data) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.VARIANTS] });
-            toast.success('Variant created successfully');
+            toast.success(t('menuItems.messages.variantCreated'));
+        },
+        onError: (error) => {
+            toast.error(error.message);
+        }
+    });
+
+    const getVariantById = useMutation({
+        mutationFn: async (id) => {
+            const res = await variantsService.getVariantById(id);
+            if (res.success === false) throw new Error(res.message || 'Failed to fetch variant');
+            return res.data || res;
+        }
+    });
+
+    const updateVariant = useMutation({
+        mutationFn: async (data) => {
+            const res = await variantsService.updateVariant(data);
+            if (res.success === false) throw new Error(res.message || 'Failed to update variant');
+            return res.data || res;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.VARIANTS] });
+            toast.success(t('menuItems.messages.variantUpdated'));
         },
         onError: (error) => {
             toast.error(error.message);
@@ -40,10 +66,18 @@ export const useVariants = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.VARIANTS] });
-            toast.success('Variant deleted successfully');
+            toast.success(t('menuItems.messages.variantDeleted'));
         },
         onError: (error) => {
             toast.error(error.message);
+        }
+    });
+
+    const deleteVariantMapping = useMutation({
+        mutationFn: async (id) => {
+            const res = await variantsService.deleteVariantMapping(id);
+            if (res.success === false) throw new Error(res.message || 'Failed to remove variant from menu item');
+            return res;
         }
     });
 
@@ -58,14 +92,18 @@ export const useVariants = () => {
     const getMappedVariantsMutation = useMutation({
         mutationFn: async (itemId) => {
             const res = await variantsService.getMappedVariantsByItemId(itemId);
+            if (res.success === false) throw new Error(res.message || 'Failed to fetch variant assignments');
             return res.success !== undefined ? res.data : res;
         }
     });
 
     return {
         getVariants,
+        getVariantById,
         createVariant,
+        updateVariant,
         deleteVariant,
+        deleteVariantMapping,
         mapVariantToItem,
         getMappedVariantsMutation
     };

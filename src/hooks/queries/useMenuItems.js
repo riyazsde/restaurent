@@ -28,6 +28,14 @@ export const useMenuItems = () => {
         }
     });
 
+    const getMenuItemById = useMutation({
+        mutationFn: async (id) => {
+            const res = await itemsService.getItemById(id);
+            if (res.success === false) throw new Error(res.message || 'Failed to fetch menu item');
+            return res.data || res;
+        }
+    });
+
     const createMenuItem = useMutation({
         mutationFn: async (data) => {
             const res = await itemsService.createItem(data);
@@ -75,6 +83,7 @@ export const useMenuItems = () => {
 
     return {
         getMenuItems,
+        getMenuItemById,
         createMenuItem,
         updateMenuItem,
         deleteMenuItem

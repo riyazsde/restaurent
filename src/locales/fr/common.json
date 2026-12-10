@@ -602,7 +602,16 @@
         "label": "Navigation de pied de page",
         "quickLinks": "Liens rapides",
         "others": "Autres",
-        "aboutUs": "À propos"
+        "aboutUs": "À propos",
+        "newsletterTitle": "Inscrivez-vous à la newsletter et devenez membre",
+        "newsletterDescription": "Recevez des offres exclusives, des articles originaux, des actualités, des événements et un accès anticipé.",
+        "emailLabel": "Adresse e-mail",
+        "emailPlaceholder": "E-mail*",
+        "signMeUp": "M'inscrire",
+        "subscribing": "Inscription en cours...",
+        "subscribed": "Votre inscription a bien été enregistrée",
+        "talkToExpert": "Parler à un expert POS",
+        "newsletterError": "Impossible de vous inscrire pour le moment. Veuillez réessayer."
       },
       "infoPages": {
         "features": {

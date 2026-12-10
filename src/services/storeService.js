@@ -72,15 +72,16 @@ class StoreService {
   }
 
   // Renew restaurant subscription
-  async renewSubscription(payload = {}) {
+  async renewSubscription(payload = {}, idempotencyKey) {
     try {
-      const idempotencyKey = `plan-renewal-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      const requestKey = idempotencyKey
+        || `plan-renewal-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
       const response = await api.post(
         API_ENDPOINTS.SUBSCRIPTION_RENEW,
         payload,
         {
           headers: {
-            'Idempotency-Key': idempotencyKey
+            'Idempotency-Key': requestKey
           }
         }
       );
