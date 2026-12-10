@@ -44,6 +44,8 @@
         "onboardingDate": "Onboarding Date (Optional)",
         "createPassword": "Create Password",
         "confirmPassword": "Confirm Password",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
         "permissions": "Permissions",
         "grantLogin": "Grant Login Permission",
         "activeStatus": "Active Status",

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
+import { Eye, EyeOff } from 'lucide-react';
 import { useCreateEmployee } from '../../hooks/queries/useEmployee';
 
 const CreateEmployee = () => {
@@ -17,6 +18,8 @@ const CreateEmployee = () => {
         password: '',
         confirm_password: ''
     });
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -213,14 +216,25 @@ const CreateEmployee = () => {
                         <label className="block text-sm font-medium text-gray-800 mb-1.5">
                             {t('create.createPassword', 'Create Password')}
                         </label>
-                        <input
-                            type="password"
-                            name="password"
-                            value={formData.password}
-                            onChange={handleChange}
-                            placeholder={t('create.placeholders.password', 'Create Password')}
-                            className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white"
-                        />
+                        <div className="relative">
+                            <input
+                                type={showPassword ? 'text' : 'password'}
+                                name="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                placeholder={t('create.placeholders.password', 'Create Password')}
+                                className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 pr-12 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((visible) => !visible)}
+                                aria-label={t(showPassword ? 'create.hidePassword' : 'create.showPassword')}
+                                aria-pressed={showPassword}
+                                className="absolute inset-y-0 right-0 flex items-center px-4 text-gray-500 hover:text-gray-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-purple-400 rounded-r-[8px]"
+                            >
+                                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Confirm Password */}
@@ -228,14 +242,25 @@ const CreateEmployee = () => {
                         <label className="block text-sm font-medium text-gray-800 mb-1.5">
                             {t('create.confirmPassword', 'Confirm Password')}
                         </label>
-                        <input
-                            type="password"
-                            name="confirm_password"
-                            value={formData.confirm_password}
-                            onChange={handleChange}
-                            placeholder={t('create.placeholders.confirmPassword', 'Confirm Password')}
-                            className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white"
-                        />
+                        <div className="relative">
+                            <input
+                                type={showConfirmPassword ? 'text' : 'password'}
+                                name="confirm_password"
+                                value={formData.confirm_password}
+                                onChange={handleChange}
+                                placeholder={t('create.placeholders.confirmPassword', 'Confirm Password')}
+                                className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 pr-12 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowConfirmPassword((visible) => !visible)}
+                                aria-label={t(showConfirmPassword ? 'create.hidePassword' : 'create.showPassword')}
+                                aria-pressed={showConfirmPassword}
+                                className="absolute inset-y-0 right-0 flex items-center px-4 text-gray-500 hover:text-gray-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-purple-400 rounded-r-[8px]"
+                            >
+                                {showConfirmPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Submit Button */}

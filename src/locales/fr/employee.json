@@ -44,6 +44,8 @@
         "onboardingDate": "Date d'intégration (Optionnel)",
         "createPassword": "Créer un mot de passe",
         "confirmPassword": "Confirmer le mot de passe",
+        "showPassword": "Afficher le mot de passe",
+        "hidePassword": "Masquer le mot de passe",
         "permissions": "Autorisations",
         "grantLogin": "Accorder la permission de connexion",
         "activeStatus": "Statut actif",
