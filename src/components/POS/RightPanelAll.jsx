@@ -10,6 +10,7 @@ import { IoCheckmarkCircle } from 'react-icons/io5';
 import { FaClock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import api from '../../api/api';
 import { usePaymentOptions, useCreatePayment, useCreatePosOrder, useTaxSetup, useRestaurant } from '../../hooks/queries/usePos';
 import useAuthStore from '../../store/authStore';
@@ -35,7 +36,8 @@ import {
     getAddonName,
     getPosOrderErrorMessage,
     getPosTaxSetup,
-    getPosTaxMappingIssues
+    getPosTaxMappingIssues,
+    shouldRequireDineInSlot
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
@@ -166,8 +168,14 @@ const SlotPicker = ({
     }
     if (Object.values(slotsByType).every((slots) => slots.length === 0)) {
         return (
-            <div className="mb-3 text-[11px] text-gray-500 px-2 py-2 bg-gray-50 rounded-lg">
-                {t('noSlots', 'No slots available for this table')}
+            <div className="mb-3 text-[11px] text-gray-600 px-2 py-2 bg-gray-50 rounded-lg">
+                <p>{t('noSlotsConfigured', 'No time slots are configured for this restaurant. You can still send this dine-in order without a slot.')}</p>
+                <Link
+                    to="/dashboard/reservations"
+                    className="inline-block mt-1 text-purple-700 underline hover:text-purple-900"
+                >
+                    {t('manageSlots', 'Manage slots in Reservations')}
+                </Link>
             </div>
         );
     }
@@ -958,8 +966,22 @@ const RightPanelAll = ({
             toast.warn(t('selectTablePrompt', 'Please select a table for Dine-in'));
             return false;
         }
-        if (requireDineInSlot && dining === 'Dine in' && table && !selectedSlot) {
-            toast.warn(t('pleaseSelectSlot', 'Please select a time slot for Dine in'));
+        if (
+            requireDineInSlot &&
+            dining === 'Dine in' &&
+            table &&
+            !selectedSlot &&
+            shouldRequireDineInSlot({
+                slots: slotsResponse?.data,
+                loading: slotsLoading,
+                error: slotsError
+            })
+        ) {
+            toast.warn(
+                slotsError
+                    ? t('slotsError', 'Unable to load slots. Please try again.')
+                    : t('pleaseSelectSlot', 'Please select a time slot for Dine in')
+            );
             return false;
         }
         return true;

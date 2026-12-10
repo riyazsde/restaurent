@@ -8,10 +8,23 @@ import {
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues,
+    shouldRequireDineInSlot,
     getVariantOptionId,
     getVariantName,
     getVariantSurcharge
 } from './posHelpers';
+
+describe('POS dine-in slot requirements', () => {
+    test('allows dine-in orders when no slots are configured', () => {
+        expect(shouldRequireDineInSlot({ slots: [] })).toBe(false);
+    });
+
+    test('requires slot selection when slots exist or the slot list failed to load', () => {
+        expect(shouldRequireDineInSlot({ slots: [{ _id: 'slot-1' }] })).toBe(true);
+        expect(shouldRequireDineInSlot({ loading: true })).toBe(true);
+        expect(shouldRequireDineInSlot({ error: true })).toBe(true);
+    });
+});
 
 describe('POS bill and checkout amounts', () => {
     test('resolves variant and add-on names from either root or populated relation fields', () => {

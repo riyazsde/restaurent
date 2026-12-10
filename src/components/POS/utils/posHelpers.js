@@ -3,6 +3,10 @@ import { roundCurrencyAmount } from '../../../utils/currencyUtils';
 import { normalizeDiningOption } from '../../../utils/diningOption';
 export { formatCurrency } from '../../../utils/currencyUtils';
 
+export const shouldRequireDineInSlot = ({ slots, loading, error }) => (
+    loading || error || (Array.isArray(slots) && slots.length > 0)
+);
+
 /**
  * Resolves full image URL with backend fallback
  */

@@ -71,6 +71,8 @@
   "loadingSlots": "Chargement des créneaux...",
   "slotsError": "Impossible de charger les créneaux. Veuillez réessayer.",
   "noSlots": "Aucun créneau disponible pour cette table",
+  "noSlotsConfigured": "Aucun créneau horaire n'est configuré pour ce restaurant. Vous pouvez tout de même envoyer cette commande sur place sans créneau.",
+  "manageSlots": "Gérer les créneaux dans Réservations",
   "slot": "Créneau",
   "clear": "Effacer",
   "slotTypes": {

@@ -71,6 +71,8 @@
   "loadingSlots": "Loading slots...",
   "slotsError": "Unable to load slots. Please try again.",
   "noSlots": "No slots available for this table",
+  "noSlotsConfigured": "No time slots are configured for this restaurant. You can still send this dine-in order without a slot.",
+  "manageSlots": "Manage slots in Reservations",
   "slot": "Slot",
   "clear": "Clear",
   "slotTypes": {
