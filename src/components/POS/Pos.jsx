@@ -125,7 +125,7 @@ const POS = () => {
             {/* Top Bar with Title, Language Selector, Actions, and Food/Bar Segmented Tab */}
             <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-5 gap-3">
                 <div className="flex items-center gap-3">
-                    <h1 style={{ fontFamily: 'Manrope' }} className="text-[22px] sm:text-[26px] font-bold text-gray-900 tracking-tight whitespace-nowrap">
+                    <h1 style={{ fontFamily: 'Manrope' }} className="text-[18px] sm:text-[20px] font-bold text-gray-900 tracking-tight whitespace-nowrap">
                         {t('posTitle', 'POS - Point of Sales')}
                     </h1>
                 </div>
