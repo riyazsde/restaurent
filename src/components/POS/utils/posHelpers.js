@@ -496,7 +496,8 @@ export const buildPosOrderPayload = ({
     restaurantId,
     kitchenId,
     posType = 'Food',
-    slot
+    slot,
+    taxAmount = 0
 }) => {
     const customerId = selectedCustomer?.Customer_id || selectedCustomer?.id;
     const tableId = selectedTable?.table_id?.Table_id || selectedTable?.Table_id || selectedTable?.id;
@@ -537,7 +538,7 @@ export const buildPosOrderPayload = ({
 
     const payload = {
         items,
-        Tax: 0,
+        Tax: Number.isFinite(Number(taxAmount)) ? Number(taxAmount) : 0,
         Dining_Option: diningOption,
         Order_Type: posType,
         Restaurant_id: restaurantId,

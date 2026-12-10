@@ -157,7 +157,7 @@ describe('POS bill and checkout amounts', () => {
         ]);
     });
 
-    test('sends menu item identifiers without client-calculated prices or totals', () => {
+    test('sends menu item identifiers and tax without client-calculated prices or totals', () => {
         const taxBreakdown = [{
             id: 'tax-5',
             title: 'Demo Tax',
@@ -184,7 +184,7 @@ describe('POS bill and checkout amounts', () => {
         expect(payload.items[0]).not.toHaveProperty('addon_price');
         expect(payload.items[0]).not.toHaveProperty('line_total');
         expect(payload).toMatchObject({
-            Tax: 0,
+            Tax: 2.5,
             Order_Status: 'Preparing',
             payment_status: 'Pending'
         });
@@ -192,6 +192,41 @@ describe('POS bill and checkout amounts', () => {
         expect(payload).not.toHaveProperty('Total');
         expect(payload).not.toHaveProperty('Grand_Total');
         expect(payload).not.toHaveProperty('total_amount');
+    });
+
+    test('includes the calculated tax in the order request used for payment', () => {
+        const cart = [{
+            item_id: 1,
+            item_Quentry: 1,
+            itemDetails: { Price: 8000, 'item-name': 'Mojito fraise' }
+        }];
+        const taxSetups = [{
+            Tax_setup_id: 1,
+            title: 'VAT',
+            rate: 18,
+            type: 'Exclusive',
+            Status: true
+        }];
+        const taxSetup = getPosTaxSetup(taxSetups);
+        const totals = calculateCartTotals(
+            cart,
+            taxSetup.rate,
+            'XOF',
+            taxSetup.type,
+            taxSetups,
+            taxSetup
+        );
+        const payload = buildPosOrderPayload({
+            cartItems: cart,
+            diningOption: 'Take Away',
+            kitchenId: 1,
+            taxAmount: totals.taxAmount,
+            currency: 'XOF'
+        });
+
+        expect(totals).toMatchObject({ subTotal: 8000, taxAmount: 1440, total: 9440 });
+        expect(payload.Tax).toBe(1440);
+        expect(payload).not.toHaveProperty('Total');
     });
 
     test('builds a walk-in dine-in order without requiring customer or table data', () => {
@@ -257,7 +292,7 @@ describe('POS bill and checkout amounts', () => {
             item_Quentry: 1
         });
         expect(orderPayload).toMatchObject({
-            Tax: 0,
+            Tax: 300,
             Order_Status: 'Preparing',
             payment_status: 'Pending'
         });
@@ -323,7 +358,7 @@ describe('POS bill and checkout amounts', () => {
         });
 
         expect(payload).toMatchObject({
-            Tax: 0,
+            Tax: 2,
             payment_status: 'Pending',
             items: [{ item_id: 18, item_Quentry: 2 }]
         });
@@ -411,7 +446,7 @@ describe('POS bill and checkout amounts', () => {
 
         expect(payload).toMatchObject({
             Dining_Option: 'Take away',
-            Tax: 0,
+            Tax: 325,
             Order_Status: 'Preparing',
             payment_status: 'Pending',
             items: [{
