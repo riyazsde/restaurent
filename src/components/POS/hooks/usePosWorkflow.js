@@ -72,16 +72,15 @@ export const usePosWorkflow = () => {
     } = useRestaurant();
     const {
         data: kitchenStations = [],
-        isLoading: isKitchenLoading
+        isLoading: isKitchenLoading,
+        isError: isKitchenError,
+        error: kitchenError,
+        isFetched: isKitchenFetched,
+        isFetching: isKitchenFetching,
+        refetch: refetchKitchenStations
     } = useKitchenStations();
-    const {
-        data: taxSetupData = [],
-        isLoading: isTaxLoading
-    } = useTaxSetup();
-    const {
-        data: rawCategories = [],
-        isLoading: isCategoriesLoading
-    } = useCategories();
+    const { data: taxSetupData = [] } = useTaxSetup();
+    const { data: rawCategories = [] } = useCategories();
     const {
         data: rawItems = [],
         isLoading: isItemsLoading,
@@ -90,9 +89,25 @@ export const usePosWorkflow = () => {
         refetch: refetchPosItems
     } = usePosItems();
 
-    const { data: rawFloors = [], isLoading: isFloorsLoading } = useFloors();
+    const {
+        data: rawFloors = [],
+        isLoading: isFloorsLoading,
+        isError: isFloorsError,
+        error: floorsError,
+        isFetched: areFloorsFetched,
+        isFetching: areFloorsFetching,
+        refetch: refetchFloors
+    } = useFloors();
     const { data: rawTables = [], isLoading: isTablesLoading } = useMappedTables();
-    const { data: customers = [], isLoading: isCustomersLoading } = useCustomers();
+    const {
+        data: customers = [],
+        isLoading: isCustomersLoading,
+        isError: isCustomersError,
+        error: customersError,
+        isFetched: areCustomersFetched,
+        isFetching: areCustomersFetching,
+        refetch: refetchCustomers
+    } = useCustomers();
     const createPosOrderMutation = useCreatePosOrder();
     const sendToKitchenMutation = useSendToKitchen();
     const createCustomerMutation = useCreateCustomer();
@@ -533,6 +548,14 @@ export const usePosWorkflow = () => {
             toast
         });
         if (!isValid) return;
+        if (isKitchenLoading) {
+            toast.info(t('kitchenStillLoading', 'Kitchen setup is still loading. Please wait and try again.'));
+            return;
+        }
+        if (!kitchenId) {
+            toast.error(t('kitchenMissing', 'No kitchen station is configured. Ask your administrator to set one up before sending orders to the kitchen.'));
+            return;
+        }
         if (taxMappingIssues.length > 0) {
             toast.error(t('taxMappingError', {
                 items: taxMappingIssues.join(', '),
@@ -542,7 +565,7 @@ export const usePosWorkflow = () => {
         }
         if (orderSubmissionInFlightRef.current) return;
 
-        const resolvedKitchenId = kitchenId || 1;
+        const resolvedKitchenId = kitchenId;
         const resolvedRestaurantId = restaurantId || undefined;
 
         const orderPayload = buildPosOrderPayload({
@@ -642,7 +665,13 @@ export const usePosWorkflow = () => {
     }, [customers, customerSearchTerm]);
 
     // Initial Loading Skeleton Status
-    const isInitialLoading = isRestaurantLoading || isKitchenLoading || isTaxLoading || isCategoriesLoading || isItemsLoading;
+    const isInitialLoading = isRestaurantLoading || isItemsLoading;
+
+    const retrySetupData = () => Promise.all([
+        refetchKitchenStations(),
+        refetchFloors(),
+        refetchCustomers()
+    ]);
 
     return {
         // Tab & Mode
@@ -681,9 +710,24 @@ export const usePosWorkflow = () => {
         hasRegisterPermissionError,
         retryRegisterLoad,
         isRetryingRegisterLoad: isItemsFetching,
-        filteredCustomers,
-        tables,
+        kitchenStationsList,
+        isKitchenLoading,
+        isKitchenError,
+        kitchenError,
+        isKitchenFetched,
         floors,
+        isFloorsLoading,
+        isFloorsError,
+        floorsError,
+        areFloorsFetched,
+        filteredCustomers,
+        isCustomersLoading,
+        isCustomersError,
+        customersError,
+        areCustomersFetched,
+        retrySetupData,
+        isRetryingSetupData: isKitchenFetching || areFloorsFetching || areCustomersFetching,
+        tables,
         restaurantData,
         taxSetup,
         taxSetupData,

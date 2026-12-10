@@ -185,11 +185,20 @@ export const useKitchenStations = () => {
     queryKey: ['kitchen_stations'],
     queryFn: async () => {
       const kitchenService = (await import('../../services/kitchenService')).default;
-      const res = await kitchenService.getKitchenByAuth();
-      if (res && res.success !== false) {
-        return Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : []);
+      try {
+        const res = await kitchenService.getKitchenByAuth();
+        if (res?.success === false) {
+          if (/not found|no kitchens/i.test(res.message || '')) return [];
+          throw new Error(res.message || 'Failed to load kitchen stations');
+        }
+        const stations = res?.success !== undefined ? res.data : res;
+        if (stations == null) return [];
+        if (!Array.isArray(stations)) throw new Error('Unexpected kitchen station response');
+        return stations;
+      } catch (error) {
+        if (error?.status === 404 || /not found|no kitchens/i.test(error?.message || '')) return [];
+        throw error instanceof Error ? error : new Error(error?.message || 'Failed to load kitchen stations');
       }
-      return [];
     }
   });
 };

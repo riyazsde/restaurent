@@ -59,6 +59,63 @@ const POS = () => {
         }
     }, [searchQuery]);
 
+    const setupNotices = [];
+    if (pos.isKitchenFetched) {
+        setupNotices.push(pos.isKitchenError
+            ? {
+                id: 'kitchen-error',
+                message: t('kitchenLoadError', {
+                    message: pos.kitchenError?.message || t('setupUnknownError', 'Please try again.'),
+                    defaultValue: 'Could not load kitchen stations: {{message}}'
+                }),
+                isError: true
+            }
+            : pos.kitchenStationsList.length === 0
+                ? {
+                    id: 'kitchen-missing',
+                    message: t('kitchenMissing', 'No kitchen station is configured. Ask your administrator to set one up before sending orders to the kitchen.')
+                }
+                : null);
+    }
+    if (pos.areFloorsFetched) {
+        setupNotices.push(pos.isFloorsError
+            ? {
+                id: 'floors-error',
+                message: t('floorsLoadError', {
+                    message: pos.floorsError?.message || t('setupUnknownError', 'Please try again.'),
+                    defaultValue: 'Could not load floors: {{message}}'
+                }),
+                isError: true
+            }
+            : pos.floors.length === 0
+                ? {
+                    id: 'floors-missing',
+                    message: t('floorsMissing', 'No floor is configured. Add a floor in Floor Plan to enable dine-in table selection.'),
+                    action: 'floor'
+                }
+                : null);
+    }
+    if (pos.areCustomersFetched) {
+        setupNotices.push(pos.isCustomersError
+            ? {
+                id: 'customers-error',
+                message: t('customersLoadError', {
+                    message: pos.customersError?.message || t('setupUnknownError', 'Please try again.'),
+                    defaultValue: 'Could not load customers: {{message}}'
+                }),
+                isError: true
+            }
+            : pos.filteredCustomers.length === 0
+                ? {
+                    id: 'customers-missing',
+                    message: t('customersMissing', 'No customers are registered yet. Add one from the customer selector when creating an order.'),
+                    action: 'customer'
+                }
+                : null);
+    }
+    const visibleSetupNotices = setupNotices.filter(Boolean);
+    const hasSetupLoadError = visibleSetupNotices.some(notice => notice.isError);
+
     // Initial Loading Skeleton State
     if (pos.isInitialLoading) {
         return (
@@ -180,6 +237,60 @@ const POS = () => {
                     />
                 </div>
             </div>
+
+            {visibleSetupNotices.length > 0 && (
+                <section
+                    aria-label={t('posSetupStatus', 'POS setup status')}
+                    className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4"
+                >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+                            <div>
+                                <h2 className="font-semibold text-amber-950">
+                                    {t('posSetupNeedsAttention', 'POS setup needs attention')}
+                                </h2>
+                                <ul className="mt-1 space-y-1 text-sm text-amber-900">
+                                    {visibleSetupNotices.map(notice => (
+                                        <li key={notice.id}>{notice.message}</li>
+                                    ))}
+                                </ul>
+                                {visibleSetupNotices.some(notice => notice.action === 'floor') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/dashboard/floorplan/create')}
+                                        className="mt-2 text-sm font-semibold text-purple-800 underline underline-offset-2"
+                                    >
+                                        {t('addFloor', 'Add a floor')}
+                                    </button>
+                                )}
+                                {visibleSetupNotices.some(notice => notice.action === 'customer') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => pos.setShowCustomerDropdown(true)}
+                                        className="mt-2 text-sm font-semibold text-purple-800 underline underline-offset-2"
+                                    >
+                                        {t('addCustomer', 'Open customer selector')}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        {hasSetupLoadError && (
+                            <button
+                                type="button"
+                                onClick={pos.retrySetupData}
+                                disabled={pos.isRetryingSetupData}
+                                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <RefreshCw className={`h-4 w-4 ${pos.isRetryingSetupData ? 'animate-spin' : ''}`} aria-hidden="true" />
+                                {pos.isRetryingSetupData
+                                    ? t('retrying', 'Retrying...')
+                                    : t('retry', 'Try again')}
+                            </button>
+                        )}
+                    </div>
+                </section>
+            )}
 
             {/* Main POS Content Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

@@ -13,7 +13,14 @@ export const useCategories = () => {
         queryKey: [QUERY_KEYS.CATEGORIES],
         queryFn: async () => {
             const res = await itemTypesService.getAllItemTypes();
-            return res.success !== undefined ? res.data : res;
+            if (res?.success === false) {
+                if (/not found|no categories/i.test(res.message || '')) return [];
+                throw new Error(res.message || 'Failed to fetch categories');
+            }
+            const categories = res?.success !== undefined ? res.data : res;
+            if (categories == null) return [];
+            if (!Array.isArray(categories)) throw new Error('Unexpected categories response');
+            return categories;
         }
     });
 

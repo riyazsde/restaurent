@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import MenuItemForm from '../Settings/MenuItems/MenuItemForm';
+import CategoriesView from '../Settings/CategoriesView';
 import AddVariantModal from '../Settings/MenuItems/AddVariantModal';
 import AddAddonModal from '../Settings/MenuItems/AddAddonModal';
 import ConfirmDialog from '../common/ConfirmDialog';
@@ -51,6 +52,7 @@ const CreateMenuItem = () => {
     const [showVariants, setShowVariants] = useState(false);
     const [showAddons, setShowAddons] = useState(false);
     const [isSavingItem, setIsSavingItem] = useState(false);
+    const [showCategories, setShowCategories] = useState(false);
 
     // Modal States
     const [showVariantModal, setShowVariantModal] = useState(false);
@@ -73,7 +75,8 @@ const CreateMenuItem = () => {
 
     const availableVariants = getVariants.data || [];
     const availableAddons = getAddons.data || [];
-    const availableCategories = getCategories.data || [];
+    const availableCategories = Array.isArray(getCategories.data) ? getCategories.data : [];
+    const activeCategories = availableCategories.filter(category => category?.Status !== false);
 
     // Resolve image to a full URL for the API
     const resolveImageUrl = (image) => {
@@ -93,7 +96,11 @@ const CreateMenuItem = () => {
             return toast.error(t('menuItems.messages.priceRequired', 'Price is required'));
         }
         if (!formData.itemsTypesId) {
-            return toast.error(t('menuItems.messages.categoryRequired', 'Category is required'));
+            return toast.error(
+                activeCategories.length === 0
+                    ? t('menuItems.noActiveCategories', 'No active categories found. Create a category before saving this menu item.')
+                    : t('menuItems.messages.categoryRequired', 'Category is required')
+            );
         }
 
         setIsSavingItem(true);
@@ -295,6 +302,10 @@ const CreateMenuItem = () => {
         navigate(returnUrl);
     };
 
+    if (showCategories) {
+        return <CategoriesView onBack={() => setShowCategories(false)} />;
+    }
+
     return (
         <div className="bg-transparent min-h-screen pb-20 font-poppins px-4 sm:px-6">
             <MenuItemForm
@@ -302,6 +313,10 @@ const CreateMenuItem = () => {
                 setFormData={setFormData}
                 isLoading={isSavingItem}
                 availableCategories={availableCategories}
+                isLoadingCategories={getCategories.isLoading}
+                isCategoriesError={getCategories.isError}
+                onManageCategories={() => setShowCategories(true)}
+                onRetryCategories={getCategories.refetch}
                 availableVariants={availableVariants}
                 availableAddons={availableAddons}
                 isLoadingVariantDetails={getVariantById.isPending}

@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaEdit, FaTrash } from 'react-icons/fa';
 import { FiSlash, FiUpload, FiX } from 'react-icons/fi';
@@ -26,6 +26,10 @@ const MenuItemForm = ({
     availableVariants = [],
     availableAddons,
     availableCategories = [],
+    isLoadingCategories = false,
+    isCategoriesError = false,
+    onManageCategories,
+    onRetryCategories,
     selectedVariants,
     selectedAddons,
     handleToggleVariant,
@@ -46,21 +50,29 @@ const MenuItemForm = ({
     const fileInputRef = useRef(null);
     const uploadImageMutation = useUploadStoreImage();
     const isUploading = uploadImageMutation.isPending;
+    const activeCategories = useMemo(
+        () => availableCategories.filter(category => category?.Status !== false),
+        [availableCategories]
+    );
 
     useEffect(() => {
-        if (Array.isArray(availableCategories) && availableCategories.length > 0) {
-            const hasValidSelection = availableCategories.some(c => String(c.Items_types_id || c.id) === String(formData.itemsTypesId));
+        if (activeCategories.length > 0) {
+            const hasValidSelection = activeCategories.some(c =>
+                String(c.Items_types_id ?? c.id) === String(formData.itemsTypesId)
+            );
             if (!hasValidSelection) {
-                const defaultCat = availableCategories.find(c => c.Status !== false) || availableCategories[0];
+                const defaultCat = activeCategories[0];
                 if (defaultCat) {
                     setFormData(prev => ({
                         ...prev,
-                        itemsTypesId: String(defaultCat.Items_types_id || defaultCat.id)
+                        itemsTypesId: String(defaultCat.Items_types_id ?? defaultCat.id)
                     }));
                 }
             }
+        } else if (!isLoadingCategories && !isCategoriesError && formData.itemsTypesId) {
+            setFormData(prev => ({ ...prev, itemsTypesId: '' }));
         }
-    }, [availableCategories, formData.itemsTypesId, setFormData]);
+    }, [activeCategories, formData.itemsTypesId, isLoadingCategories, isCategoriesError, setFormData]);
 
     const handleFileSelect = async (e) => {
         const file = e.target.files?.[0];
@@ -423,28 +435,69 @@ const MenuItemForm = ({
                 {/* Category & Tax */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <label className="text-gray-500 font-medium text-lg">Category</label>
+                        <label htmlFor="menu-item-category" className="text-gray-500 font-medium text-lg">
+                            {t('menuItems.form.category', 'Category')} *
+                        </label>
                         <div className="relative p-[1.5px] rounded-xl overflow-hidden group">
                             <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-70 group-hover:opacity-100 transition-opacity"></div>
                             <div className="relative bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-3 pr-10">
                                 <select
+                                    id="menu-item-category"
+                                    required
                                     value={formData.itemsTypesId}
                                     onChange={(e) => {
                                         const val = e.target.value;
                                         setFormData(prev => ({ ...prev, itemsTypesId: val }));
                                     }}
-                                    className="w-full bg-transparent text-black font-medium focus:outline-none appearance-none"
+                                    disabled={isLoadingCategories || activeCategories.length === 0}
+                                    className="w-full bg-transparent text-black font-medium focus:outline-none appearance-none disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                    <option value="">Select Category</option>
-                                    {availableCategories.filter(cat => cat.Status).map((category) => (
-                                        <option key={category.Items_types_id} value={category.Items_types_id}>
-                                            {category.Name}
-                                        </option>
-                                    ))}
+                                    <option value="">
+                                        {isLoadingCategories
+                                            ? t('menuItems.categoriesLoading', 'Loading categories...')
+                                            : t('menuItems.selectCategory', 'Select Category')}
+                                    </option>
+                                    {activeCategories.map((category) => {
+                                        const categoryId = category.Items_types_id ?? category.id;
+                                        if (categoryId === undefined || categoryId === null || categoryId === '') return null;
+                                        return (
+                                            <option key={String(categoryId)} value={String(categoryId)}>
+                                                {category.Name || category.name || t('menuItems.unnamedCategory', 'Category')}
+                                            </option>
+                                        );
+                                    })}
                                 </select>
                                 <MdKeyboardArrowDown className="absolute right-4 top-1/2 -translate-y-1/2 text-black text-2xl pointer-events-none" />
                             </div>
                         </div>
+                        {isCategoriesError && (
+                            <p role="alert" className="text-sm text-red-600">
+                                {t('menuItems.categoriesLoadError', 'Could not load categories. Try again.')}
+                            </p>
+                        )}
+                        {activeCategories.length === 0 && !isLoadingCategories && !isCategoriesError && (
+                            <p className="text-sm text-amber-800" role="status">
+                                {t('menuItems.noActiveCategories', 'No active categories found. Create a category before saving this menu item.')}
+                            </p>
+                        )}
+                        {activeCategories.length === 0 && isCategoriesError && onRetryCategories && (
+                            <button
+                                type="button"
+                                onClick={onRetryCategories}
+                                className="text-sm font-semibold text-purple-800 underline underline-offset-2"
+                            >
+                                {t('menuItems.retryCategories', 'Retry loading categories')}
+                            </button>
+                        )}
+                        {activeCategories.length === 0 && !isLoadingCategories && onManageCategories && (
+                            <button
+                                type="button"
+                                onClick={onManageCategories}
+                                className="text-sm font-semibold text-purple-800 underline underline-offset-2"
+                            >
+                                {t('menuItems.createCategory', 'Create a category')}
+                            </button>
+                        )}
                     </div>
                     
                     <div className="space-y-2">
@@ -650,7 +703,7 @@ const MenuItemForm = ({
                     <button
                         type="button"
                         onClick={handleSave}
-                        disabled={isLoading}
+                        disabled={isLoading || isLoadingCategories || activeCategories.length === 0}
                         className="w-full py-4 rounded-xl bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] text-white text-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                     >
                         {isLoading && (

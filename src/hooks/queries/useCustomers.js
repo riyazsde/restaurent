@@ -14,11 +14,20 @@ export const useCustomers = (searchQuery = '') => {
                 }
                 return response.data || response || [];
             } else {
-                const response = await customerService.getAllCustomerByAuth();
-                if (response?.success === false) {
-                    throw new Error(response.message || 'Failed to fetch customers');
+                try {
+                    const response = await customerService.getAllCustomerByAuth();
+                    if (response?.success === false) {
+                        if (/not found|no customers/i.test(response.message || '')) return [];
+                        throw new Error(response.message || 'Failed to fetch customers');
+                    }
+                    const customerList = response?.success !== undefined ? response.data : response;
+                    if (customerList == null) return [];
+                    if (!Array.isArray(customerList)) throw new Error('Unexpected customer list response');
+                    return customerList;
+                } catch (error) {
+                    if (error?.status === 404 || /not found|no customers/i.test(error?.message || '')) return [];
+                    throw error instanceof Error ? error : new Error(error?.message || 'Failed to fetch customers');
                 }
-                return response.data || response || [];
             }
         },
         staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes

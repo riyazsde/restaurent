@@ -700,6 +700,10 @@ const MenuItemsTab = () => {
                     availableVariants={availableVariants}
                     availableAddons={availableAddons}
                     availableCategories={availableCategories}
+                    isLoadingCategories={getCategories.isLoading}
+                    isCategoriesError={getCategories.isError}
+                    onManageCategories={() => setShowCategories(true)}
+                    onRetryCategories={getCategories.refetch}
                     selectedVariants={selectedVariants}
                     selectedAddons={selectedAddons}
                     handleToggleVariant={handleToggleVariant}

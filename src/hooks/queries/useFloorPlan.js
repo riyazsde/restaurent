@@ -8,11 +8,20 @@ export const useFloors = () => {
   return useQuery({
     queryKey: [FLOOR_KEYS.FLOORS],
     queryFn: async () => {
-      const response = await floorService.getFloorsByAuth();
-      if (response && response.success) {
-        return response.data || [];
+      try {
+        const response = await floorService.getFloorsByAuth();
+        if (response?.success === false) {
+          if (/not found|no floors/i.test(response.message || '')) return [];
+          throw new Error(response.message || 'Failed to fetch floors');
+        }
+        const floors = response?.success !== undefined ? response.data : response;
+        if (floors == null) return [];
+        if (!Array.isArray(floors)) throw new Error('Unexpected floor response');
+        return floors;
+      } catch (error) {
+        if (error?.status === 404 || /not found|no floors/i.test(error?.message || '')) return [];
+        throw error instanceof Error ? error : new Error(error?.message || 'Failed to fetch floors');
       }
-      return [];
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
