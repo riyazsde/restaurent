@@ -1,5 +1,22 @@
 import { formatCurrency } from './currencyUtils';
 
+export const getInventoryCategoryId = (category) =>
+    category?.inventory_category_id ??
+    category?.Inventory_category_id ??
+    category?.category_id ??
+    category?.Category_id ??
+    category?.id ??
+    category?._id;
+
+export const getInventoryCategoryName = (category) =>
+    category?.category_name ??
+    category?.Category_name ??
+    category?.inventory_category_name ??
+    category?.Inventory_category_name ??
+    category?.name ??
+    category?.Name ??
+    '';
+
 /**
  * Calculates stock status based on current stock, min/max thresholds, and expiry date
  */

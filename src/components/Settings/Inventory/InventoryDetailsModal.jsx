@@ -12,7 +12,12 @@ import {
     FiTrendingUp 
 } from 'react-icons/fi';
 import { formatCurrency } from '../../../utils/currencyUtils';
-import { calculateDaysToExpiry, calculateStockStatus } from '../../../utils/inventoryUtils';
+import {
+    calculateDaysToExpiry,
+    calculateStockStatus,
+    getInventoryCategoryId,
+    getInventoryCategoryName
+} from '../../../utils/inventoryUtils';
 
 const InventoryDetailsModal = ({ item, currency, onClose, onAdjustStock, isAdjusting, categories = [] }) => {
     const { t } = useTranslation('settings');
@@ -36,8 +41,8 @@ const InventoryDetailsModal = ({ item, currency, onClose, onAdjustStock, isAdjus
         if (item.category_name) return item.category_name;
         if (typeof item.category === 'string' && isNaN(Number(item.category))) return item.category;
         const catId = item.category_id || item.category;
-        const found = categories.find(c => String(c.id || c._id) === String(catId));
-        return found ? (found.category_name || found.name) : (item.category || 'General');
+        const found = categories.find(c => String(getInventoryCategoryId(c)) === String(catId));
+        return found ? getInventoryCategoryName(found) : (item.category || 'General');
     })();
 
     const handleAdjustSubmit = (e) => {

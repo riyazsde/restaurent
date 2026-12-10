@@ -1,6 +1,18 @@
-import { computeInventoryStatistics, getInventoryItemMetrics } from './inventoryUtils';
+import {
+    computeInventoryStatistics,
+    getInventoryCategoryId,
+    getInventoryCategoryName,
+    getInventoryItemMetrics
+} from './inventoryUtils';
 
 describe('inventory metrics', () => {
+    test('reads inventory category identifiers and names from API records', () => {
+        const category = { Inventory_category_id: 12, Category_name: 'Produce' };
+
+        expect(getInventoryCategoryId(category)).toBe(12);
+        expect(getInventoryCategoryName(category)).toBe('Produce');
+    });
+
     test('uses the same stock and threshold fields as inventory rows', () => {
         const items = Array.from({ length: 8 }, (_, index) => ({
             id: index + 1,

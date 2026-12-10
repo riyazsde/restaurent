@@ -20,7 +20,9 @@ import inventoryCategoryService from '../../../services/inventoryCategoryService
 import { 
     calculateDaysToExpiry, 
     computeInventoryStatistics,
-    getInventoryItemMetrics
+    getInventoryItemMetrics,
+    getInventoryCategoryId,
+    getInventoryCategoryName
 } from '../../../utils/inventoryUtils';
 import { formatCurrency, resolveCurrencySymbol } from '../../../utils/currencyUtils';
 import { useRestaurant } from '../../../hooks/queries/usePos';
@@ -154,7 +156,12 @@ const InventoryManagementTab = () => {
             closeForm();
         },
         onError: (error) => {
-            toast.error(error.message || t('inventory.createError', 'Failed to create inventory item'));
+            const errorMessage = error?.message || error?.data?.message || '';
+            toast.error(
+                /invalid category_id|category not found/i.test(errorMessage)
+                    ? t('inventory.invalidCategoryResponse', 'The selected category was not found. Choose an available category and try again.')
+                    : errorMessage || t('inventory.createError', 'Failed to create inventory item')
+            );
         }
     });
 
@@ -169,7 +176,12 @@ const InventoryManagementTab = () => {
             setIsDetailsOpen(false);
         },
         onError: (error) => {
-            toast.error(error.message || t('inventory.updateError', 'Failed to update inventory item'));
+            const errorMessage = error?.message || error?.data?.message || '';
+            toast.error(
+                /invalid category_id|category not found/i.test(errorMessage)
+                    ? t('inventory.invalidCategoryResponse', 'The selected category was not found. Choose an available category and try again.')
+                    : errorMessage || t('inventory.updateError', 'Failed to update inventory item')
+            );
         }
     });
 
@@ -189,7 +201,11 @@ const InventoryManagementTab = () => {
     });
 
     // Fetch Categories
-    const { data: categoriesResponse } = useQuery({
+    const {
+        data: categoriesResponse,
+        isLoading: isCategoriesLoading,
+        isError: isCategoriesError
+    } = useQuery({
         queryKey: ['inventoryCategories', activeTab],
         queryFn: () => activeTab === 'Restaurant'
             ? inventoryCategoryService.getAllRestaurantCategories()
@@ -210,8 +226,8 @@ const InventoryManagementTab = () => {
         if (item.category_name) return item.category_name;
         if (typeof item.category === 'string' && isNaN(Number(item.category))) return item.category;
         const catId = item.category_id || item.category;
-        const found = categories.find(c => String(c.id || c._id) === String(catId));
-        return found ? (found.category_name || found.name) : (item.category || 'General');
+        const found = categories.find(c => String(getInventoryCategoryId(c)) === String(catId));
+        return found ? getInventoryCategoryName(found) : (item.category || 'General');
     };
 
     const adjustStockMutation = useMutation({
@@ -703,6 +719,8 @@ const InventoryManagementTab = () => {
                 isLoading={createMutation.isPending || updateMutation.isPending}
                 activeTab={activeTab}
                 categories={categories}
+                isCategoriesLoading={isCategoriesLoading}
+                isCategoriesError={isCategoriesError}
                 nextItemCode={nextItemCode}
             />
 

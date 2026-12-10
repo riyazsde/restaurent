@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FiX } from 'react-icons/fi';
 import { useRestaurant } from '../../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
+import { getInventoryCategoryId, getInventoryCategoryName } from '../../../utils/inventoryUtils';
 
 const defaultForm = {
     ingredient_name: '',
@@ -27,23 +28,33 @@ const InventoryModal = ({
     isLoading, 
     activeTab = 'Restaurant',
     categories = [],
-    nextItemCode = 'ING-001'
+    nextItemCode = 'ING-001',
+    isCategoriesLoading = false,
+    isCategoriesError = false
 }) => {
     const { t } = useTranslation('settings');
     const { data: restaurantData } = useRestaurant();
     const currency = resolveCurrencySymbol(restaurantData?.currency);
     const [formData, setFormData] = useState(defaultForm);
+    const [categoryError, setCategoryError] = useState('');
 
     useEffect(() => {
         if (isOpen) {
+            setCategoryError('');
             if (initialData) {
                 const code = initialData.ingredient_code || initialData.code || initialData.ingredient_id || (initialData.id ? `ING-00${initialData.id}` : 'ING-001');
+                const categoryReference = initialData.category_id ?? initialData.category;
+                const initialCategoryId = categoryReference && typeof categoryReference === 'object'
+                    ? getInventoryCategoryId(categoryReference)
+                    : categoryReference;
                 setFormData({
                     id: initialData.id || initialData._id,
                     ingredient_name: initialData.ingredient_name || initialData.name || '',
                     ingredient_code: code,
                     category: initialData.category_name || (typeof initialData.category === 'string' ? initialData.category : '') || '',
-                    category_id: initialData.category_id || (Number.isInteger(Number(initialData.category)) ? Number(initialData.category) : ''),
+                    category_id: initialCategoryId !== undefined && initialCategoryId !== null && initialCategoryId !== ''
+                        ? String(initialCategoryId)
+                        : '',
                     supplier: initialData.supplier || '',
                     expiry_date: initialData.expiry_date ? String(initialData.expiry_date).split('T')[0] : '',
                     on_hand_quantity: initialData.on_hand_quantity !== undefined ? initialData.on_hand_quantity : (initialData.on_hand !== undefined ? initialData.on_hand : (initialData.stock || '')),
@@ -74,30 +85,23 @@ const InventoryModal = ({
     const handleSubmit = (e) => {
         e.preventDefault();
 
-        let resolvedCategoryId = formData.category_id;
-        const categoryText = (formData.category || '').trim();
+        const selectedCategory = categories.find(category =>
+            String(getInventoryCategoryId(category)) === String(formData.category_id)
+        );
+        const resolvedCategoryId = getInventoryCategoryId(selectedCategory);
+        const categoryText = getInventoryCategoryName(selectedCategory);
 
-        // Match category from categories list or detect numeric ID
-        if (categoryText) {
-            const matched = categories.find(c => 
-                (c.category_name && c.category_name.toLowerCase() === categoryText.toLowerCase()) ||
-                (c.name && c.name.toLowerCase() === categoryText.toLowerCase()) ||
-                String(c.id || c._id) === categoryText
+        if (resolvedCategoryId === undefined || resolvedCategoryId === null || resolvedCategoryId === '') {
+            setCategoryError(
+                isCategoriesLoading
+                    ? t('inventory.loadingCategories', 'Loading categories...')
+                    : isCategoriesError
+                    ? t('inventory.categoryLoadError', 'Could not load categories. Refresh the page and try again.')
+                    : categories.length === 0
+                        ? t('inventory.noCategoriesAvailable', 'No inventory categories are available. Create a category before adding this item.')
+                        : t('inventory.invalidCategory', 'Choose a category from the available list.')
             );
-            if (matched) {
-                resolvedCategoryId = matched.id || matched._id;
-            } else if (Number.isInteger(Number(categoryText))) {
-                resolvedCategoryId = Number(categoryText);
-            }
-        }
-
-        // Fallback to first available category id or 1
-        if (!resolvedCategoryId) {
-            if (categories.length > 0 && (categories[0].id || categories[0]._id)) {
-                resolvedCategoryId = categories[0].id || categories[0]._id;
-            } else {
-                resolvedCategoryId = 1;
-            }
+            return;
         }
 
         const finalCode = formData.ingredient_code?.trim() || nextItemCode || `ING-${Math.floor(100 + Math.random() * 900)}`;
@@ -108,7 +112,7 @@ const InventoryModal = ({
             ingredient_code: finalCode,
             category: resolvedCategoryId,
             category_id: resolvedCategoryId,
-            category_name: categoryText || 'General',
+            category_name: categoryText,
             unit: (formData.unit || (activeTab === 'Restaurant' ? 'g' : 'bottle')).trim(),
             on_hand_quantity: parseFloat(formData.on_hand_quantity) || 0,
             minimum_stock: parseFloat(formData.minimum_stock) || 0,
@@ -183,35 +187,53 @@ const InventoryModal = ({
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-xs font-semibold text-gray-700">
+                                <label htmlFor="inventory-category-select" className="text-xs font-semibold text-gray-700">
                                     {t('inventory.category', 'Category')} *
                                 </label>
-                                <input 
-                                    type="text" 
+                                <select
+                                    id="inventory-category-select"
                                     required
-                                    list="inventory-categories-datalist"
-                                    value={formData.category}
+                                    value={formData.category_id}
+                                    disabled={isCategoriesLoading || isCategoriesError || categories.length === 0}
+                                    aria-invalid={Boolean(categoryError)}
+                                    aria-describedby="inventory-category-help"
                                     onChange={(e) => {
-                                        const val = e.target.value;
-                                        handleChange('category', val);
-                                        const matched = categories.find(c => 
-                                            (c.category_name && c.category_name.toLowerCase() === val.toLowerCase()) ||
-                                            (c.name && c.name.toLowerCase() === val.toLowerCase())
+                                        const selectedCategory = categories.find(category =>
+                                            String(getInventoryCategoryId(category)) === e.target.value
                                         );
-                                        if (matched) {
-                                            handleChange('category_id', matched.id || matched._id);
-                                        }
+                                        setFormData(prev => ({
+                                            ...prev,
+                                            category_id: e.target.value,
+                                            category: getInventoryCategoryName(selectedCategory)
+                                        }));
+                                        setCategoryError('');
                                     }}
-                                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8200DB]/20 focus:border-[#8200DB] text-sm"
-                                    placeholder={t('inventory.categoryPlaceholder', 'e.g., pizza')}
-                                />
-                                <datalist id="inventory-categories-datalist">
-                                    {categories.map((cat) => (
-                                        <option key={cat.id || cat._id} value={cat.category_name || cat.name}>
-                                            {cat.category_name || cat.name}
-                                        </option>
-                                    ))}
-                                </datalist>
+                                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8200DB]/20 focus:border-[#8200DB] text-sm disabled:bg-gray-100 disabled:text-gray-500"
+                                >
+                                    <option value="">
+                                        {isCategoriesLoading
+                                            ? t('inventory.loadingCategories', 'Loading categories...')
+                                            : t('inventory.selectCategory', 'Select a category')}
+                                    </option>
+                                    {categories.map((category) => {
+                                        const categoryId = getInventoryCategoryId(category);
+                                        const categoryName = getInventoryCategoryName(category);
+                                        if (categoryId === undefined || categoryId === null || !categoryName) return null;
+                                        return (
+                                            <option key={String(categoryId)} value={String(categoryId)}>
+                                                {categoryName}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                                <p id="inventory-category-help" className={categoryError || isCategoriesError || categories.length === 0 ? 'text-xs text-red-600' : 'text-xs text-gray-500'} role={categoryError || isCategoriesError ? 'alert' : undefined}>
+                                    {categoryError ||
+                                        (isCategoriesError
+                                            ? t('inventory.categoryLoadError', 'Could not load categories. Refresh the page and try again.')
+                                            : categories.length === 0 && !isCategoriesLoading
+                                                ? t('inventory.noCategoriesAvailable', 'No inventory categories are available. Create a category before adding this item.')
+                                                : t('inventory.selectCategoryHelp', 'Choose an existing category. Category IDs cannot be entered manually.'))}
+                                </p>
                             </div>
                             <div className="space-y-1">
                                 <label className="text-xs font-semibold text-gray-700">
