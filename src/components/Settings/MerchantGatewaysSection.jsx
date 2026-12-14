@@ -1,12 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { FiEdit2, FiPlus, FiCheckCircle, FiShield, FiSmartphone, FiCreditCard, FiExternalLink, FiKey } from 'react-icons/fi';
+import { FiEdit2, FiPlus, FiCheckCircle, FiShield, FiCreditCard, FiExternalLink, FiKey } from 'react-icons/fi';
 import { FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
+import useAuthStore from '../../store/authStore';
+import { gatewayPaymentsApi } from '../../api/gatewayPayments.api';
 import {
     useMerchantPaymentConfigs,
-    useSaveMerchantPaymentConfig
+    useSaveMerchantPaymentConfig,
+    usePaymentGateways,
+    useStripeConnectStatus
 } from '../../hooks/queries/usePaymentIntegrations';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { useDevices } from '../../hooks/queries/useDevices';
@@ -19,46 +24,124 @@ const SUPPORTED_GATEWAYS = [
         category: 'card',
         icon: FiCreditCard,
         description: 'Settlement account for Android Z500C POS terminal Visa & Mastercard payments'
-    },
-    {
-        key: 'MTN_MOMO',
-        name: 'MTN Mobile Money',
-        category: 'momo',
-        icon: FiSmartphone,
-        description: 'Accept customer wallet payments directly to your MTN merchant wallet'
-    },
-    {
-        key: 'ORANGE_MONEY',
-        name: 'Orange Money',
-        category: 'momo',
-        icon: FiSmartphone,
-        description: 'Accept customer wallet payments directly to your Orange merchant wallet'
-    },
-    {
-        key: 'MOOV_MONEY',
-        name: 'Moov Money / Flooz',
-        category: 'momo',
-        icon: FiSmartphone,
-        description: 'Accept customer wallet payments directly to your Moov merchant wallet'
-    },
-    {
-        key: 'WAVE',
-        name: 'Wave Mobile Money',
-        category: 'momo',
-        icon: FiSmartphone,
-        description: 'Accept customer Wave QR and mobile money payments'
     }
 ];
 
 export default function MerchantGatewaysSection() {
     const { t } = useTranslation('settings');
     const navigate = useNavigate();
-    const { data: configs = [], isLoading } = useMerchantPaymentConfigs();
+    const { data: configs = [] } = useMerchantPaymentConfigs();
+    const {
+        data: gatewayData = { configs: [], providers: [] },
+        isLoading: isLoadingGateways,
+        isError: isGatewayListError,
+        refetch: refetchGateways
+    } = usePaymentGateways();
+    const {
+        data: stripeConnectStatus = {},
+        isError: isStripeConnectStatusError,
+        error: stripeConnectStatusError,
+        refetch: refetchStripeConnect
+    } = useStripeConnectStatus();
     const { data: restaurantData } = useRestaurant();
+    const userRole = useAuthStore((state) => state.userRole);
+    const queryClient = useQueryClient();
     const { data: allDevices = [] } = useDevices();
     const { data: paymentOptionsData = [] } = usePaymentOptionsAuth();
     const saveConfigMutation = useSaveMerchantPaymentConfig();
     const createOptionMutation = useCreatePaymentOption();
+    const isPlatformAdmin = /admin/i.test(String(userRole || '')) && !/restaurant/i.test(String(userRole || ''));
+    const [provisionForm, setProvisionForm] = useState({
+        restaurantId: '',
+        country: 'CI',
+        provider: 'orange',
+        environment: 'test',
+        merchantAccountId: '',
+        connectorUrl: '',
+        connectorToken: ''
+    });
+    const [stripeCountry, setStripeCountry] = useState(
+        restaurantData?.country?.code || restaurantData?.country_code || restaurantData?.Country_code || ''
+    );
+    const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
+    const stripeConnected = stripeConnectStatus.onboarding_complete === true
+        || String(stripeConnectStatus.onboarding_complete).toLowerCase() === 'true';
+
+    useEffect(() => {
+        if (!stripeCountry) {
+            const countryCode = restaurantData?.country?.code
+                || restaurantData?.country_code
+                || restaurantData?.Country_code
+                || '';
+            if (countryCode) setStripeCountry(countryCode);
+        }
+    }, [restaurantData, stripeCountry]);
+
+    const refreshGatewayQueries = () => {
+        queryClient.invalidateQueries({ queryKey: ['payment_gateways'] });
+    };
+    const checkGatewayMutation = useMutation({
+        mutationFn: ({ country, provider, environment }) =>
+            gatewayPaymentsApi.check(country, provider, environment),
+        onSuccess: (response) => {
+            const result = response?.data?.data ?? response?.data ?? {};
+            if (result.success === false || (result.status && String(result.status).toLowerCase() !== 'ready')) {
+                toast.error(result.message || t('gatewayConnect.checkNotReady'));
+            } else {
+                toast.success(result.message || t('gatewayConnect.checkSuccess'));
+            }
+            refreshGatewayQueries();
+        },
+        onError: (error) => toast.error(
+            error?.response?.data?.message || error?.message || t('gatewayConnect.checkError')
+        )
+    });
+    const updateGatewayMutation = useMutation({
+        mutationFn: ({ country, provider, environment, enabled }) =>
+            gatewayPaymentsApi.update(country, provider, environment, {
+                ...(enabled ? { credential_source: 'connector' } : {}),
+                enabled
+            }),
+        onSuccess: (_, variables) => {
+            toast.success(variables.enabled
+                ? t('gatewayConnect.enabled')
+                : t('gatewayConnect.disabled'));
+            refreshGatewayQueries();
+        },
+        onError: (error) => toast.error(
+            error?.response?.data?.message || error?.message || t('gatewayConnect.updateError')
+        )
+    });
+    const provisionGatewayMutation = useMutation({
+        mutationFn: () => {
+            const connectorUrl = new URL(provisionForm.connectorUrl.trim());
+            if (connectorUrl.protocol !== 'https:') {
+                throw new Error(t('gatewayConnect.connectorHttpsRequired'));
+            }
+            if (!provisionForm.merchantAccountId.trim() || !provisionForm.connectorToken.trim()) {
+                throw new Error(t('gatewayConnect.connectorCredentialsRequired'));
+            }
+            return gatewayPaymentsApi.provisionConnector(
+                provisionForm.restaurantId.trim(),
+                provisionForm.country,
+                provisionForm.provider,
+                provisionForm.environment,
+                {
+                    merchant_account_id: provisionForm.merchantAccountId.trim(),
+                    connector_url: connectorUrl.href,
+                    connector_token: provisionForm.connectorToken
+                }
+            );
+        },
+        onSuccess: () => {
+            toast.success(t('gatewayConnect.provisioned'));
+            setProvisionForm((current) => ({ ...current, connectorToken: '' }));
+            refreshGatewayQueries();
+        },
+        onError: (error) => toast.error(
+            error?.response?.data?.message || error?.message || t('gatewayConnect.provisionError')
+        )
+    });
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedProvider, setSelectedProvider] = useState(null);
@@ -66,12 +149,12 @@ export default function MerchantGatewaysSection() {
         provider: 'ACQUIRING_BANK',
         merchant_account_id: '',
         display_name: '',
-        currency: restaurantData?.currency || 'XOF',
+        currency: restaurantData?.currency || '',
         webhook_secret: '',
         enabled: true
     });
 
-    const activeCurrency = restaurantData?.currency || 'XOF';
+    const activeCurrency = restaurantData?.currency || '';
 
     // Terminals registered in My Devices
     const posTerminals = useMemo(() => {
@@ -178,8 +261,289 @@ export default function MerchantGatewaysSection() {
         }
     };
 
+    const handleStripeConnect = async () => {
+        if (!stripeCountry.trim()) {
+            toast.error(t('gatewayConnect.stripeCountryRequired'));
+            return;
+        }
+        setStripeOnboardingPending(true);
+        try {
+            const response = await gatewayPaymentsApi.startStripeConnectOnboarding({
+                country: stripeCountry.trim().toUpperCase(),
+                business_type: 'company'
+            });
+            const result = response?.data?.data ?? response?.data ?? {};
+            if (!result.onboarding_url) {
+                throw new Error(t('gatewayConnect.stripeUrlMissing'));
+            }
+            const onboardingUrl = new URL(result.onboarding_url);
+            if (
+                onboardingUrl.protocol !== 'https:'
+                || !(onboardingUrl.hostname === 'stripe.com' || onboardingUrl.hostname.endsWith('.stripe.com'))
+            ) {
+                throw new Error(t('gatewayConnect.stripeUrlInvalid'));
+            }
+            window.location.assign(onboardingUrl.href);
+        } catch (error) {
+            toast.error(
+                error?.response?.data?.message || error?.message || t('gatewayConnect.stripeStartError')
+            );
+            setStripeOnboardingPending(false);
+        }
+    };
+
     return (
         <div className="space-y-6">
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <div>
+                    <h3 className="text-lg font-bold text-gray-900">
+                        {t('gatewayConnect.title')}
+                    </h3>
+                    <p className="mt-1 text-sm text-gray-600">
+                        {t('gatewayConnect.description')}
+                    </p>
+                </div>
+
+                <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div className="min-w-0">
+                            <h4 className="font-semibold text-indigo-950">
+                                {t('gatewayConnect.stripeTitle')}
+                                <span className="ml-2 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-800">
+                                    {stripeConnected
+                                        ? t('gatewayConnect.connected')
+                                        : t('gatewayConnect.notConnected')}
+                                </span>
+                            </h4>
+                            <p className="mt-1 text-sm text-indigo-900">
+                                {t('gatewayConnect.stripeDescription')}
+                            </p>
+                        </div>
+                        <div className="flex flex-col gap-2 sm:min-w-64 sm:flex-row">
+                            <label className="sr-only" htmlFor="stripe-connect-country">
+                                {t('gatewayConnect.country')}
+                            </label>
+                            <input
+                                id="stripe-connect-country"
+                                value={stripeCountry}
+                                onChange={(event) => setStripeCountry(event.target.value)}
+                                required
+                                pattern="[A-Za-z]{2}"
+                                maxLength={2}
+                                placeholder="US"
+                                autoComplete="country"
+                                className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-indigo-400"
+                            />
+                            <button
+                                type="button"
+                                onClick={handleStripeConnect}
+                                disabled={stripeOnboardingPending}
+                                className="shrink-0 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
+                            >
+                                {stripeOnboardingPending
+                                    ? t('gatewayConnect.openingStripe')
+                                    : t('gatewayConnect.connectStripe')}
+                            </button>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => refetchStripeConnect()}
+                        className="mt-3 text-xs font-semibold text-indigo-800 underline underline-offset-2"
+                    >
+                        {t('gatewayConnect.refreshStatus')}
+                    </button>
+                    {isStripeConnectStatusError && (
+                        <p className="mt-2 text-sm text-red-700" role="alert">
+                            {stripeConnectStatusError?.message || t('gatewayConnect.stripeStatusError')}
+                        </p>
+                    )}
+                </div>
+
+                {isPlatformAdmin && (
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            provisionGatewayMutation.mutate();
+                        }}
+                        className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/50 p-4"
+                    >
+                        <div>
+                            <h4 className="font-semibold text-gray-900">{t('gatewayConnect.adminProvisionTitle')}</h4>
+                            <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                                {t('gatewayConnect.adminProvisionDescription')}
+                            </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.restaurantId')}
+                                <input
+                                    required
+                                    value={provisionForm.restaurantId}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, restaurantId: event.target.value })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.country')}
+                                <select
+                                    value={provisionForm.country}
+                                    onChange={(event) => setProvisionForm({
+                                        ...provisionForm,
+                                        country: event.target.value,
+                                        provider: event.target.value === 'TG' ? 'moov' : 'orange'
+                                    })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="CI">CI</option>
+                                    <option value="TG">TG</option>
+                                </select>
+                            </label>
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.provider')}
+                                <select
+                                    value={provisionForm.provider}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, provider: event.target.value })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    {provisionForm.country === 'TG'
+                                        ? <option value="moov">Moov Flooz</option>
+                                        : <>
+                                            <option value="mtn">MTN</option>
+                                            <option value="wave">Wave</option>
+                                            <option value="orange">Orange</option>
+                                        </>}
+                                </select>
+                            </label>
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.environment')}
+                                <select
+                                    value={provisionForm.environment}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, environment: event.target.value })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    <option value="test">{t('gatewayConnect.test')}</option>
+                                    <option value="live">{t('gatewayConnect.live')}</option>
+                                </select>
+                            </label>
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.merchantWallet')}
+                                <input
+                                    required
+                                    value={provisionForm.merchantAccountId}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, merchantAccountId: event.target.value })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label className="text-xs font-medium text-gray-700">
+                                {t('gatewayConnect.connectorUrl')}
+                                <input
+                                    required
+                                    type="url"
+                                    value={provisionForm.connectorUrl}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, connectorUrl: event.target.value })}
+                                    placeholder="https://connector.example"
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                />
+                            </label>
+                            <label className="text-xs font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
+                                {t('gatewayConnect.connectorToken')}
+                                <input
+                                    required
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={provisionForm.connectorToken}
+                                    onChange={(event) => setProvisionForm({ ...provisionForm, connectorToken: event.target.value })}
+                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                />
+                            </label>
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={provisionGatewayMutation.isPending}
+                            className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60"
+                        >
+                            {provisionGatewayMutation.isPending
+                                ? t('gatewayConnect.provisioning')
+                                : t('gatewayConnect.provision')}
+                        </button>
+                    </form>
+                )}
+
+                <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-semibold text-gray-900">{t('gatewayConnect.mobileMoneyTitle')}</h4>
+                        <span className="text-xs text-gray-500">{t('gatewayConnect.adminOnlyNotice')}</span>
+                    </div>
+                    {isLoadingGateways ? (
+                        <p className="rounded-lg bg-gray-50 px-3 py-4 text-sm text-gray-600" role="status">
+                            {t('gatewayConnect.loading')}
+                        </p>
+                    ) : isGatewayListError ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-4 text-sm text-red-800" role="alert">
+                            <span>{t('gatewayConnect.loadError')}</span>
+                            <button type="button" onClick={() => refetchGateways()} className="font-semibold underline">
+                                {t('gatewayConnect.retry')}
+                            </button>
+                        </div>
+                    ) : gatewayData.configs.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-gray-300 px-3 py-4 text-sm text-gray-600">
+                            {t('gatewayConnect.empty')}
+                        </p>
+                    ) : (
+                        <ul className="grid gap-3 lg:grid-cols-2">
+                            {gatewayData.configs.map((config, index) => {
+                                const country = config.country || config.country_code;
+                                const provider = config.provider;
+                                const environment = config.environment;
+                                const enabled = config.enabled === true
+                                    || config.enabled === 1
+                                    || ['true', '1'].includes(String(config.enabled).toLowerCase());
+                                const key = config.id || `${country}-${provider}-${environment}-${index}`;
+                                return (
+                                    <li key={key} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                            <div>
+                                                <h5 className="font-semibold capitalize text-gray-900">
+                                                    {String(provider || '').replace(/_/g, ' ')} · {country}
+                                                </h5>
+                                                <p className="mt-1 text-xs text-gray-600">
+                                                    {t('gatewayConnect.environment')}: <span className="font-semibold uppercase">{environment}</span>
+                                                    {config.merchant_account_id && (
+                                                        <> · {t('gatewayConnect.wallet')}: <span className="font-mono">{config.merchant_account_id}</span></>
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                                {enabled ? t('gatewayConnect.enabledStatus') : t('gatewayConnect.disabledStatus')}
+                                            </span>
+                                        </div>
+                                        <div className="mt-4 flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => checkGatewayMutation.mutate({ country, provider, environment })}
+                                                disabled={checkGatewayMutation.isPending || !country || !provider || !environment}
+                                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                            >
+                                                {t('gatewayConnect.check')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !enabled })}
+                                                disabled={updateGatewayMutation.isPending || !country || !provider || !environment}
+                                                className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
+                                            >
+                                                {enabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
+                                            </button>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </div>
+            </section>
+
             {/* Setup Flow Guide Banner */}
             <div className="bg-gradient-to-r from-purple-50 via-white to-pink-50 rounded-2xl border border-purple-200/80 p-5 shadow-xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
@@ -331,11 +695,11 @@ export default function MerchantGatewaysSection() {
                 <h4 className="font-semibold text-indigo-950">
                     {t('gateways.stripeName', 'Stripe Checkout')}
                     <span className="ml-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-800">
-                        {t('gateways.platformManaged', 'Managed by platform')}
+                        {t('gateways.platformManaged', 'Stripe Connect')}
                     </span>
                 </h4>
                 <p className="mt-2 text-sm text-indigo-900">
-                    {t('gateways.stripeDescription', 'Stripe Checkout uses the platform account. No restaurant onboarding or Stripe account setup is required.')}
+                    {t('gateways.stripeDescription', "Connect the restaurant's Stripe account before offering Stripe Checkout in POS.")}
                 </p>
             </div>
 

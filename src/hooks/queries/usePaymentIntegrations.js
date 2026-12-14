@@ -2,14 +2,41 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { merchantPaymentConfigApi } from '../../api/merchantPaymentConfig.api';
 import { terminalPaymentsApi } from '../../api/terminalPayments.api';
 import { mobileMoneyApi } from '../../api/mobileMoney.api';
+import { gatewayPaymentsApi } from '../../api/gatewayPayments.api';
 import { QUERY_KEYS } from '../../utils/queryKeys';
 import { isTerminalFinalStatus, normalizeTerminalStatus } from '../../utils/terminalStatus';
 
 export const PAYMENT_INTEGRATION_KEYS = {
     CONFIGS: ['merchant_payment_configs'],
+    GATEWAYS: ['payment_gateways'],
+    STRIPE_CONNECT: ['stripe_connect_status'],
     TERMINAL_STATUS: (attemptId) => ['terminal_payment_status', attemptId],
     MERCHANT_TRANSACTIONS: (merchantId) => ['merchant_transactions', merchantId],
 };
+
+export const usePaymentGateways = (options = {}) => useQuery({
+    queryKey: PAYMENT_INTEGRATION_KEYS.GATEWAYS,
+    queryFn: async () => {
+        const response = await gatewayPaymentsApi.list();
+        const body = response?.data?.data ?? response?.data ?? {};
+        return {
+            configs: Array.isArray(body?.configs) ? body.configs : [],
+            providers: Array.isArray(body?.providers) ? body.providers : []
+        };
+    },
+    staleTime: 30 * 1000,
+    ...options
+});
+
+export const useStripeConnectStatus = (options = {}) => useQuery({
+    queryKey: PAYMENT_INTEGRATION_KEYS.STRIPE_CONNECT,
+    queryFn: async () => {
+        const response = await gatewayPaymentsApi.getStripeConnectStatus();
+        return response?.data?.data ?? response?.data ?? {};
+    },
+    staleTime: 30 * 1000,
+    ...options
+});
 
 /**
  * Hook to fetch restaurant merchant payment provider configs (GET /payments/merchant-payment-config)
