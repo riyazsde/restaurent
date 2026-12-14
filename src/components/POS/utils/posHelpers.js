@@ -1,5 +1,5 @@
 import { IMAGE_BASE_URL } from '../../../services/fileUploadService';
-import { roundCurrencyAmount } from '../../../utils/currencyUtils';
+import { getCurrencyFractionDigits, roundCurrencyAmount } from '../../../utils/currencyUtils';
 import { normalizeDiningOption } from '../../../utils/diningOption';
 export { formatCurrency } from '../../../utils/currencyUtils';
 
@@ -167,6 +167,22 @@ export const getVariantSurcharge = (variant) => {
     return Number.isFinite(numericPrice) ? numericPrice : 0;
 };
 
+export const getAddonSurcharge = (addon) => {
+    const configuredPrice =
+        addon?.item_Addons_id?.prices
+        ?? addon?.item_Addons_id?.price
+        ?? addon?.item_Addons_id?.Item_prices
+        ?? addon?.item_Addons_id?.item_Addons_id?.prices
+        ?? addon?.item_Addons_id?.item_Addons_id?.price
+        ?? addon?.item_Addons_id?.item_Addons_id?.Item_prices
+        ?? addon?.prices
+        ?? addon?.price
+        ?? addon?.Item_prices
+        ?? 0;
+    const numericPrice = Number(configuredPrice);
+    return Number.isFinite(numericPrice) ? numericPrice : 0;
+};
+
 /**
  * Calculates item pricing details including base price, variants, addons, and total
  */
@@ -198,10 +214,9 @@ export const calculateItemPrices = (item) => {
 
     let addonPrice = 0;
     if (Array.isArray(item.selectedAddons) && item.selectedAddons.length > 0) {
-        addonPrice = item.selectedAddons.reduce((sum, a) => sum + Number(a.Item_prices || a.price || a.prices || 0), 0);
+        addonPrice = item.selectedAddons.reduce((sum, addon) => sum + getAddonSurcharge(addon), 0);
     } else if (item.addonDetails) {
-        const ad = item.addonDetails;
-        addonPrice = Number(ad.Item_prices ?? ad.price ?? ad.prices ?? ad.item_Addons_id?.prices ?? 0);
+        addonPrice = getAddonSurcharge(item.addonDetails);
     }
 
     const singleItemPrice = basePrice + variantPrice + addonPrice;
@@ -442,6 +457,12 @@ export const getVerifiedOrderTotal = (orderId, loadedOrderId, total) => {
 
     const parsedTotal = Number(total);
     return Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : null;
+};
+
+export const isValidStripeOrderTotal = (total, currency) => {
+    const amount = Number(total);
+    if (!Number.isFinite(amount) || amount <= 0) return false;
+    return getCurrencyFractionDigits(currency) !== 0 || Number.isInteger(amount);
 };
 
 /**

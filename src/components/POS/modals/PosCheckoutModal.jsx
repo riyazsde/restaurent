@@ -52,7 +52,7 @@ import {
     isSplitSettlementPaid,
     validateSplitSettlement
 } from '../../../utils/posSplitSettlement';
-import { getVerifiedOrderTotal } from '../utils/posHelpers';
+import { getVerifiedOrderTotal, isValidStripeOrderTotal } from '../utils/posHelpers';
 
 const getResponseData = (response) => response?.data?.data ?? response?.data ?? response;
 const normalizeGatewayProvider = (provider) => {
@@ -739,10 +739,13 @@ export default function PosCheckoutModal({
     const [discountError, setDiscountError] = useState('');
     const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
     const activeSavedOrderTotal = getVerifiedOrderTotal(orderId, splitOrderId, splitOrderTotal);
-    const normalizedOrderTotal = roundCurrencyAmount(
-        Math.max(0, Number(activeSavedOrderTotal ?? orderTotal) || 0),
-        currency
-    );
+    const rawOrderTotal = Math.max(0, Number(activeSavedOrderTotal ?? orderTotal) || 0);
+    const normalizedOrderTotal = getCurrencyFractionDigits(currency) === 0
+        ? rawOrderTotal
+        : roundCurrencyAmount(rawOrderTotal, currency);
+    const invalidWholeStripeTotal = activeSavedOrderTotal !== null
+        && getCurrencyFractionDigits(currency) === 0
+        && !isValidStripeOrderTotal(activeSavedOrderTotal, currency);
     const requireVerifiedOrderTotal = () => {
         if (activeSavedOrderTotal !== null) return true;
         toast.error(t(
@@ -1228,16 +1231,20 @@ export default function PosCheckoutModal({
             return;
         }
         if (!requireVerifiedOrderTotal()) return;
-        if (!Number.isFinite(normalizedOrderTotal) || normalizedOrderTotal <= 0) {
-            toast.error(t('checkoutModal.invalidStripeAmount', 'The order total must be a positive amount'));
+        if (!isValidStripeOrderTotal(activeSavedOrderTotal, currency)) {
+            const message = getCurrencyFractionDigits(currency) === 0
+                ? t(
+                    'checkoutModal.invalidStripeWholeAmount',
+                    'The order total must be a positive whole {{currency}} amount.',
+                    { currency }
+                )
+                : t('checkoutModal.invalidStripeAmount', 'The order total must be a positive amount');
+            setStripeErrorMessage(message);
+            toast.error(message);
             return;
         }
-        if (getCurrencyFractionDigits(currency) === 0 && !Number.isInteger(normalizedOrderTotal)) {
-            toast.error(t(
-                'checkoutModal.invalidStripeWholeAmount',
-                'The order total must be a positive whole {{currency}} amount.',
-                { currency }
-            ));
+        if (!Number.isFinite(normalizedOrderTotal) || normalizedOrderTotal <= 0) {
+            toast.error(t('checkoutModal.invalidStripeAmount', 'The order total must be a positive amount'));
             return;
         }
 
@@ -1692,10 +1699,19 @@ export default function PosCheckoutModal({
                                 <span className="text-sm text-gray-600">{t('checkoutModal.amountDue', 'Amount Due')}</span>
                                 <span className="text-lg font-bold text-gray-900">{amountDueDisplay}</span>
                             </div>
+                            {invalidWholeStripeTotal && (
+                                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+                                    {t(
+                                        'checkoutModal.invalidStripeWholeAmount',
+                                        'The order total must be a positive whole {{currency}} amount.',
+                                        { currency }
+                                    )}
+                                </p>
+                            )}
                             <button
                                 type="button"
                                 onClick={handleStartStripeCheckout}
-                                disabled={isApplyingDiscount || isCreatingStripeLink || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                disabled={isApplyingDiscount || isCreatingStripeLink || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError) || invalidWholeStripeTotal}
                                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {isCreatingStripeLink

@@ -11,7 +11,8 @@ import {
     formatCurrency,
     getVariantName,
     getAddonName,
-    getVariantSurcharge
+    getVariantSurcharge,
+    getAddonSurcharge
 } from './utils/posHelpers';
 import { useSearchStore } from '../../store/searchStore';
 
@@ -658,7 +659,7 @@ const POS = () => {
                                                             checked={isSelected}
                                                             onChange={() => pos.setSelectedAddon(isSelected ? null : addon)}
                                                         />
-                                                        {getAddonName(addon) || t('addon', 'Addon')} (+{formatCurrency(addon.Item_prices ?? addon.price ?? addon.prices, pos.currency)})
+                                                        {getAddonName(addon) || t('addon', 'Addon')} (+{formatCurrency(getAddonSurcharge(addon), pos.currency)})
                                                     </label>
                                                 );
                                             })

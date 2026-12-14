@@ -5,10 +5,12 @@ import {
     calculateItemPrices,
     getAddonOptionId,
     getAddonName,
+    getAddonSurcharge,
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues,
     getVerifiedOrderTotal,
+    isValidStripeOrderTotal,
     shouldRequireDineInSlot,
     getVariantOptionId,
     getVariantName,
@@ -34,6 +36,13 @@ describe('POS bill and checkout amounts', () => {
         expect(getVerifiedOrderTotal(521, '521', 0)).toBeNull();
     });
 
+    test('requires Stripe totals to be positive and whole for zero-decimal currencies', () => {
+        expect(isValidStripeOrderTotal(7277, 'XOF')).toBe(true);
+        expect(isValidStripeOrderTotal(7277.5, 'XOF')).toBe(false);
+        expect(isValidStripeOrderTotal(7277.5, 'USD')).toBe(true);
+        expect(isValidStripeOrderTotal(0, 'XOF')).toBe(false);
+    });
+
     test('resolves variant and add-on names from either root or populated relation fields', () => {
         expect(getVariantName({
             Variants: 'Regular Glass',
@@ -57,6 +66,61 @@ describe('POS bill and checkout amounts', () => {
             item_Addons_id: { item_Addons_id: 24 }
         })).toBe(24);
         expect(getAddonOptionId({ item_Addons_id: 24 })).toBe(24);
+    });
+
+    test('uses the linked add-on catalog price before a mapping-row price', () => {
+        expect(getAddonSurcharge({
+            Item_prices: 6780,
+            item_Addons_id: { prices: 500 }
+        })).toBe(500);
+        expect(getAddonSurcharge({
+            Item_prices: 6780,
+            item_Addons_id: {
+                item_Addons_id: { prices: 150 }
+            }
+        })).toBe(150);
+        expect(getAddonSurcharge({ Item_prices: 300 })).toBe(300);
+    });
+
+    test('calculates the cart subtotal and tax using the linked add-on price', () => {
+        const cart = [{
+            item_Quentry: 2,
+            itemDetails: { Price: 6780 },
+            addonDetails: {
+                Item_prices: 6780,
+                item_Addons_id: { prices: 500 }
+            }
+        }];
+
+        expect(calculateCartTotals(cart, 5, 'XOF')).toMatchObject({
+            subTotal: 14560,
+            taxAmount: 728,
+            total: 15288
+        });
+    });
+
+    test('keeps XOF cart line price and bill totals consistent with a nested add-on price', () => {
+        const cart = [{
+            item_Quentry: 1,
+            itemDetails: { Price: 6780 },
+            addonDetails: {
+                Item_prices: 6780,
+                item_Addons_id: {
+                    item_Addons_id: { Addons: 'Extra Syrup', prices: 150 }
+                }
+            }
+        }];
+
+        expect(calculateItemPrices(cart[0])).toMatchObject({
+            basePrice: 6780,
+            addonPrice: 150,
+            totalPrice: 6930
+        });
+        expect(calculateCartTotals(cart, 5, 'XOF')).toMatchObject({
+            subTotal: 6930,
+            taxAmount: 347,
+            total: 7277
+        });
     });
 
     const cartItems = [{

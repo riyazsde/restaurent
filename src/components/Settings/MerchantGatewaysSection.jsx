@@ -18,6 +18,7 @@ import { useDevices } from '../../hooks/queries/useDevices';
 import { usePaymentOptionsAuth, useCreatePaymentOption } from '../../hooks/queries/usePaymentTypes';
 import {
     getRestaurantBusinessCountryCode,
+    getStripeConnectErrorDetails,
     getStripeConnectErrorMessage,
     getStripeConnectState
 } from '../../utils/stripeConnect';
@@ -293,13 +294,17 @@ export default function MerchantGatewaysSection() {
                 error,
                 t('gatewayConnect.stripeStartError')
             );
-            const responseData = error?.response?.data;
             const status = Number(error?.response?.status || error?.status);
-            const requestId = responseData?.stripe_request_id
-                || responseData?.data?.stripe_request_id;
+            const { code, requestId } = getStripeConnectErrorDetails(error);
             const isLiveHttpsConfigurationError = status === 503
                 && /stripe connect onboarding urls must use https in live mode/i.test(backendMessage);
-            const message = isLiveHttpsConfigurationError
+            const isStripeConnectUnavailable = status === 503
+                && code === 'stripe_connect_not_enabled';
+            const message = isStripeConnectUnavailable
+                ? requestId
+                    ? t('gatewayConnect.stripeConnectUnavailableWithRequestId', { requestId })
+                    : t('gatewayConnect.stripeConnectUnavailable')
+                : isLiveHttpsConfigurationError
                 ? t('gatewayConnect.stripeHttpsUrlsRequired')
                 : status === 502 && requestId
                     ? t('gatewayConnect.stripeRequestLogHint', {

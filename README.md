@@ -34,6 +34,8 @@ On `200 OK`, open `data.onboarding_url` in the browser to complete Stripe's host
 
 If the API returns `503` with `Stripe Connect onboarding URLs must use HTTPS in live mode`, configure `STRIPE_CONNECT_REFRESH_URL` and `STRIPE_CONNECT_RETURN_URL` on the deployed API server with the actual HTTPS frontend routes, restart the backend, and retry the request. Do not configure these backend URL variables in the React frontend.
 
+If the API returns `503` with `code: "stripe_connect_not_enabled"`, Stripe Connect is unavailable on the platform. Contact support and include `stripe_request_id` if the response contains one.
+
 For a `502` response with a `stripe_request_id`, look up that ID in the [Stripe Dashboard request logs](https://dashboard.stripe.com/logs) to see Stripe's rejection. If the response has no request ID, check the backend logs for `Stripe Connect onboarding failed`; that log identifies the failed step.
 
 ## Restaurant signup subscription checkout

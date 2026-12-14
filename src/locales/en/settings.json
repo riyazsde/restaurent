@@ -642,6 +642,8 @@
     "stripeUrlMissing": "Stripe did not return an onboarding link.",
     "stripeUrlInvalid": "Stripe returned an invalid onboarding URL.",
     "stripeStartError": "Unable to start Stripe onboarding.",
+    "stripeConnectUnavailable": "Stripe setup is temporarily unavailable. Please contact support.",
+    "stripeConnectUnavailableWithRequestId": "Stripe setup is temporarily unavailable. Please contact support. Support reference: {{requestId}}.",
     "stripeHttpsUrlsRequired": "Stripe Connect is not configured for live mode. Set STRIPE_CONNECT_REFRESH_URL and STRIPE_CONNECT_RETURN_URL to the deployed HTTPS frontend routes on the API server, restart the backend, then retry.",
     "stripeRequestLogHint": "{{message}} Stripe request ID: {{requestId}}. Look up this ID in the Stripe Dashboard request logs.",
     "stripeStatusError": "Unable to check Stripe connection status."

@@ -1,5 +1,6 @@
 import {
     getRestaurantBusinessCountryCode,
+    getStripeConnectErrorDetails,
     getStripeConnectErrorMessage,
     getStripeConnectState
 } from './stripeConnect';
@@ -9,6 +10,7 @@ describe('Stripe Connect status', () => {
         expect(getStripeConnectState({ account_id: null, onboarding_complete: false })).toBe('notConnected');
         expect(getStripeConnectState({ account_id: 'acct_123', onboarding_complete: false })).toBe('incomplete');
         expect(getStripeConnectState({ account_id: 'acct_123', onboarding_complete: true })).toBe('connected');
+        expect(getStripeConnectState({ account_id: 'acct_123', onboarding_complete: 'true' })).toBe('incomplete');
     });
 
     it('resolves the restaurant business country code from supported profile shapes', () => {
@@ -32,5 +34,35 @@ describe('Stripe Connect status', () => {
 
     it('uses the fallback when the error has no message', () => {
         expect(getStripeConnectErrorMessage({}, 'Fallback')).toBe('Fallback');
+    });
+
+    it('extracts the Stripe Connect error code and support request ID', () => {
+        expect(getStripeConnectErrorDetails({
+            response: {
+                data: {
+                    code: 'stripe_connect_not_enabled',
+                    stripe_request_id: 'req_123'
+                }
+            }
+        })).toEqual({
+            code: 'stripe_connect_not_enabled',
+            requestId: 'req_123'
+        });
+    });
+
+    it('extracts Stripe Connect error details from a nested API response', () => {
+        expect(getStripeConnectErrorDetails({
+            response: {
+                data: {
+                    data: {
+                        code: 'stripe_connect_not_enabled',
+                        stripe_request_id: 'req_456'
+                    }
+                }
+            }
+        })).toEqual({
+            code: 'stripe_connect_not_enabled',
+            requestId: 'req_456'
+        });
     });
 });
