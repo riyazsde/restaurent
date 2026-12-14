@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { Eye, EyeOff, Settings2 } from 'lucide-react';
 import { useCreateEmployee, useEmployeeCategories } from '../../hooks/queries/useEmployee';
 import EmployeeCategoryManager from './EmployeeCategoryManager';
+import { EMPLOYEE_PERMISSION_OPTIONS } from '../../utils/employeePermissions';
 
 const CreateEmployee = () => {
     const { t } = useTranslation('employee');
@@ -22,7 +23,7 @@ const CreateEmployee = () => {
         first_name: '',
         last_name: '',
         role: '',
-        permissions: '',
+        permissions: [],
         email: '',
         password: '',
         confirm_password: ''
@@ -33,6 +34,29 @@ const CreateEmployee = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handlePermissionChange = (permission, isChecked) => {
+        setFormData((prev) => {
+            const selected = new Set(prev.permissions);
+            if (isChecked) selected.add(permission);
+            else selected.delete(permission);
+            return {
+                ...prev,
+                permissions: EMPLOYEE_PERMISSION_OPTIONS
+                    .map((option) => option.value)
+                    .filter((value) => selected.has(value))
+            };
+        });
+    };
+
+    const handleAllPermissionsChange = (isChecked) => {
+        setFormData((prev) => ({
+            ...prev,
+            permissions: isChecked
+                ? EMPLOYEE_PERMISSION_OPTIONS.map((option) => option.value)
+                : []
+        }));
     };
 
     const createMutation = useCreateEmployee({
@@ -80,23 +104,13 @@ const CreateEmployee = () => {
             return;
         }
 
-        // Map permissions
-        let perms = [];
-        if (formData.permissions === 'All') {
-            perms = ["Dashboard", "POS", "Orders", "Kitchen", "Floor Plan", "Reservations", "Customers", "Invoices", "Feedbacks", "Reports", "Users", "Settings"];
-        } else if (formData.permissions) {
-            perms = [formData.permissions];
-        } else {
-            perms = ["Dashboard", "POS", "Orders"];
-        }
-
         const payload = {
             first_name: formData.first_name.trim(),
             last_name: formData.last_name.trim(),
             email: formData.email.trim(),
             phone: '+1 555-0199',
             role: formData.role,
-            permissions: perms,
+            permissions: [...formData.permissions],
             responsibility: formData.role === 'Cashier' 
                 ? 'Billing & Cashiering' 
                 : formData.role === 'Chef' 
@@ -202,29 +216,38 @@ const CreateEmployee = () => {
                     </div>
 
                     {/* Permissions */}
-                    <div>
-                        <label className="block text-sm font-medium text-gray-800 mb-1.5">
+                    <fieldset className="rounded-lg border border-gray-300 bg-white p-4">
+                        <legend className="px-1 text-sm font-medium text-gray-800">
                             {t('create.permissions', 'Permissions')}
+                        </legend>
+                        <label className="mb-3 flex cursor-pointer items-center gap-2 border-b border-gray-100 pb-3 text-sm font-semibold text-purple-800">
+                            <input
+                                type="checkbox"
+                                checked={formData.permissions.length === EMPLOYEE_PERMISSION_OPTIONS.length}
+                                onChange={(event) => handleAllPermissionsChange(event.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 accent-purple-700"
+                            />
+                            {t('create.allPermissions', 'Select all permissions')}
                         </label>
-                        <select
-                            name="permissions"
-                            value={formData.permissions}
-                            onChange={handleChange}
-                            className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white cursor-pointer"
-                        >
-                            <option value="">{t('create.placeholders.selectPermissions', 'Enter Permissions')}</option>
-                            <option value="All">All</option>
-                            <option value="Dashboard">Dashboard</option>
-                            <option value="POS">POS</option>
-                            <option value="Orders">Orders</option>
-                            <option value="Kitchen">Kitchen</option>
-                            <option value="Floor Plan">Floor Plan</option>
-                            <option value="Reservations">Reservations</option>
-                            <option value="Customers">Customers</option>
-                            <option value="Invoices">Invoices</option>
-                            <option value="Settings">Settings</option>
-                        </select>
-                    </div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                            {EMPLOYEE_PERMISSION_OPTIONS.map((permission) => (
+                                <label key={permission.value} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                                    <input
+                                        type="checkbox"
+                                        name="permissions"
+                                        value={permission.value}
+                                        checked={formData.permissions.includes(permission.value)}
+                                        onChange={(event) => handlePermissionChange(permission.value, event.target.checked)}
+                                        className="h-4 w-4 rounded border-gray-300 accent-purple-700"
+                                    />
+                                    {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
+                                </label>
+                            ))}
+                        </div>
+                        <p className="mt-3 text-xs text-gray-500" aria-live="polite">
+                            {t('create.permissionsSelected', '{{count}} selected', { count: formData.permissions.length })}
+                        </p>
+                    </fieldset>
 
                     {/* Email */}
                     <div>
@@ -253,6 +276,7 @@ const CreateEmployee = () => {
                             <input
                                 type={showPassword ? 'text' : 'password'}
                                 name="password"
+                                autoComplete="new-password"
                                 value={formData.password}
                                 onChange={handleChange}
                                 placeholder={t('create.placeholders.password', 'Create Password')}
@@ -279,6 +303,7 @@ const CreateEmployee = () => {
                             <input
                                 type={showConfirmPassword ? 'text' : 'password'}
                                 name="confirm_password"
+                                autoComplete="new-password"
                                 value={formData.confirm_password}
                                 onChange={handleChange}
                                 placeholder={t('create.placeholders.confirmPassword', 'Confirm Password')}

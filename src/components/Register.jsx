@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import bgImage from "./assets/Gradient.svg";
 import logo from "./assets/LOGOPlande.svg";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import LanguageSelector from './LanguageSelector/LanguageSelector';
 import { useCountries, useRegisterRestaurant, useSocialLogin } from '../hooks/queries/useAuth';
+import { isCountryActive, toCountryOption, toCountryIdPayload } from '../utils/countryUtils';
 
 const RegisterPage = () => {
     const { t } = useTranslation('auth');
@@ -16,23 +17,19 @@ const RegisterPage = () => {
     const [countryId, setCountryId] = useState("");
     
     // TanStack Query for countries
-    const { data: rawCountries = [] } = useCountries();
-    const defaultCountries = [
-        { id: 1, name: "France" },
-        { id: 2, name: "Côte d'Ivoire" },
-        { id: 3, name: "Senegal" },
-        { id: 4, name: "United States" },
-        { id: 5, name: "Canada" },
-        { id: 6, name: "United Kingdom" },
-        { id: 7, name: "Ghana" },
-        { id: 8, name: "Nigeria" }
-    ];
-    const countries = Array.isArray(rawCountries) && rawCountries.length > 0
-        ? rawCountries.map((c) => {
-            const id = c.Country_id ?? c.id ?? c._id;
-            return { id, name: c.Country_name || c.name || `Country #${id}` };
-        })
-        : defaultCountries;
+    const {
+        data: rawCountries = [],
+        isLoading: isLoadingCountries,
+        isError: hasCountryLoadError,
+        error: countryLoadError,
+        refetch: refetchCountries
+    } = useCountries();
+    const countries = useMemo(() => (
+        (Array.isArray(rawCountries) ? rawCountries : [])
+            .filter(isCountryActive)
+            .map(toCountryOption)
+            .filter(Boolean)
+    ), [rawCountries]);
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -52,6 +49,12 @@ const RegisterPage = () => {
         window.addEventListener("resize", handleResize);
         return () => window.removeEventListener("resize", handleResize);
     }, []);
+
+    useEffect(() => {
+        if (countryId && !countries.some((country) => country.id === countryId)) {
+            setCountryId("");
+        }
+    }, [countries, countryId]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -86,7 +89,7 @@ const RegisterPage = () => {
                 name: businessName.trim(),
                 businessName: businessName.trim(),
                 businessType,
-                Country_id: Number(countryId),
+                Country_id: toCountryIdPayload(countryId),
                 email: email.trim(),
                 password,
                 confirmPassword,
@@ -216,15 +219,37 @@ const RegisterPage = () => {
                                 </label>
                                 <select
                                     required
+                                    disabled={isLoadingCountries || hasCountryLoadError || countries.length === 0}
                                     value={countryId}
                                     onChange={(e) => setCountryId(e.target.value)}
-                                    className="w-full p-2.5 md:p-3 rounded-md bg-gradient-to-b from-[#fbefff] to-[#fdf4f4] text-gray-700 focus:outline-none focus:ring-1 focus:ring-purple-400 text-sm md:text-base cursor-pointer"
+                                    className="w-full p-2.5 md:p-3 rounded-md bg-gradient-to-b from-[#fbefff] to-[#fdf4f4] text-gray-700 focus:outline-none focus:ring-1 focus:ring-purple-400 text-sm md:text-base cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
                                 >
-                                    <option value="">{t('register.countryPlaceholder', 'Select Country')}</option>
+                                    <option value="">
+                                        {isLoadingCountries
+                                            ? t('register.countriesLoading', 'Loading countries...')
+                                            : t('register.countryPlaceholder', 'Select Country')}
+                                    </option>
                                     {countries.map((c) => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
                                 </select>
+                                {hasCountryLoadError && (
+                                    <div className="mt-1 text-xs text-red-700" role="alert">
+                                        <span>{countryLoadError?.message || t('register.countriesLoadError', 'Unable to load countries.')}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => refetchCountries()}
+                                            className="ml-2 font-semibold underline"
+                                        >
+                                            {t('register.retryCountries', 'Try again')}
+                                        </button>
+                                    </div>
+                                )}
+                                {!isLoadingCountries && !hasCountryLoadError && countries.length === 0 && (
+                                    <p className="mt-1 text-xs text-gray-600">
+                                        {t('register.noCountriesAvailable', 'No active countries are available. Please contact support.')}
+                                    </p>
+                                )}
                             </div>
                         </div>
 

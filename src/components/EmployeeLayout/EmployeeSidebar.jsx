@@ -6,7 +6,7 @@ import {
     Grid, 
     ClipboardList, 
     Calendar,
-    GraduationCap,
+    ChefHat,
     MessageSquare,
     CheckSquare,
     TrendingUp,
@@ -16,11 +16,13 @@ import {
 } from 'lucide-react';
 import logo from '../assets/logo.svg';
 import useAuthStore from '../../store/authStore';
+import { hasEmployeePermission } from '../../utils/employeePermissions';
 
 const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
     const { t } = useTranslation('common');
     const navigate = useNavigate();
     const { user, logout } = useAuthStore();
+    const allowed = (permission) => hasEmployeePermission(user, permission);
 
     const handleLogout = () => {
         logout();
@@ -28,19 +30,19 @@ const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
     };
 
     const navItems = [
-        { path: '/employee/quick-order', label: t('employeeSidebar.quickOrder'), icon: Utensils, isPrimary: true },
-        { path: '/employee/table', label: t('navigation.tables'), icon: Grid, isPrimary: true },
-        { path: '/employee/order-history', label: t('navigation.orders'), icon: ClipboardList, isPrimary: true },
-        { path: '/employee/reservations', label: t('navigation.reservations'), icon: Calendar, isPrimary: true },
-    ];
+        { path: '/employee/quick-order', label: t('employeeSidebar.quickOrder'), icon: Utensils, permission: 'POS' },
+        { path: '/employee/kitchen', label: t('navigation.kitchen'), icon: ChefHat, permission: 'Kitchen' },
+        { path: '/employee/table', label: t('navigation.tables'), icon: Grid, permission: 'Floor Plan' },
+        { path: '/employee/order-history', label: t('navigation.orders'), icon: ClipboardList, permission: 'Orders' },
+        { path: '/employee/reservations', label: t('navigation.reservations'), icon: Calendar, permission: 'Reservations' },
+    ].filter((item) => allowed(item.permission));
 
     const trainingItems = [
-        { path: '/employee/training', label: t('employeeSidebar.training'), icon: GraduationCap },
-        { path: '/employee/team-chats', label: t('employeeSidebar.teamChats'), icon: MessageSquare },
-        { path: '/employee/attendance', label: t('employeeSidebar.attendance'), icon: CheckSquare },
-        { path: '/employee/sales-performance', label: t('employeeSidebar.salesPerformance'), icon: TrendingUp },
-        { path: '/employee/work-shifts', label: t('employeeSidebar.workShifts'), icon: Clock },
-    ];
+        { path: '/employee/team-chats', label: t('employeeSidebar.teamChats'), icon: MessageSquare, permission: 'Users' },
+        { path: '/employee/attendance', label: t('employeeSidebar.attendance'), icon: CheckSquare, permission: 'Dashboard' },
+        { path: '/employee/sales-performance', label: t('employeeSidebar.salesPerformance'), icon: TrendingUp, permission: 'Reports' },
+        { path: '/employee/work-shifts', label: t('employeeSidebar.workShifts'), icon: Clock, permission: 'Dashboard' },
+    ].filter((item) => allowed(item.permission));
 
     const NavItem = ({ item }) => (
         <NavLink
@@ -94,39 +96,43 @@ const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
             {/* Navigation Scroll Area */}
             <div className="flex-1 overflow-y-auto px-4 custom-scrollbar">
                 {/* Primary Nav */}
-                <div className="mb-6">
+                {navItems.length > 0 && <div className="mb-6">
                     {navItems.map((item, idx) => (
                         <NavItem key={idx} item={item} />
                     ))}
-                </div>
+                </div>}
 
                 {/* Training Section */}
-                <div className="mb-6">
-                    <h5 className="text-[12px] text-gray-400 font-semibold mb-3 px-4 uppercase tracking-wider">
-                        {t('employeeSidebar.training')}
-                    </h5>
-                    {trainingItems.map((item, idx) => (
-                        <NavItem key={idx} item={item} />
-                    ))}
-                </div>
+                {trainingItems.length > 0 && (
+                    <div className="mb-6">
+                        <h5 className="text-[12px] text-gray-400 font-semibold mb-3 px-4 uppercase tracking-wider">
+                            {t('employeeSidebar.training')}
+                        </h5>
+                        {trainingItems.map((item, idx) => (
+                            <NavItem key={idx} item={item} />
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Footer Actions */}
             <div className="p-4 mt-auto border-t border-pink-100">
-                <NavLink
-                    to="/employee/settings"
-                    onClick={() => setIsSidebarOpen(false)}
-                    className={({ isActive }) => `
-                        flex items-center px-4 py-3 mb-2 rounded-full transition-all duration-300
-                        ${isActive 
-                            ? 'text-[#6A1B9A] bg-pink-50 font-semibold' 
-                            : 'text-[#414D60] hover:bg-pink-50 hover:text-[#6A1B9A] font-medium'
-                        }
-                    `}
-                >
-                    <Settings className="w-5 h-5 mr-3" />
-                    <span className="text-[15px]">{t('navigation.settings')}</span>
-                </NavLink>
+                {allowed('Settings') && (
+                    <NavLink
+                        to="/employee/settings"
+                        onClick={() => setIsSidebarOpen(false)}
+                        className={({ isActive }) => `
+                            flex items-center px-4 py-3 mb-2 rounded-full transition-all duration-300
+                            ${isActive
+                                ? 'text-[#6A1B9A] bg-pink-50 font-semibold'
+                                : 'text-[#414D60] hover:bg-pink-50 hover:text-[#6A1B9A] font-medium'
+                            }
+                        `}
+                    >
+                        <Settings className="w-5 h-5 mr-3" />
+                        <span className="text-[15px]">{t('navigation.settings')}</span>
+                    </NavLink>
+                )}
 
                 <button
                     onClick={() => {

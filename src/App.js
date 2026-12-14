@@ -53,6 +53,11 @@ import MyProfile from './components/Profile/MyProfile'
 import Language from './components/Language/Language'
 import CreateMenuItem from './components/Menu/CreateMenuItem'
 import EmployeeLayout from './components/EmployeeLayout/EmployeeLayout'
+import {
+  EmployeeHomeRedirect,
+  EmployeeNoAccess,
+  EmployeePermissionGuard
+} from './components/EmployeeLayout/EmployeeAccessRoutes'
 import EmployeeQuickOrder from './components/EmployeeDashboard/EmployeeQuickOrder'
 import EmployeeTable from './components/EmployeeDashboard/EmployeeTable'
 import EmployeeOrderHistory from './components/EmployeeDashboard/EmployeeOrderHistory'
@@ -180,16 +185,18 @@ const App = () => {
 
         {/* Employee Dashboard Routes */}
         <Route path="/employee" element={<ProtectedRoute allowedRoles={['Employee']}><EmployeeLayout /></ProtectedRoute>}>
-          <Route index element={<Navigate to="quick-order" replace />} />
-          <Route path="quick-order" element={<EmployeeQuickOrder />} />
-          <Route path="table" element={<EmployeeTable />} />
-          <Route path="order-history" element={<EmployeeOrderHistory />} />
-          <Route path="reservations" element={<EmployeeReservations />} />
-          <Route path="team-chats" element={<EmployeeTeamChats />} />
-          <Route path="attendance" element={<EmployeeAttendance />} />
-          <Route path="sales-performance" element={<EmployeeSalesPerformance />} />
-          <Route path="work-shifts" element={<EmployeeWorkShifts />} />
-          <Route path="settings" element={<EmployeeSettings />} />
+          <Route index element={<EmployeeHomeRedirect />} />
+          <Route path="no-access" element={<EmployeeNoAccess />} />
+          <Route path="quick-order" element={<EmployeePermissionGuard permission="POS"><EmployeeQuickOrder /></EmployeePermissionGuard>} />
+          <Route path="kitchen" element={<EmployeePermissionGuard permission="Kitchen"><Kitchen /></EmployeePermissionGuard>} />
+          <Route path="table" element={<EmployeePermissionGuard permission="Floor Plan"><EmployeeTable /></EmployeePermissionGuard>} />
+          <Route path="order-history" element={<EmployeePermissionGuard permission="Orders"><EmployeeOrderHistory /></EmployeePermissionGuard>} />
+          <Route path="reservations" element={<EmployeePermissionGuard permission="Reservations"><EmployeeReservations /></EmployeePermissionGuard>} />
+          <Route path="team-chats" element={<EmployeePermissionGuard permission="Users"><EmployeeTeamChats /></EmployeePermissionGuard>} />
+          <Route path="attendance" element={<EmployeePermissionGuard permission="Dashboard"><EmployeeAttendance /></EmployeePermissionGuard>} />
+          <Route path="sales-performance" element={<EmployeePermissionGuard permission="Reports"><EmployeeSalesPerformance /></EmployeePermissionGuard>} />
+          <Route path="work-shifts" element={<EmployeePermissionGuard permission="Dashboard"><EmployeeWorkShifts /></EmployeePermissionGuard>} />
+          <Route path="settings" element={<EmployeePermissionGuard permission="Settings"><EmployeeSettings /></EmployeePermissionGuard>} />
           {/* Add more employee routes here as they are built */}
         </Route>
 

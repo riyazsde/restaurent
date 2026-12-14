@@ -55,7 +55,7 @@ describe('CreateEmployee password visibility', () => {
     expect(confirmPassword).toHaveAttribute('type', 'text');
   });
 
-  test('shows API employee categories and selects the stable role value', () => {
+  test('submits the stable category role and every selected permission', () => {
     const createEmployee = jest.fn();
     useCreateEmployee.mockReturnValue({ isPending: false, mutate: createEmployee });
     const { container } = render(
@@ -69,6 +69,9 @@ describe('CreateEmployee password visibility', () => {
 
     fireEvent.change(roleSelect, { target: { value: 'floor_captain' } });
     expect(roleSelect).toHaveValue('floor_captain');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'POS' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Orders' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kitchen' }));
     fireEvent.change(container.querySelector('[name="first_name"]'), { target: { value: 'Mina' } });
     fireEvent.change(container.querySelector('[name="last_name"]'), { target: { value: 'Patel' } });
     fireEvent.change(container.querySelector('[name="email"]'), { target: { value: 'mina@example.com' } });
@@ -76,6 +79,9 @@ describe('CreateEmployee password visibility', () => {
     fireEvent.change(container.querySelector('[name="confirm_password"]'), { target: { value: 'secret12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(createEmployee).toHaveBeenCalledWith(expect.objectContaining({ role: 'floor_captain' }));
+    expect(createEmployee).toHaveBeenCalledWith(expect.objectContaining({
+      role: 'floor_captain',
+      permissions: ['POS', 'Orders', 'Kitchen']
+    }));
   });
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from 'react-router-dom';
 import { FaBars, FaTimes } from 'react-icons/fa';
+import { Globe2 } from 'lucide-react';
 import fluent from '../assets/fluent.svg';
 import print from '../assets/print1.svg';
 import chairs from '../assets/chairs.svg';
@@ -16,6 +17,7 @@ import TablesTab from './TablesTab';
 import MenuItemsTab from './MenuItemsTab';
 import TaxSetupTab from './TaxSetupTab';
 import PaymentTypesTab from './PaymentTypesTab';
+import CountryManagementTab from './CountryManagementTab';
 
 export default function Settings() {
     // ✅ Add 'settings' namespace here
@@ -27,6 +29,7 @@ export default function Settings() {
         { label: t('tabs.printSettings'), key: 'printSettings', icon: print },
         { label: t('tabs.taxSetup'), key: 'taxSetup', icon: frame },
         { label: t('tabs.paymentTypes'), key: 'paymentTypes', icon: card },
+        { label: t('tabs.countryManagement', 'Country Management'), key: 'countryManagement', icon: null },
     ];
 
     const [activeTab, setActiveTab] = useState("details");
@@ -35,6 +38,8 @@ export default function Settings() {
     useEffect(() => {
         if (searchParams.get('tab') === 'paymentTypes') {
             setActiveTab('paymentTypes');
+        } else if (searchParams.get('tab') === 'countryManagement') {
+            setActiveTab('countryManagement');
         }
     }, [searchParams]);
 
@@ -48,6 +53,8 @@ export default function Settings() {
                 return <TaxSetupTab />;
             case "paymentTypes":
                 return <PaymentTypesTab />;
+            case "countryManagement":
+                return <CountryManagementTab />;
             default:
                 return <div>{t('selectTab')}</div>;
         }
@@ -83,14 +90,19 @@ export default function Settings() {
                                     background: 'linear-gradient(90deg, #6A1B9A 0%, #D32F2F 100%)'
                                 } : {}}
                             >
-                                <img
-                                    src={tab.icon}
-                                    alt={tab.label}
-                                    className="w-5 h-5"
-                                    style={activeTab === tab.key ? {
-                                        filter: 'brightness(0) invert(1)'
-                                    } : {}}
-                                />
+                                {tab.icon
+                                    ? (
+                                        <img
+                                            src={tab.icon}
+                                            alt=""
+                                            aria-hidden="true"
+                                            className="w-5 h-5"
+                                            style={activeTab === tab.key ? {
+                                                filter: 'brightness(0) invert(1)'
+                                            } : {}}
+                                        />
+                                    )
+                                    : <Globe2 className="w-5 h-5" aria-hidden="true" />}
                                 <span className="text-sm">{tab.label}</span>
                             </button>
                         ))}

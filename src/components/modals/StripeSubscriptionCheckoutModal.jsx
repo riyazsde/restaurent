@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { planApi } from '../../api/plan.api';
 import { useCountries } from '../../hooks/queries/useAuth';
+import { isCountryActive, toCountryOption, toCountryIdPayload } from '../../utils/countryUtils';
 import {
     createCheckoutIdempotencyKey,
     saveSubscriptionCheckout
@@ -65,7 +66,13 @@ const StripePaymentForm = ({ checkout, checkoutContext }) => {
 
 const StripeSubscriptionCheckoutModal = ({ isOpen, onClose, planId, planName }) => {
     const { t } = useTranslation('auth');
-    const { data: rawCountries = [], isLoading: isLoadingCountries } = useCountries();
+    const {
+        data: rawCountries = [],
+        isLoading: isLoadingCountries,
+        isError: hasCountryLoadError,
+        error: countryLoadError,
+        refetch: refetchCountries
+    } = useCountries();
     const [businessName, setBusinessName] = useState('');
     const [email, setEmail] = useState('');
     const [countryId, setCountryId] = useState('');
@@ -75,10 +82,7 @@ const StripeSubscriptionCheckoutModal = ({ isOpen, onClose, planId, planName }) 
 
     const countries = useMemo(() => (
         Array.isArray(rawCountries)
-            ? rawCountries.map((country) => ({
-                id: country.Country_id ?? country.id ?? country._id,
-                name: country.Country_name ?? country.name
-            })).filter((country) => country.id !== undefined && country.id !== null && country.name)
+            ? rawCountries.filter(isCountryActive).map(toCountryOption).filter(Boolean)
             : []
     ), [rawCountries]);
 
@@ -102,7 +106,7 @@ const StripeSubscriptionCheckoutModal = ({ isOpen, onClose, planId, planName }) 
             Admin_Plan_id: numericPlanId,
             currency: 'usd'
         };
-        if (countryId) payload.Country_id = Number(countryId);
+        if (countryId) payload.Country_id = toCountryIdPayload(countryId);
 
         const fingerprint = JSON.stringify(payload);
         setIsCreatingCheckout(true);
@@ -153,7 +157,7 @@ const StripeSubscriptionCheckoutModal = ({ isOpen, onClose, planId, planName }) 
         email: email.trim().toLowerCase(),
         businessName: businessName.trim(),
         Admin_Plan_id: Number(planId),
-        Country_id: countryId ? Number(countryId) : undefined
+        Country_id: countryId ? toCountryIdPayload(countryId) : undefined
     };
 
     return (
@@ -235,14 +239,26 @@ const StripeSubscriptionCheckoutModal = ({ isOpen, onClose, planId, planName }) 
                             <select
                                 value={countryId}
                                 onChange={(event) => setCountryId(event.target.value)}
-                                disabled={isLoadingCountries}
-                                className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal"
+                                disabled={isLoadingCountries || hasCountryLoadError || countries.length === 0}
+                                className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal disabled:opacity-70"
                             >
                                 <option value="">{t('subscriptionCheckout.countryOptional')}</option>
                                 {countries.map((country) => (
                                     <option key={country.id} value={country.id}>{country.name}</option>
                                 ))}
                             </select>
+                            {hasCountryLoadError && (
+                                <span className="mt-1 block text-xs text-red-700" role="alert">
+                                    {countryLoadError?.message || t('register.countriesLoadError', 'Unable to load countries.')}
+                                    <button
+                                        type="button"
+                                        onClick={() => refetchCountries()}
+                                        className="ml-2 font-semibold underline"
+                                    >
+                                        {t('register.retryCountries', 'Try again')}
+                                    </button>
+                                </span>
+                            )}
                         </label>
                         <button
                             type="submit"

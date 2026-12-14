@@ -1,19 +1,62 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import authService from '../../services/authService';
-import api from '../../api/api';
+import countryService from '../../services/countryService';
+
+export const COUNTRY_QUERY_KEY = ['countries'];
+
+const normalizeCountryList = (response) => {
+    let data = response?.data?.data ?? response?.data ?? response;
+    if (data && !Array.isArray(data) && Array.isArray(data.countries)) {
+        data = data.countries;
+    }
+    return Array.isArray(data) ? data : [];
+};
 
 /**
  * Hook to fetch available countries
  */
 export const useCountries = () => {
     return useQuery({
-        queryKey: ['countries'],
-        queryFn: async () => {
-            const res = await api.get('/admin/country/getall');
-            return res?.data?.data || res?.data || [];
-        },
-        staleTime: 1000 * 60 * 60, // Cache for 1 hour
+        queryKey: COUNTRY_QUERY_KEY,
+        queryFn: async () => normalizeCountryList(await countryService.getAll()),
+        staleTime: 1000 * 60 * 5,
         retry: 1
+    });
+};
+
+export const useCreateCountry = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        ...options,
+        mutationFn: (country) => countryService.create(country),
+        onSuccess: async (...args) => {
+            await queryClient.invalidateQueries({ queryKey: COUNTRY_QUERY_KEY });
+            options.onSuccess?.(...args);
+        }
+    });
+};
+
+export const useUpdateCountry = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        ...options,
+        mutationFn: (country) => countryService.update(country),
+        onSuccess: async (...args) => {
+            await queryClient.invalidateQueries({ queryKey: COUNTRY_QUERY_KEY });
+            options.onSuccess?.(...args);
+        }
+    });
+};
+
+export const useDeleteCountry = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        ...options,
+        mutationFn: (id) => countryService.delete(id),
+        onSuccess: async (...args) => {
+            await queryClient.invalidateQueries({ queryKey: COUNTRY_QUERY_KEY });
+            options.onSuccess?.(...args);
+        }
     });
 };
 

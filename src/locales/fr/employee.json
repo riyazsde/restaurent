@@ -1,6 +1,10 @@
 {
     "title": "Détails des employés",
     "createEmployee": "Créer un employé",
+    "accessDenied": {
+        "title": "Aucune section attribuée",
+        "message": "Votre compte n'a actuellement accès à aucune section employé. Demandez à votre responsable de mettre à jour vos autorisations."
+    },
     "searchEmployees": "Rechercher des employés...",
     "searching": "Recherche en cours...",
     "noEmployeesFound": "Aucun employé trouvé.",
@@ -77,6 +81,22 @@
         "onboardingDate": "Date d'intégration (Optionnel)",
         "createPassword": "Créer un mot de passe",
         "confirmPassword": "Confirmer le mot de passe",
+        "allPermissions": "Sélectionner toutes les autorisations",
+        "permissionsSelected": "{{count}} sélectionnée(s)",
+        "permissionOptions": {
+            "dashboard": "Tableau de bord",
+            "pos": "Caisse",
+            "orders": "Commandes",
+            "kitchen": "Cuisine",
+            "floorPlan": "Plan de salle",
+            "reservations": "Réservations",
+            "customers": "Clients",
+            "invoices": "Factures",
+            "feedbacks": "Commentaires",
+            "reports": "Rapports",
+            "users": "Utilisateurs",
+            "settings": "Paramètres"
+        },
         "showPassword": "Afficher le mot de passe",
         "hidePassword": "Masquer le mot de passe",
         "permissions": "Autorisations",

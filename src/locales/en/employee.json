@@ -1,6 +1,10 @@
 {
     "title": "Employee Details",
     "createEmployee": "Create Employee",
+    "accessDenied": {
+        "title": "No sections assigned",
+        "message": "Your account does not currently have access to any employee sections. Ask your manager to update your permissions."
+    },
     "searchEmployees": "Search employees...",
     "searching": "Searching...",
     "noEmployeesFound": "No employees found.",
@@ -77,6 +81,22 @@
         "onboardingDate": "Onboarding Date (Optional)",
         "createPassword": "Create Password",
         "confirmPassword": "Confirm Password",
+        "allPermissions": "Select all permissions",
+        "permissionsSelected": "{{count}} selected",
+        "permissionOptions": {
+            "dashboard": "Dashboard",
+            "pos": "POS",
+            "orders": "Orders",
+            "kitchen": "Kitchen",
+            "floorPlan": "Floor Plan",
+            "reservations": "Reservations",
+            "customers": "Customers",
+            "invoices": "Invoices",
+            "feedbacks": "Feedbacks",
+            "reports": "Reports",
+            "users": "Users",
+            "settings": "Settings"
+        },
         "showPassword": "Show password",
         "hidePassword": "Hide password",
         "permissions": "Permissions",
