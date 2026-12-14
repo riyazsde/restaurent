@@ -87,3 +87,47 @@ describe('MenuItemForm category setup', () => {
     expect(onRetryCategories).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MenuItemForm product details', () => {
+  test('allows entering product code and preparation time', () => {
+    const utils = renderMenuItemForm({
+      availableCategories: [{ id: 17, Name: 'Coffee' }]
+    });
+
+    fireEvent.change(screen.getByLabelText('Product Code / SKU'), {
+      target: { value: 'COF-001' }
+    });
+    fireEvent.change(screen.getByLabelText('Preparation Time (min)'), {
+      target: { value: '12' }
+    });
+
+    const updates = utils.setFormData.mock.calls
+      .map(([update]) => typeof update === 'function' ? update({ itemCode: '', prepTime: '' }) : update)
+      .filter(Boolean);
+    expect(updates).toContainEqual(expect.objectContaining({ itemCode: 'COF-001' }));
+    expect(updates).toContainEqual(expect.objectContaining({ prepTime: '12' }));
+  });
+
+  test('adds custom allergens and dietary tags to the item form state', () => {
+    const utils = renderMenuItemForm();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add allergen' }));
+    fireEvent.change(screen.getByLabelText('New allergen'), {
+      target: { value: 'Sesame' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Add dietary tag' }));
+    fireEvent.change(screen.getByLabelText('New dietary tag'), {
+      target: { value: 'Low Sodium' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+
+    const stateUpdates = utils.setFormData.mock.calls
+      .map(([update]) => typeof update === 'function'
+        ? update({ allergens: [], dietaryTags: [] })
+        : update);
+    expect(stateUpdates).toContainEqual(expect.objectContaining({ allergens: ['Sesame'] }));
+    expect(stateUpdates).toContainEqual(expect.objectContaining({ dietaryTags: ['Low Sodium'] }));
+  });
+});

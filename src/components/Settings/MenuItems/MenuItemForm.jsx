@@ -11,6 +11,14 @@ import { useTaxSetup } from '../../../hooks/queries/useTaxSetup';
 import { isTaxSetupActive } from '../../POS/utils/posHelpers';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 
+const DEFAULT_ALLERGENS = ['Milk', 'Nuts', 'Soya', 'Gluten', 'Egg'];
+const DEFAULT_DIETARY_TAGS = [
+    { name: 'Non-Vegetarian', color: 'text-green-700 bg-green-100 border-green-300' },
+    { name: 'High Protein', color: 'text-green-700 bg-green-100 border-green-300' },
+    { name: 'Gluten Free', color: 'text-green-700 bg-green-100 border-green-300' },
+    { name: 'Jain Friendly', color: 'text-green-700 bg-green-100 border-green-300' }
+];
+
 const MenuItemForm = ({
     formData,
     setFormData,
@@ -50,10 +58,58 @@ const MenuItemForm = ({
     const fileInputRef = useRef(null);
     const uploadImageMutation = useUploadStoreImage();
     const isUploading = uploadImageMutation.isPending;
+    const [customTagType, setCustomTagType] = useState(null);
+    const [customTagValue, setCustomTagValue] = useState('');
+    const [customTagError, setCustomTagError] = useState('');
     const activeCategories = useMemo(
         () => availableCategories.filter(category => category?.Status !== false),
         [availableCategories]
     );
+    const allergenOptions = useMemo(
+        () => [...new Set([...DEFAULT_ALLERGENS, ...(Array.isArray(formData.allergens) ? formData.allergens : [])])],
+        [formData.allergens]
+    );
+    const dietaryTagOptions = useMemo(() => {
+        const options = [...DEFAULT_DIETARY_TAGS];
+        (Array.isArray(formData.dietaryTags) ? formData.dietaryTags : []).forEach((name) => {
+            if (!options.some((tag) => tag.name.toLowerCase() === String(name).toLowerCase())) {
+                options.push({ name, color: 'text-green-700 bg-green-100 border-green-300' });
+            }
+        });
+        return options;
+    }, [formData.dietaryTags]);
+
+    const openCustomTagForm = (type) => {
+        setCustomTagType(type);
+        setCustomTagValue('');
+        setCustomTagError('');
+    };
+
+    const handleAddCustomTag = () => {
+        const value = customTagValue.trim();
+        if (!customTagType || !value) return;
+
+        const fieldName = customTagType === 'allergen' ? 'allergens' : 'dietaryTags';
+        const defaultValues = customTagType === 'allergen'
+            ? DEFAULT_ALLERGENS
+            : DEFAULT_DIETARY_TAGS.map((tag) => tag.name);
+        const existingValues = [
+            ...defaultValues,
+            ...(Array.isArray(formData[fieldName]) ? formData[fieldName] : [])
+        ];
+        if (existingValues.some((existing) => String(existing).toLowerCase() === value.toLowerCase())) {
+            setCustomTagError(t('menuItems.form.duplicateTag', 'This tag already exists.'));
+            return;
+        }
+
+        setFormData((previous) => ({
+            ...previous,
+            [fieldName]: [...(Array.isArray(previous[fieldName]) ? previous[fieldName] : []), value]
+        }));
+        setCustomTagType(null);
+        setCustomTagValue('');
+        setCustomTagError('');
+    };
 
     useEffect(() => {
         if (activeCategories.length > 0) {
@@ -168,6 +224,55 @@ const MenuItemForm = ({
                     </div>
                 </div>
 
+                {/* Product identification and preparation */}
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div className="space-y-2">
+                        <label htmlFor="menu-item-sku" className="text-gray-500 font-medium text-lg">
+                            {t('menuItems.form.productCode', 'Product Code / SKU')}
+                        </label>
+                        <div className="relative p-[1.5px] rounded-xl overflow-hidden group">
+                            <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-70 group-hover:opacity-100 transition-opacity"></div>
+                            <div className="relative bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-3">
+                                <input
+                                    id="menu-item-sku"
+                                    type="text"
+                                    value={formData.itemCode || ''}
+                                    onChange={(event) => {
+                                        const value = event.target.value;
+                                        setFormData((previous) => ({ ...previous, itemCode: value }));
+                                    }}
+                                    maxLength={80}
+                                    className="w-full bg-transparent text-black font-medium focus:outline-none"
+                                    placeholder={t('menuItems.form.productCodePlaceholder', 'Enter a SKU')}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <label htmlFor="menu-item-preparation-time" className="text-gray-500 font-medium text-lg">
+                            {t('menuItems.form.preparationTime', 'Preparation Time (min)')}
+                        </label>
+                        <div className="relative p-[1.5px] rounded-xl overflow-hidden group">
+                            <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-70 group-hover:opacity-100 transition-opacity"></div>
+                            <div className="relative bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-3">
+                                <input
+                                    id="menu-item-preparation-time"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={formData.prepTime ?? ''}
+                                    onChange={(event) => {
+                                        const value = event.target.value;
+                                        setFormData((previous) => ({ ...previous, prepTime: value }));
+                                    }}
+                                    className="w-full bg-transparent text-black font-medium focus:outline-none"
+                                    placeholder={t('menuItems.form.preparationTimePlaceholder', 'e.g. 15')}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {/* Description */}
                 <div className="space-y-2">
                     <label className="text-gray-500 font-medium text-lg">Description (Max Characters)</label>
@@ -190,16 +295,22 @@ const MenuItemForm = ({
 
                 {/* Allergen & Dietary Information */}
                 <div className="space-y-2">
-                    <label className="text-gray-500 font-medium text-lg">Allergen & Dietary Information</label>
+                    <label className="text-gray-500 font-medium text-lg">
+                        {t('menuItems.form.allergenDietaryTitle', 'Allergen & Dietary Information')}
+                    </label>
                     <div className="relative p-[1.5px] rounded-xl overflow-hidden group">
                         <div className="absolute inset-0 bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] opacity-70 group-hover:opacity-100 transition-opacity"></div>
                         <div className="relative bg-gradient-to-br from-[#fcf6fc] to-[#fdf2f2] rounded-[10.5px] px-5 py-4 space-y-4">
                             
                             <div className="flex items-center gap-4 flex-wrap">
-                                <span className="text-black font-semibold min-w-[120px]">Allergens</span>
-                                {['Milk', 'Nuts', 'Soya', 'Gluten', 'Egg'].map(allergen => (
+                                <span className="text-black font-semibold min-w-[120px]">
+                                    {t('menuItems.form.allergens', 'Allergens')}
+                                </span>
+                                {allergenOptions.map(allergen => (
                                     <button 
+                                        type="button"
                                         key={allergen}
+                                        aria-pressed={(formData.allergens || []).includes(allergen)}
                                         onClick={(e) => {
                                             e.preventDefault();
                                             setFormData(prev => {
@@ -217,19 +328,24 @@ const MenuItemForm = ({
                                         {allergen}
                                     </button>
                                 ))}
-                                <button className="px-4 py-1.5 bg-white rounded-md text-gray-600 text-sm font-medium shadow-sm border border-gray-100 hover:bg-gray-50">+ Add</button>
+                                <button
+                                    type="button"
+                                    onClick={() => openCustomTagForm('allergen')}
+                                    className="px-4 py-1.5 bg-white rounded-md text-gray-600 text-sm font-medium shadow-sm border border-gray-100 hover:bg-gray-50"
+                                >
+                                    + {t('menuItems.form.addAllergen', 'Add allergen')}
+                                </button>
                             </div>
 
                             <div className="flex items-center gap-4 flex-wrap">
-                                <span className="text-black font-semibold min-w-[120px]">Dietary Tags</span>
-                                {[
-                                    { name: 'Non-Vegetarian', color: 'text-green-700 bg-green-100 border-green-300' },
-                                    { name: 'High Protein', color: 'text-green-700 bg-green-100 border-green-300' },
-                                    { name: 'Gluten Free', color: 'text-green-700 bg-green-100 border-green-300' },
-                                    { name: 'Jain Friendly', color: 'text-green-700 bg-green-100 border-green-300' }
-                                ].map(tag => (
+                                <span className="text-black font-semibold min-w-[120px]">
+                                    {t('menuItems.form.dietaryTags', 'Dietary Tags')}
+                                </span>
+                                {dietaryTagOptions.map(tag => (
                                     <button 
+                                        type="button"
                                         key={tag.name}
+                                        aria-pressed={(formData.dietaryTags || []).includes(tag.name)}
                                         onClick={(e) => {
                                             e.preventDefault();
                                             setFormData(prev => {
@@ -247,8 +363,67 @@ const MenuItemForm = ({
                                         {tag.name}
                                     </button>
                                 ))}
-                                <button className="px-4 py-1.5 bg-white rounded-md text-gray-600 text-sm font-medium shadow-sm border border-gray-100 hover:bg-gray-50">+ Add</button>
+                                <button
+                                    type="button"
+                                    onClick={() => openCustomTagForm('dietary')}
+                                    className="px-4 py-1.5 bg-white rounded-md text-gray-600 text-sm font-medium shadow-sm border border-gray-100 hover:bg-gray-50"
+                                >
+                                    + {t('menuItems.form.addDietaryTag', 'Add dietary tag')}
+                                </button>
                             </div>
+
+                            {customTagType && (
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                                    <div className="min-w-0 flex-1">
+                                        <label htmlFor="menu-item-custom-tag" className="sr-only">
+                                            {customTagType === 'allergen'
+                                                ? t('menuItems.form.newAllergen', 'New allergen')
+                                                : t('menuItems.form.newDietaryTag', 'New dietary tag')}
+                                        </label>
+                                        <input
+                                            id="menu-item-custom-tag"
+                                            type="text"
+                                            value={customTagValue}
+                                            onChange={(event) => {
+                                                setCustomTagValue(event.target.value);
+                                                setCustomTagError('');
+                                            }}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Enter') {
+                                                    event.preventDefault();
+                                                    handleAddCustomTag();
+                                                }
+                                            }}
+                                            maxLength={60}
+                                            autoFocus
+                                            className="w-full rounded-md border border-purple-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
+                                            placeholder={customTagType === 'allergen'
+                                                ? t('menuItems.form.newAllergen', 'New allergen')
+                                                : t('menuItems.form.newDietaryTag', 'New dietary tag')}
+                                        />
+                                        {customTagError && (
+                                            <p className="mt-1 text-xs text-red-700" role="alert">{customTagError}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={handleAddCustomTag}
+                                            disabled={!customTagValue.trim() || isLoading}
+                                            className="rounded-md bg-purple-700 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {t('menuItems.form.saveTag', 'Add')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCustomTagType(null)}
+                                            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                            {t('menuItems.form.cancelTag', 'Cancel')}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
 
                         </div>
                     </div>

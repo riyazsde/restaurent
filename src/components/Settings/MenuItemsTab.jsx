@@ -136,6 +136,7 @@ const MenuItemsTab = () => {
     const [formData, setFormData] = useState({
         itemName: '',
         itemCode: '',
+        prepTime: '',
         itemSize: 'Medium',
         itemPrice: '',
         price: '',
@@ -328,6 +329,7 @@ const MenuItemsTab = () => {
         setFormData({
             itemName: '',
             itemCode: '',
+            prepTime: '',
             itemSize: 'Medium',
             itemPrice: '',
             price: '',
@@ -383,6 +385,7 @@ const MenuItemsTab = () => {
             setFormData({
                 itemName: editItem['item-name'] || editItem.Title || '',
                 itemCode: editItem['item-code'] || '',
+                prepTime: String(editItem.prep_time ?? editItem.preparation_time ?? editItem.Preparation_Time ?? ''),
                 itemSize: editItem['item-size'] || 'Medium',
                 itemPrice: itemP,
                 price: finalP,
@@ -568,8 +571,9 @@ const MenuItemsTab = () => {
                 Title: formData.itemName,
                 Name: formData.itemName,
                 'item-name': formData.itemName,
-                'item-code': formData.itemCode || `ITEM-${Date.now().toString().slice(-6)}`,
+                'item-code': formData.itemCode.trim() || `ITEM-${Date.now().toString().slice(-6)}`,
                 'item-size': formData.itemSize || 'Medium',
+                prep_time: formData.prepTime === '' ? '' : Number(formData.prepTime),
                 Price: finalPrice,
                 Net_Price: netPrice,
                 'item-price': finalPrice,

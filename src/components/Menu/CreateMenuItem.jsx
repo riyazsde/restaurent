@@ -29,6 +29,7 @@ const CreateMenuItem = () => {
     const [formData, setFormData] = useState({
         itemName: '',
         itemCode: '',
+        prepTime: '',
         itemSize: 'Medium',
         itemPrice: '',
         price: '',
@@ -115,6 +116,8 @@ const CreateMenuItem = () => {
                 Emozi: formData.emozi || '🍕',
                 image: resolveImageUrl(formData.image),
                 Title: formData.itemName.trim(),
+                'item-code': formData.itemCode.trim() || `ITEM-${Date.now().toString().slice(-6)}`,
+                prep_time: formData.prepTime === '' ? '' : Number(formData.prepTime),
                 Description: formData.details || '',
                 Net_Price: netPrice,
                 Price: finalPrice,
