@@ -34,7 +34,9 @@ export const useStripeConnectStatus = (options = {}) => useQuery({
         const response = await gatewayPaymentsApi.getStripeConnectStatus();
         return response?.data?.data ?? response?.data ?? {};
     },
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     ...options
 });
 

@@ -58,31 +58,21 @@ class RecipeService {
   async updateRecipe(recipeData) {
     try {
       const rawId = recipeData?.id ?? recipeData?.recipe_id ?? recipeData?.Recipe_id ?? recipeData?._id;
+      if (rawId === null || rawId === undefined || rawId === '') {
+        throw new Error('Recipe ID is required for update');
+      }
       const numericId = !isNaN(Number(rawId)) && rawId !== null && rawId !== '' ? Number(rawId) : rawId;
-
       const payload = {
         ...recipeData,
-        id: numericId,
-        recipe_id: numericId
+        id: numericId
       };
-
-      // First attempt PUT per Postman collection
+      delete payload.recipe_id;
+      delete payload.Recipe_id;
+      delete payload._id;
       const response = await api.put('/admin/recipe/update', payload);
       return response.data;
     } catch (error) {
-      try {
-        const rawId = recipeData?.id ?? recipeData?.recipe_id ?? recipeData?.Recipe_id ?? recipeData?._id;
-        const numericId = !isNaN(Number(rawId)) && rawId !== null && rawId !== '' ? Number(rawId) : rawId;
-        const payload = {
-          ...recipeData,
-          id: numericId,
-          recipe_id: numericId
-        };
-        const fallback = await api.post('/admin/recipe/update', payload);
-        return fallback.data;
-      } catch (fallbackError) {
-        throw this.handleError(error);
-      }
+      throw this.handleError(error);
     }
   }
 

@@ -8,6 +8,32 @@ export const MOBILE_MONEY_PROVIDERS = [
 const getProviderName = (config) =>
     String(config?.provider || config?.Provider || '').trim().toUpperCase();
 
+export const isMobileMoneyGatewayEnabled = (config) => (
+    config?.enabled === true
+    || config?.enabled === 1
+    || ['true', '1'].includes(String(config?.enabled).toLowerCase())
+);
+
+export const getEnabledMobileMoneyGatewayConfigs = (configs, environment) => (
+    (Array.isArray(configs) ? configs : []).filter((config) => (
+        isMobileMoneyGatewayEnabled(config)
+        && String(config?.environment || '').trim().toLowerCase() === String(environment || '').trim().toLowerCase()
+    ))
+);
+
+export const getMobileMoneyGatewayCountries = (configs) => (
+    [...new Set((Array.isArray(configs) ? configs : [])
+        .map((config) => String(config?.country || config?.country_code || '').trim().toUpperCase())
+        .filter(Boolean))]
+);
+
+export const getMobileMoneyGatewayConfigsForCountry = (configs, country) => (
+    (Array.isArray(configs) ? configs : []).filter((config) => (
+        String(config?.country || config?.country_code || '').trim().toUpperCase()
+        === String(country || '').trim().toUpperCase()
+    ))
+);
+
 export const getMobileMoneyAccountId = (config) => {
     const accountId = config?.merchant_account_id || config?.merchantAccountId || config?.account_id;
     return accountId == null ? '' : String(accountId).trim();

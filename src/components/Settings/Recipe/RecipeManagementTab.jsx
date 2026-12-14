@@ -11,10 +11,9 @@ import ConfirmDialog from '../../common/ConfirmDialog';
 import GradientOutlineButton from '../../common/GradientOutlineButton';
 import { useRestaurant } from '../../../hooks/queries/usePos';
 import { 
-    formatCurrency, 
-    calculateTotalRecipeCost, 
-    calculateGrossMargin, 
-    calculateRecipeMaxServings 
+    formatCurrency,
+    getRecipeMetrics,
+    mergeRecipeMutationResponse
 } from '../../../utils/recipeUtils';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 import useSearchStore from '../../../store/searchStore';
@@ -137,9 +136,12 @@ const RecipeManagementTab = () => {
     // Mutations
     const createMutation = useMutation({
         mutationFn: recipeService.createRecipe,
-        onSuccess: () => {
-            queryClient.invalidateQueries(['recipes']);
-            queryClient.invalidateQueries(['recipeStats']);
+        onSuccess: (response, variables) => {
+            queryClient.setQueryData(['recipes'], (current) =>
+                mergeRecipeMutationResponse(current, response, variables)
+            );
+            queryClient.invalidateQueries({ queryKey: ['recipes'] });
+            queryClient.invalidateQueries({ queryKey: ['recipeStats'] });
             toast.success(t('recipe.createSuccess', 'Recipe created successfully'));
             closeForm();
         },
@@ -150,9 +152,12 @@ const RecipeManagementTab = () => {
 
     const updateMutation = useMutation({
         mutationFn: recipeService.updateRecipe,
-        onSuccess: () => {
-            queryClient.invalidateQueries(['recipes']);
-            queryClient.invalidateQueries(['recipeStats']);
+        onSuccess: (response, variables) => {
+            queryClient.setQueryData(['recipes'], (current) =>
+                mergeRecipeMutationResponse(current, response, variables)
+            );
+            queryClient.invalidateQueries({ queryKey: ['recipes'] });
+            queryClient.invalidateQueries({ queryKey: ['recipeStats'] });
             toast.success(t('recipe.updateSuccess', 'Recipe updated successfully'));
             closeForm();
             setIsDetailsOpen(false);
@@ -165,8 +170,8 @@ const RecipeManagementTab = () => {
     const deleteMutation = useMutation({
         mutationFn: recipeService.deleteRecipe,
         onSuccess: () => {
-            queryClient.invalidateQueries(['recipes']);
-            queryClient.invalidateQueries(['recipeStats']);
+            queryClient.invalidateQueries({ queryKey: ['recipes'] });
+            queryClient.invalidateQueries({ queryKey: ['recipeStats'] });
             toast.success(t('recipe.deleteSuccess', 'Recipe deleted successfully'));
             setDeleteId(null);
         },
@@ -207,12 +212,19 @@ const RecipeManagementTab = () => {
 
     const handleFormSubmit = (data) => {
         const rawId = data?.id ?? data?.recipe_id ?? data?.Recipe_id ?? data?._id;
-        if (rawId) {
+        if (rawId !== null && rawId !== undefined && rawId !== '') {
             const numericId = !isNaN(Number(rawId)) && rawId !== null && rawId !== '' ? Number(rawId) : rawId;
+            const updateFields = { ...data };
+            delete updateFields.recipe_id;
+            delete updateFields.Recipe_id;
+            delete updateFields._id;
+            if (Object.keys(updateFields).filter((key) => key !== 'id').length === 0) {
+                closeForm();
+                return;
+            }
             const payload = {
-                ...data,
-                id: numericId,
-                recipe_id: numericId
+                ...updateFields,
+                id: numericId
             };
             updateMutation.mutate(payload);
         } else {
@@ -265,11 +277,7 @@ const RecipeManagementTab = () => {
         let totalMargin = 0;
         let lowStockCount = 0;
         recipes.forEach(r => {
-            const cost = calculateTotalRecipeCost(r.ingredients || []);
-            const margin = calculateGrossMargin(r.menu_price, cost);
-            const servings = r.max_servings !== undefined && r.max_servings !== null 
-                ? Number(r.max_servings) 
-                : calculateRecipeMaxServings(r.ingredients || []);
+            const { totalCost: cost, grossMargin: margin, maxServings: servings } = getRecipeMetrics(r);
             totalCost += cost;
             totalMargin += margin;
             if (servings < 10) lowStockCount++;

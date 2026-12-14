@@ -16,6 +16,7 @@ import {
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { useDevices } from '../../hooks/queries/useDevices';
 import { usePaymentOptionsAuth, useCreatePaymentOption } from '../../hooks/queries/usePaymentTypes';
+import { getRestaurantBusinessCountryCode, getStripeConnectState } from '../../utils/stripeConnect';
 
 const SUPPORTED_GATEWAYS = [
     {
@@ -39,6 +40,7 @@ export default function MerchantGatewaysSection() {
     } = usePaymentGateways();
     const {
         data: stripeConnectStatus = {},
+        isLoading: isStripeConnectStatusLoading,
         isError: isStripeConnectStatusError,
         error: stripeConnectStatusError,
         refetch: refetchStripeConnect
@@ -61,21 +63,16 @@ export default function MerchantGatewaysSection() {
         connectorToken: ''
     });
     const [stripeCountry, setStripeCountry] = useState(
-        restaurantData?.country?.code || restaurantData?.country_code || restaurantData?.Country_code || ''
+        getRestaurantBusinessCountryCode(restaurantData)
     );
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
-    const stripeConnected = stripeConnectStatus.onboarding_complete === true
-        || String(stripeConnectStatus.onboarding_complete).toLowerCase() === 'true';
+    const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
+    const stripeConnectState = getStripeConnectState(stripeConnectStatus);
+    const stripeConnected = stripeConnectState === 'connected';
 
     useEffect(() => {
-        if (!stripeCountry) {
-            const countryCode = restaurantData?.country?.code
-                || restaurantData?.country_code
-                || restaurantData?.Country_code
-                || '';
-            if (countryCode) setStripeCountry(countryCode);
-        }
-    }, [restaurantData, stripeCountry]);
+        if (restaurantCountryCode) setStripeCountry(restaurantCountryCode);
+    }, [restaurantCountryCode]);
 
     const refreshGatewayQueries = () => {
         queryClient.invalidateQueries({ queryKey: ['payment_gateways'] });
@@ -262,14 +259,15 @@ export default function MerchantGatewaysSection() {
     };
 
     const handleStripeConnect = async () => {
-        if (!stripeCountry.trim()) {
+        const country = restaurantCountryCode || stripeCountry.trim().toUpperCase();
+        if (!country) {
             toast.error(t('gatewayConnect.stripeCountryRequired'));
             return;
         }
         setStripeOnboardingPending(true);
         try {
             const response = await gatewayPaymentsApi.startStripeConnectOnboarding({
-                country: stripeCountry.trim().toUpperCase(),
+                country,
                 business_type: 'company'
             });
             const result = response?.data?.data ?? response?.data ?? {};
@@ -310,8 +308,14 @@ export default function MerchantGatewaysSection() {
                             <h4 className="font-semibold text-indigo-950">
                                 {t('gatewayConnect.stripeTitle')}
                                 <span className="ml-2 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-800">
-                                    {stripeConnected
+                                    {isStripeConnectStatusLoading
+                                        ? t('gatewayConnect.checkingStatus')
+                                        : isStripeConnectStatusError
+                                        ? t('gatewayConnect.statusUnavailable')
+                                        : stripeConnectState === 'connected'
                                         ? t('gatewayConnect.connected')
+                                        : stripeConnectState === 'incomplete'
+                                        ? t('gatewayConnect.setupIncomplete')
                                         : t('gatewayConnect.notConnected')}
                                 </span>
                             </h4>
@@ -325,38 +329,55 @@ export default function MerchantGatewaysSection() {
                             </label>
                             <input
                                 id="stripe-connect-country"
-                                value={stripeCountry}
+                                value={restaurantCountryCode || stripeCountry}
                                 onChange={(event) => setStripeCountry(event.target.value)}
-                                required
+                                readOnly={Boolean(restaurantCountryCode)}
+                                required={!restaurantCountryCode}
                                 pattern="[A-Za-z]{2}"
                                 maxLength={2}
-                                placeholder="US"
+                                placeholder={t('gatewayConnect.countryPlaceholder')}
                                 autoComplete="country"
                                 className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-indigo-400"
                             />
-                            <button
-                                type="button"
-                                onClick={handleStripeConnect}
-                                disabled={stripeOnboardingPending}
-                                className="shrink-0 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
-                            >
-                                {stripeOnboardingPending
-                                    ? t('gatewayConnect.openingStripe')
-                                    : t('gatewayConnect.connectStripe')}
-                            </button>
+                            {!isStripeConnectStatusLoading
+                                && !isStripeConnectStatusError
+                                && !stripeConnected && (
+                                    <button
+                                        type="button"
+                                        onClick={handleStripeConnect}
+                                        disabled={stripeOnboardingPending}
+                                        className="shrink-0 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
+                                    >
+                                        {stripeOnboardingPending
+                                            ? t('gatewayConnect.openingStripe')
+                                            : stripeConnectState === 'incomplete'
+                                            ? t('gatewayConnect.continueStripeSetup')
+                                            : t('gatewayConnect.connectStripe')}
+                                    </button>
+                                )}
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => refetchStripeConnect()}
-                        className="mt-3 text-xs font-semibold text-indigo-800 underline underline-offset-2"
-                    >
-                        {t('gatewayConnect.refreshStatus')}
-                    </button>
-                    {isStripeConnectStatusError && (
-                        <p className="mt-2 text-sm text-red-700" role="alert">
-                            {stripeConnectStatusError?.message || t('gatewayConnect.stripeStatusError')}
+                    {isStripeConnectStatusLoading && (
+                        <p className="mt-3 text-sm text-indigo-800" role="status">
+                            {t('gatewayConnect.checkingStatus')}
                         </p>
+                    )}
+                    {isStripeConnectStatusError && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3" role="alert">
+                            <p className="text-sm text-red-700">
+                                {stripeConnectStatusError?.response?.data?.message
+                                    || stripeConnectStatusError?.data?.message
+                                    || stripeConnectStatusError?.message
+                                    || t('gatewayConnect.stripeStatusError')}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => refetchStripeConnect()}
+                                className="text-sm font-semibold text-indigo-800 underline underline-offset-2"
+                            >
+                                {t('gatewayConnect.retry')}
+                            </button>
+                        </div>
                     )}
                 </div>
 

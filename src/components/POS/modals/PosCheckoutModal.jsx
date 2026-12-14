@@ -40,6 +40,13 @@ import {
     isTerminalFinalStatus
 } from '../../../utils/terminalStatus';
 import {
+    getEnabledMobileMoneyGatewayConfigs,
+    getMobileMoneyGatewayConfigsForCountry,
+    getMobileMoneyGatewayCountries,
+    isMobileMoneyGatewayEnabled
+} from '../../../utils/mobileMoneyProviders';
+import { getRestaurantBusinessCountryCode } from '../../../utils/stripeConnect';
+import {
     buildSplitSettlementPayload,
     hasSplitSettlement,
     isSplitSettlementPaid,
@@ -354,57 +361,41 @@ export default function PosCheckoutModal({
     // -------------------------------------------------------------
     // MOBILE MONEY (MOMO) STATE
     // -------------------------------------------------------------
-    const momoCountryOptions = useMemo(
-        () => [...new Set((gatewayData.configs || [])
-            .map((config) => config.country || config.country_code)
-            .filter(Boolean))],
-        [gatewayData.configs]
-    );
-    const restaurantCountry = String(
-        restaurantData?.country?.code
-        || restaurantData?.country?.country_code
-        || restaurantData?.country_code
-        || restaurantData?.Country_code
-        || ''
-    ).toUpperCase();
-    const checkoutCountryOptions = useMemo(
-        () => restaurantCountry ? [restaurantCountry] : momoCountryOptions,
-        [momoCountryOptions, restaurantCountry]
-    );
     const [selectedMomoCountry, setSelectedMomoCountry] = useState('');
     const [selectedMomoEnvironment, setSelectedMomoEnvironment] = useState('live');
+    const availableGatewayConfigs = useMemo(
+        () => isGatewayConfigsError
+            ? []
+            : getEnabledMobileMoneyGatewayConfigs(gatewayData.configs, selectedMomoEnvironment),
+        [gatewayData.configs, isGatewayConfigsError, selectedMomoEnvironment]
+    );
+    const restaurantCountry = getRestaurantBusinessCountryCode(restaurantData);
+    const checkoutCountryOptions = useMemo(
+        () => getMobileMoneyGatewayCountries(availableGatewayConfigs),
+        [availableGatewayConfigs]
+    );
     const momoProviderOptions = useMemo(() => {
-        const configs = (gatewayData.configs || []).filter((config) => (
-            String(config.country || config.country_code || '').toUpperCase() === selectedMomoCountry.toUpperCase()
-            && String(config.environment || '').toLowerCase() === selectedMomoEnvironment
-        ));
-        return configs.map((config) => {
-            const provider = normalizeGatewayProvider(config.provider);
+        const configs = getMobileMoneyGatewayConfigsForCountry(availableGatewayConfigs, selectedMomoCountry);
+        return configs.reduce((options, config) => {
+            const provider = normalizeGatewayProvider(config.provider || config.Provider);
+            if (!provider || options.some((option) => option.provider === provider)) return options;
+
             const metadata = gatewayData.providers.find((item) => (
                 normalizeGatewayProvider(typeof item === 'string' ? item : item?.provider || item?.key) === provider
             ));
-            const enabled = config.enabled === true
-                || config.enabled === 1
-                || ['true', '1'].includes(String(config.enabled).toLowerCase());
-            return {
+            options.push({
                 provider,
-                label: (typeof metadata === 'object' && (metadata.name || metadata.label))
+                label: (metadata && typeof metadata === 'object' && (metadata.name || metadata.label))
                     || provider.toUpperCase(),
                 config,
-                status: isLoadingGatewayConfigs
-                    ? 'loading'
-                    : isGatewayConfigsError
-                    ? 'unavailable'
-                    : enabled ? 'active' : 'disabled'
-            };
-        });
+                status: 'active'
+            });
+            return options;
+        }, []);
     }, [
-        gatewayData.configs,
+        availableGatewayConfigs,
         gatewayData.providers,
-        selectedMomoCountry,
-        selectedMomoEnvironment,
-        isLoadingGatewayConfigs,
-        isGatewayConfigsError
+        selectedMomoCountry
     ]);
     const availableMomoProviders = useMemo(
         () => momoProviderOptions
@@ -479,13 +470,24 @@ export default function PosCheckoutModal({
 
     useEffect(() => {
         const isAttemptActive = ['starting', 'start_uncertain', 'pending'].includes(mobileMoneyAttempt?.phase);
-        if (!isAttemptActive && checkoutCountryOptions.length === 1 && selectedMomoCountry !== checkoutCountryOptions[0]) {
-            setSelectedMomoCountry(checkoutCountryOptions[0]);
-        } else if (!selectedMomoCountry && checkoutCountryOptions.length > 0) {
+        if (isAttemptActive) return;
+
+        const selectedCountry = selectedMomoCountry.toUpperCase();
+        if (checkoutCountryOptions.length === 0) {
+            if (selectedMomoCountry) {
+                setSelectedMomoCountry('');
+                setSelectedMomoProvider('');
+            }
+            return;
+        }
+
+        if (!checkoutCountryOptions.includes(selectedCountry)) {
             setSelectedMomoCountry(
-                checkoutCountryOptions.find((country) => country.toUpperCase() === restaurantCountry)
-                || checkoutCountryOptions[0]
+                checkoutCountryOptions.includes(restaurantCountry)
+                    ? restaurantCountry
+                    : checkoutCountryOptions[0]
             );
+            setSelectedMomoProvider('');
         }
     }, [checkoutCountryOptions, restaurantCountry, selectedMomoCountry, mobileMoneyAttempt?.phase]);
 
@@ -606,6 +608,11 @@ export default function PosCheckoutModal({
     ]);
 
     const handleStartMobileMoney = async () => {
+        if (isGatewayConfigsError) {
+            toast.error(t('checkoutModal.momoConfigLoadError', "Couldn't load gateways."));
+            return;
+        }
+        if (isLoadingGatewayConfigs) return;
         if (isApplyingDiscount) {
             toast.error(t('checkoutModal.discountInProgress', 'Wait for the discount update to finish before starting payment.'));
             return;
@@ -622,9 +629,7 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.phoneRequired', 'Please enter customer phone number'));
             return;
         }
-        const isSelectedProviderEnabled = selectedMomoConfig?.enabled === true
-            || selectedMomoConfig?.enabled === 1
-            || ['true', '1'].includes(String(selectedMomoConfig?.enabled).toLowerCase());
+        const isSelectedProviderEnabled = isMobileMoneyGatewayEnabled(selectedMomoConfig);
         if (!selectedMomoConfig || !isSelectedProviderEnabled) {
             toast.error(t('checkoutModal.momoProviderUnavailable', 'Select a configured and enabled Mobile Money provider'));
             return;
@@ -2042,13 +2047,17 @@ export default function PosCheckoutModal({
                                             <p role="alert" className="mt-2 text-xs text-red-700">
                                                 {t('checkoutModal.momoConfigLoadError', 'Unable to verify Mobile Money configuration. Try again before collecting payment.')}
                                                 <button type="button" onClick={() => refetchGatewayConfigs()} className="ml-2 font-semibold underline">
-                                                    {t('checkoutModal.retryOrderTotal', 'Refresh status')}
+                                                    {t('checkoutModal.retryGatewayLoad', 'Retry')}
                                                 </button>
                                             </p>
                                         )}
                                         {!isLoadingGatewayConfigs && !isGatewayConfigsError && availableMomoProviders.length === 0 && (
                                             <p role="status" className="mt-2 text-xs text-amber-800">
-                                                {t('checkoutModal.noGatewayForSelection', 'No enabled gateway is configured for this country and environment.')}
+                                                {t('checkoutModal.noGatewayForSelection', 'No enabled Mobile Money gateway for {{environment}}.', {
+                                                    environment: selectedMomoEnvironment === 'live'
+                                                        ? t('checkoutModal.liveEnvironment', 'Live')
+                                                        : t('checkoutModal.testEnvironment', 'Test')
+                                                })}
                                             </p>
                                         )}
                                     </div>
@@ -2100,7 +2109,7 @@ export default function PosCheckoutModal({
                                     <button
                                         type="button"
                                         onClick={handleStartMobileMoney}
-                                        disabled={isApplyingDiscount || isStartingMobileMoney || momoActive || (selectedMomoProvider === 'mtn' && !customerPhone.trim()) || !selectedMomoProvider || !selectedMomoConfig || !availableMomoProviders.includes(selectedMomoProvider) || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
+                                        disabled={isApplyingDiscount || isStartingMobileMoney || momoActive || isLoadingGatewayConfigs || isGatewayConfigsError || (selectedMomoProvider === 'mtn' && !customerPhone.trim()) || !selectedMomoProvider || !selectedMomoConfig || !isMobileMoneyGatewayEnabled(selectedMomoConfig) || !availableMomoProviders.includes(selectedMomoProvider) || hasSplitPlan || !splitStatusReady || isLoadingSplitOrder || Boolean(splitOrderLoadError)}
                                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-semibold text-sm shadow-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {isStartingMobileMoney ? (

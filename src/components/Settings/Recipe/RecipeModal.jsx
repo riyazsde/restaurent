@@ -4,6 +4,7 @@ import { FiX, FiTrash2, FiPlus } from 'react-icons/fi';
 import { useRestaurant } from '../../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 import { 
+    buildRecipeSubmissionPayload,
     calculateTotalRecipeCost, 
     calculateGrossMargin, 
     calculateGrossProfit,
@@ -90,24 +91,7 @@ const RecipeModal = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        
-        const rawId = formData.id ?? formData.recipe_id ?? formData.Recipe_id ?? formData._id ?? initialData?.id ?? initialData?.recipe_id ?? initialData?.Recipe_id ?? initialData?._id;
-        const numericId = !isNaN(Number(rawId)) && rawId !== null && rawId !== '' ? Number(rawId) : rawId;
-
-        // Parse numbers safely before submission
-        const payload = {
-            ...formData,
-            ...(numericId ? { id: numericId, recipe_id: numericId } : {}),
-            menu_price: parseFloat(formData.menu_price) || 0,
-            ingredients: formData.ingredients.map(ing => ({
-                ...ing,
-                quantity: parseFloat(ing.quantity) || 0,
-                cost_per_unit: parseFloat(ing.cost_per_unit) || 0,
-                stock: parseFloat(ing.stock) || 0
-            }))
-        };
-
-        onSubmit(payload);
+        onSubmit(buildRecipeSubmissionPayload(formData, initialData));
     };
 
     return (

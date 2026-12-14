@@ -2,9 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiEdit2, FiTrash2, FiClock, FiAlertTriangle, FiEye } from 'react-icons/fi';
 import { 
-    calculateRecipeMaxServings, 
-    calculateTotalRecipeCost, 
-    calculateGrossMargin, 
+    getRecipeMetrics,
     formatCurrency, 
     formatPercentage 
 } from '../../../utils/recipeUtils';
@@ -12,16 +10,8 @@ import {
 const RecipeCard = ({ recipe, currency, onViewDetails, onEdit, onDelete }) => {
     const { t } = useTranslation('settings');
 
-    // Parse values safely
-    const menuPrice = parseFloat(recipe.menu_price) || 0;
     const ingredients = recipe.ingredients || [];
-    
-    // Calculate metrics using utils
-    const totalCost = calculateTotalRecipeCost(ingredients);
-    const grossMargin = calculateGrossMargin(menuPrice, totalCost);
-    const maxServings = recipe.max_servings !== undefined && recipe.max_servings !== null
-        ? Number(recipe.max_servings) 
-        : calculateRecipeMaxServings(ingredients);
+    const { menuPrice, totalCost, grossMargin, maxServings } = getRecipeMetrics(recipe);
     
     const isLowStock = maxServings < 10;
 

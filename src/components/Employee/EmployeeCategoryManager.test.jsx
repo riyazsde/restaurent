@@ -47,4 +47,57 @@ describe('EmployeeCategoryManager', () => {
       });
     });
   });
+
+  test('updates a category using its API object ID', async () => {
+    const updateCategory = jest.fn().mockResolvedValue({});
+    useEmployeeCategories.mockReturnValue({
+      data: [{ _id: 'category-object-id', name: 'Managers', description: '', active: true }],
+      isLoading: false,
+      isError: false
+    });
+    useUpdateEmployeeCategory.mockReturnValue({ mutateAsync: updateCategory, isPending: false });
+
+    render(<EmployeeCategoryManager onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Floor Managers' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateCategory).toHaveBeenCalledWith({
+        id: 'category-object-id',
+        data: { name: 'Floor Managers', description: '' }
+      });
+    });
+  });
+
+  test('deactivates a category using its category_id alias', async () => {
+    const deactivateCategory = jest.fn().mockResolvedValue({});
+    useEmployeeCategories.mockReturnValue({
+      data: [{ category_id: 'category-42', name: 'Managers', active: true }],
+      isLoading: false,
+      isError: false
+    });
+    useDeactivateEmployeeCategory.mockReturnValue({ mutateAsync: deactivateCategory, isPending: false });
+
+    render(<EmployeeCategoryManager onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() => {
+      expect(deactivateCategory).toHaveBeenCalledWith('category-42');
+    });
+  });
+
+  test('does not offer edit or deactivate actions for categories without an API ID', () => {
+    useEmployeeCategories.mockReturnValue({
+      data: [{ role: 'Manager', name: 'Manager', active: true }],
+      isLoading: false,
+      isError: false
+    });
+
+    render(<EmployeeCategoryManager onClose={jest.fn()} />);
+
+    expect(screen.getByText('System managed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+  });
 });

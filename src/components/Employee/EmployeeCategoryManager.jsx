@@ -9,6 +9,16 @@ import {
     useUpdateEmployeeCategory
 } from '../../hooks/queries/useEmployee';
 
+const getEmployeeCategoryId = (category) => [
+    category?._id,
+    category?.id,
+    category?.category_id,
+    category?.categoryId,
+    category?.employee_category_id,
+    category?.employeeCategoryId,
+    category?.Category_id
+].find((id) => id !== null && id !== undefined && String(id).trim() !== '');
+
 const EmployeeCategoryManager = ({ onClose }) => {
     const { t } = useTranslation('employee');
     const [name, setName] = useState('');
@@ -31,6 +41,10 @@ const EmployeeCategoryManager = ({ onClose }) => {
     };
 
     const handleEdit = (category) => {
+        if (!getEmployeeCategoryId(category)) {
+            toast.error(t('categories.invalidId', 'This category cannot be edited because it has no category ID.'));
+            return;
+        }
         setEditingCategory(category);
         setName(category.name || '');
         setDescription(category.description || '');
@@ -43,8 +57,13 @@ const EmployeeCategoryManager = ({ onClose }) => {
 
         try {
             if (editingCategory) {
+                const id = getEmployeeCategoryId(editingCategory);
+                if (!id) {
+                    toast.error(t('categories.invalidId', 'This category cannot be edited because it has no category ID.'));
+                    return;
+                }
                 await updateMutation.mutateAsync({
-                    id: editingCategory._id || editingCategory.id,
+                    id,
                     data: payload
                 });
                 toast.success(t('categories.updated', 'Category updated.'));
@@ -59,8 +78,11 @@ const EmployeeCategoryManager = ({ onClose }) => {
     };
 
     const handleToggleActive = async (category) => {
-        const id = category._id || category.id;
-        if (!id) return;
+        const id = getEmployeeCategoryId(category);
+        if (!id) {
+            toast.error(t('categories.invalidId', 'This category cannot be changed because it has no category ID.'));
+            return;
+        }
 
         try {
             if (category.active === false) {
@@ -173,12 +195,13 @@ const EmployeeCategoryManager = ({ onClose }) => {
                         </p>
                     ) : (
                         <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                            {sortedCategories.map((category) => {
-                                const id = category._id || category.id || category.role;
+                            {sortedCategories.map((category, index) => {
+                                const categoryId = getEmployeeCategoryId(category);
+                                const rowKey = categoryId || category.role || category.name || index;
                                 const isActive = category.active !== false;
                                 const isChangingStatus = deactivateMutation.isPending || updateMutation.isPending;
                                 return (
-                                    <li key={id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <li key={rowKey} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="font-semibold text-gray-900">{category.name || category.role}</span>
@@ -193,25 +216,31 @@ const EmployeeCategoryManager = ({ onClose }) => {
                                             )}
                                             {category.description && <p className="mt-1 break-words text-sm text-gray-600">{category.description}</p>}
                                         </div>
-                                        <div className="flex shrink-0 gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleEdit(category)}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                                            >
-                                                <Pencil size={14} aria-hidden="true" />
-                                                {t('categories.edit', 'Edit')}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleToggleActive(category)}
-                                                disabled={isChangingStatus}
-                                                className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-60 ${isActive ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}
-                                            >
-                                                {isActive ? <Trash2 size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
-                                                {isActive ? t('categories.deactivate', 'Deactivate') : t('categories.reactivate', 'Reactivate')}
-                                            </button>
-                                        </div>
+                                        {categoryId ? (
+                                            <div className="flex shrink-0 gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEdit(category)}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                                                >
+                                                    <Pencil size={14} aria-hidden="true" />
+                                                    {t('categories.edit', 'Edit')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleActive(category)}
+                                                    disabled={isChangingStatus}
+                                                    className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-60 ${isActive ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}
+                                                >
+                                                    {isActive ? <Trash2 size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
+                                                    {isActive ? t('categories.deactivate', 'Deactivate') : t('categories.reactivate', 'Reactivate')}
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <span className="shrink-0 rounded-lg bg-gray-100 px-3 py-2 text-xs font-medium text-gray-600">
+                                                {t('categories.systemManaged', 'System managed')}
+                                            </span>
+                                        )}
                                     </li>
                                 );
                             })}

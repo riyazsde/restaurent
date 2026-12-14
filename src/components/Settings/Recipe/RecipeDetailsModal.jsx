@@ -4,10 +4,7 @@ import { FiX, FiBarChart2 } from 'react-icons/fi';
 import { 
     calculateIngredientCost, 
     calculateMaxServings, 
-    calculateTotalRecipeCost, 
-    calculateGrossProfit, 
-    calculateGrossMargin, 
-    calculateRecipeMaxServings, 
+    getRecipeMetrics,
     formatCurrency, 
     formatPercentage 
 } from '../../../utils/recipeUtils';
@@ -17,15 +14,8 @@ const RecipeDetailsModal = ({ recipe, currency, onClose, onEdit }) => {
 
     if (!recipe) return null;
 
-    const menuPrice = parseFloat(recipe.menu_price) || 0;
     const ingredients = recipe.ingredients || [];
-    
-    const totalCost = calculateTotalRecipeCost(ingredients);
-    const grossMargin = calculateGrossMargin(menuPrice, totalCost);
-    const grossProfit = calculateGrossProfit(menuPrice, totalCost);
-    const maxServings = recipe.max_servings !== undefined && recipe.max_servings !== null
-        ? Number(recipe.max_servings) 
-        : calculateRecipeMaxServings(ingredients);
+    const { menuPrice, totalCost, grossMargin, grossProfit, maxServings } = getRecipeMetrics(recipe);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 font-poppins">

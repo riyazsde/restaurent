@@ -1,8 +1,12 @@
 import {
+    getEnabledMobileMoneyGatewayConfigs,
     getConfiguredMobileMoneyProviders,
     getMobileMoneyAccountId,
+    getMobileMoneyGatewayConfigsForCountry,
+    getMobileMoneyGatewayCountries,
     getMobileMoneyProviderConfig,
-    getMobileMoneyProviderStatus
+    getMobileMoneyProviderStatus,
+    isMobileMoneyGatewayEnabled
 } from './mobileMoneyProviders';
 
 describe('mobile money provider configuration', () => {
@@ -26,5 +30,20 @@ describe('mobile money provider configuration', () => {
         expect(getMobileMoneyProviderConfig([config], 'WAVE')).toBe(config);
         expect(getMobileMoneyAccountId(config)).toBe('wave-account');
         expect(getConfiguredMobileMoneyProviders([])).toEqual([]);
+    });
+
+    it('builds country and provider choices from enabled gateways in the selected environment', () => {
+        const configs = [
+            { country: 'ci', provider: 'orange', environment: 'live', enabled: true },
+            { country: 'CI', provider: 'wave', environment: 'live', enabled: false },
+            { country: 'TG', provider: 'mtn', environment: 'test', enabled: true },
+            { country: 'TG', provider: 'mtn', environment: 'live', enabled: 'true' }
+        ];
+        const liveConfigs = getEnabledMobileMoneyGatewayConfigs(configs, 'live');
+
+        expect(liveConfigs).toEqual([configs[0], configs[3]]);
+        expect(getMobileMoneyGatewayCountries(liveConfigs)).toEqual(['CI', 'TG']);
+        expect(getMobileMoneyGatewayConfigsForCountry(liveConfigs, 'ci')).toEqual([configs[0]]);
+        expect(isMobileMoneyGatewayEnabled(configs[1])).toBe(false);
     });
 });

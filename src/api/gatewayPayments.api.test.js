@@ -73,4 +73,28 @@ describe('gateway payments API', () => {
 
     await expect(gatewayPaymentsApi.list()).rejects.toThrow('Gateway list is unavailable');
   });
+
+  it('starts or resumes Stripe onboarding with the restaurant business country', async () => {
+    const onboardingRequest = { country: 'CI', business_type: 'company' };
+    api.post.mockResolvedValue({
+      data: { success: true, data: { account_id: 'acct_123', onboarding_url: 'https://connect.stripe.com/setup/example' } }
+    });
+
+    await gatewayPaymentsApi.startStripeConnectOnboarding(onboardingRequest);
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/payments/stripe/connect/onboarding',
+      onboardingRequest
+    );
+  });
+
+  it('checks Stripe Connect status for the signed-in restaurant', async () => {
+    api.get.mockResolvedValue({
+      data: { success: true, data: { account_id: null, onboarding_complete: false } }
+    });
+
+    await gatewayPaymentsApi.getStripeConnectStatus();
+
+    expect(api.get).toHaveBeenCalledWith('/payments/stripe/connect/status');
+  });
 });
