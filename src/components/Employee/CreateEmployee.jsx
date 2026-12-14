@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { Eye, EyeOff } from 'lucide-react';
-import { useCreateEmployee } from '../../hooks/queries/useEmployee';
+import { Eye, EyeOff, Settings2 } from 'lucide-react';
+import { useCreateEmployee, useEmployeeCategories } from '../../hooks/queries/useEmployee';
+import EmployeeCategoryManager from './EmployeeCategoryManager';
 
 const CreateEmployee = () => {
     const { t } = useTranslation('employee');
     const navigate = useNavigate();
+    const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
+    const {
+        data: categories = [],
+        isLoading: isLoadingCategories,
+        isError: hasCategoryError,
+        error: categoryError,
+        refetch: refetchCategories
+    } = useEmployeeCategories(false);
 
     const [formData, setFormData] = useState({
         first_name: '',
@@ -151,21 +160,45 @@ const CreateEmployee = () => {
 
                     {/* Role */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-800 mb-1.5">
-                            {t('create.role', 'Role')}
-                        </label>
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <label htmlFor="employee-role" className="block text-sm font-medium text-gray-800">
+                                {t('create.role', 'Role')}
+                            </label>
+                            <button
+                                type="button"
+                                onClick={() => setIsCategoryManagerOpen(true)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-900"
+                            >
+                                <Settings2 size={14} aria-hidden="true" />
+                                {t('categories.manage', 'Manage categories')}
+                            </button>
+                        </div>
                         <select
+                            id="employee-role"
                             name="role"
                             value={formData.role}
                             onChange={handleChange}
-                            className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white cursor-pointer"
+                            disabled={isLoadingCategories || hasCategoryError}
+                            className="w-full border border-gray-300 rounded-[8px] px-4 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-100"
                         >
                             <option value="">{t('create.placeholders.selectRole', 'Enter Role')}</option>
-                            <option value="Manager">Manager</option>
-                            <option value="Cashier">Cashier</option>
-                            <option value="Waiter">Waiter</option>
-                            <option value="Chef">Chef</option>
+                            {categories.filter((category) => category.active !== false).map((category) => (
+                                <option key={category._id || category.role} value={category.role || category.name}>
+                                    {category.name || category.role}
+                                </option>
+                            ))}
                         </select>
+                        {isLoadingCategories && (
+                            <p className="mt-1 text-xs text-gray-500">{t('categories.loading', 'Loading categories...')}</p>
+                        )}
+                        {hasCategoryError && (
+                            <div className="mt-1 text-xs text-red-700" role="alert">
+                                <span>{categoryError?.message || t('categories.loadError', 'Unable to load categories.')}</span>
+                                <button type="button" onClick={() => refetchCategories()} className="ml-2 font-semibold underline">
+                                    {t('categories.retry', 'Try again')}
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Permissions */}
@@ -276,6 +309,7 @@ const CreateEmployee = () => {
                     </div>
                 </form>
             </div>
+            {isCategoryManagerOpen && <EmployeeCategoryManager onClose={() => setIsCategoryManagerOpen(false)} />}
         </div>
     );
 };

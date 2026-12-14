@@ -21,6 +21,44 @@ class EmployeeService {
     }
   }
 
+  async getEmployeeCategories(includeInactive = false) {
+    try {
+      const response = await api.get('/employee/categories', {
+        params: includeInactive ? { includeInactive: true } : undefined
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async createEmployeeCategory(categoryData) {
+    try {
+      const response = await api.post('/employee/categories', categoryData);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async updateEmployeeCategory(id, categoryData) {
+    try {
+      const response = await api.patch(`/employee/categories/${encodeURIComponent(id)}`, categoryData);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async deactivateEmployeeCategory(id) {
+    try {
+      const response = await api.delete(`/employee/categories/${encodeURIComponent(id)}`);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   // Get role by ID (GET /api/v1/admin/role/getbyid/:id or /get/:id)
   async getRoleById(id) {
     try {
@@ -59,7 +97,7 @@ class EmployeeService {
   // Get employees by role name or ID
   async getEmployeesByRole(role) {
     try {
-      const response = await api.get(`/employee/role/${role}`);
+      const response = await api.get(`/employee/role/${encodeURIComponent(role)}`);
       return response.data;
     } catch (error) {
       throw this.handleError(error);

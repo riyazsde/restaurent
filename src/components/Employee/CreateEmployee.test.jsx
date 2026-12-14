@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CreateEmployee from './CreateEmployee';
-import { useCreateEmployee } from '../../hooks/queries/useEmployee';
+import { useCreateEmployee, useEmployeeCategories } from '../../hooks/queries/useEmployee';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -14,12 +14,18 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('../../hooks/queries/useEmployee', () => ({
-  useCreateEmployee: jest.fn()
+  useCreateEmployee: jest.fn(),
+  useEmployeeCategories: jest.fn()
 }));
 
 describe('CreateEmployee password visibility', () => {
   beforeEach(() => {
     useCreateEmployee.mockReturnValue({ isPending: false, mutate: jest.fn() });
+    useEmployeeCategories.mockReturnValue({
+      data: [{ _id: 'category-1', name: 'Floor Captain', role: 'floor_captain', active: true }],
+      isLoading: false,
+      isError: false
+    });
   });
 
   test('toggles password visibility independently for both password inputs', () => {
@@ -47,5 +53,29 @@ describe('CreateEmployee password visibility', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Hide password' })[0]);
     expect(password).toHaveAttribute('type', 'password');
     expect(confirmPassword).toHaveAttribute('type', 'text');
+  });
+
+  test('shows API employee categories and selects the stable role value', () => {
+    const createEmployee = jest.fn();
+    useCreateEmployee.mockReturnValue({ isPending: false, mutate: createEmployee });
+    const { container } = render(
+      <MemoryRouter>
+        <CreateEmployee />
+      </MemoryRouter>
+    );
+
+    const roleSelect = screen.getByRole('combobox', { name: 'Role' });
+    expect(screen.getByRole('option', { name: 'Floor Captain' })).toHaveValue('floor_captain');
+
+    fireEvent.change(roleSelect, { target: { value: 'floor_captain' } });
+    expect(roleSelect).toHaveValue('floor_captain');
+    fireEvent.change(container.querySelector('[name="first_name"]'), { target: { value: 'Mina' } });
+    fireEvent.change(container.querySelector('[name="last_name"]'), { target: { value: 'Patel' } });
+    fireEvent.change(container.querySelector('[name="email"]'), { target: { value: 'mina@example.com' } });
+    fireEvent.change(container.querySelector('[name="password"]'), { target: { value: 'secret12' } });
+    fireEvent.change(container.querySelector('[name="confirm_password"]'), { target: { value: 'secret12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(createEmployee).toHaveBeenCalledWith(expect.objectContaining({ role: 'floor_captain' }));
   });
 });

@@ -4,10 +4,60 @@ import employeeService from '../../services/employeeService';
 export const EMPLOYEE_KEYS = {
     STATISTICS: ['employeeStatistics'],
     ROLES: ['employeeRoles'],
+    CATEGORIES: ['employeeCategories'],
     BY_ROLE: (role, search = '') => ['employeesByRole', role, search],
     DETAILS: (id) => ['employeeDetails', id],
     PERFORMANCE: (id) => ['employeePerformance', id],
     RESPONSIBILITIES: ['employeeResponsibilities'],
+};
+
+const normalizeEmployeeCategories = (response) => {
+    const data = response?.data?.data ?? response?.data ?? response;
+    const categories = Array.isArray(data) ? data : data?.categories;
+    return Array.isArray(categories) ? categories : [];
+};
+
+const invalidateEmployeeCategoryData = (queryClient) => {
+    queryClient.invalidateQueries({ queryKey: EMPLOYEE_KEYS.CATEGORIES });
+    queryClient.invalidateQueries({ queryKey: EMPLOYEE_KEYS.STATISTICS });
+};
+
+export const useEmployeeCategories = (includeInactive = false, options = {}) => {
+    return useQuery({
+        queryKey: [...EMPLOYEE_KEYS.CATEGORIES, includeInactive],
+        queryFn: async () => normalizeEmployeeCategories(
+            await employeeService.getEmployeeCategories(includeInactive)
+        ),
+        retry: false,
+        ...options
+    });
+};
+
+export const useCreateEmployeeCategory = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data) => employeeService.createEmployeeCategory(data),
+        onSuccess: () => invalidateEmployeeCategoryData(queryClient),
+        ...options
+    });
+};
+
+export const useUpdateEmployeeCategory = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }) => employeeService.updateEmployeeCategory(id, data),
+        onSuccess: () => invalidateEmployeeCategoryData(queryClient),
+        ...options
+    });
+};
+
+export const useDeactivateEmployeeCategory = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id) => employeeService.deactivateEmployeeCategory(id),
+        onSuccess: () => invalidateEmployeeCategoryData(queryClient),
+        ...options
+    });
 };
 
 /**
