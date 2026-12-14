@@ -322,6 +322,8 @@
     "splitStatusError": "Impossible de charger l'état du règlement partagé.",
     "checkingSplitPlan": "Vérification d'un règlement partagé existant...",
     "orderTotalUnavailable": "Indisponible",
+    "verifyingSavedOrderTotal": "Vérification du total de la commande enregistrée...",
+    "orderTotalVerificationRequired": "Impossible de vérifier le total enregistré. Actualisez la commande avant d'accepter le paiement.",
     "retryOrderTotal": "Actualiser l'état",
     "creatingSplitPlan": "Création du plan de paiement partagé...",
     "createSplitPlan": "Créer le plan de paiement partagé",

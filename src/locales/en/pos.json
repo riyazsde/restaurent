@@ -322,6 +322,8 @@
     "splitStatusError": "Unable to load split settlement status.",
     "checkingSplitPlan": "Checking for an existing split settlement...",
     "orderTotalUnavailable": "Unavailable",
+    "verifyingSavedOrderTotal": "Verifying saved order total...",
+    "orderTotalVerificationRequired": "Could not verify the saved order total. Refresh the order before accepting payment.",
     "retryOrderTotal": "Refresh status",
     "creatingSplitPlan": "Creating split plan...",
     "createSplitPlan": "Create split plan",

@@ -52,6 +52,7 @@ import {
     isSplitSettlementPaid,
     validateSplitSettlement
 } from '../../../utils/posSplitSettlement';
+import { getVerifiedOrderTotal } from '../utils/posHelpers';
 
 const getResponseData = (response) => response?.data?.data ?? response?.data ?? response;
 const normalizeGatewayProvider = (provider) => {
@@ -262,6 +263,7 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
         }
+        if (!requireVerifiedOrderTotal()) return;
         if (!selectedTerminalSerial || !posTerminals.some(
             (terminal) => String(getTerminalSerial(terminal)) === String(selectedTerminalSerial)
         )) {
@@ -625,6 +627,7 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
             return;
         }
+        if (!requireVerifiedOrderTotal()) return;
         if (selectedMomoProvider === 'mtn' && !customerPhone.trim()) {
             toast.error(t('checkoutModal.phoneRequired', 'Please enter customer phone number'));
             return;
@@ -705,11 +708,11 @@ export default function PosCheckoutModal({
     // -------------------------------------------------------------
     // CASH PAYMENT STATE
     // -------------------------------------------------------------
-    const normalizedOrderTotal = roundCurrencyAmount(
+    const initialOrderTotal = roundCurrencyAmount(
         Math.max(0, Number(orderTotal) || 0),
         currency
     );
-    const [tenderedAmount, setTenderedAmount] = useState(normalizedOrderTotal);
+    const [tenderedAmount, setTenderedAmount] = useState(initialOrderTotal);
     const [isProcessingCash, setIsProcessingCash] = useState(false);
     const [cashMode, setCashMode] = useState('single');
     const [splitMode, setSplitMode] = useState('equal');
@@ -719,6 +722,7 @@ export default function PosCheckoutModal({
     ]);
     const splitIdempotencyKeyRef = useRef(null);
     const [splitOrderTotal, setSplitOrderTotal] = useState(null);
+    const [splitOrderId, setSplitOrderId] = useState(null);
     const [splitOrder, setSplitOrder] = useState(null);
     const [splitSettlement, setSplitSettlement] = useState(null);
     const [isCreatingSplitPlan, setIsCreatingSplitPlan] = useState(false);
@@ -734,6 +738,19 @@ export default function PosCheckoutModal({
     const [manualDiscountReason, setManualDiscountReason] = useState('');
     const [discountError, setDiscountError] = useState('');
     const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
+    const activeSavedOrderTotal = getVerifiedOrderTotal(orderId, splitOrderId, splitOrderTotal);
+    const normalizedOrderTotal = roundCurrencyAmount(
+        Math.max(0, Number(activeSavedOrderTotal ?? orderTotal) || 0),
+        currency
+    );
+    const requireVerifiedOrderTotal = () => {
+        if (activeSavedOrderTotal !== null) return true;
+        toast.error(t(
+            'checkoutModal.orderTotalVerificationRequired',
+            'Could not verify the saved order total. Refresh the order before accepting payment.'
+        ));
+        return false;
+    };
     const getSplitTenderLabel = useCallback((method) => ({
         Cash: t('checkoutModal.tenderCash', 'Cash'),
         Stripe: t('checkoutModal.tenderStripe', 'Stripe'),
@@ -766,6 +783,7 @@ export default function PosCheckoutModal({
             { payer: '', payment_method: 'Cash', amount: '', allocations: {} }
         ]);
         setSplitOrderTotal(null);
+        setSplitOrderId(null);
         setSplitOrder(null);
         setSplitSettlement(null);
         setDiscountMode('coupon');
@@ -782,6 +800,8 @@ export default function PosCheckoutModal({
         const requestId = splitStatusRequestRef.current + 1;
         splitStatusRequestRef.current = requestId;
         const isCurrentRequest = () => splitStatusRequestRef.current === requestId;
+        setSplitOrderId(null);
+        setSplitOrderTotal(null);
         setIsLoadingSplitOrder(true);
         setSplitOrderLoadError('');
         try {
@@ -799,6 +819,7 @@ export default function PosCheckoutModal({
 
             setSplitOrder(savedOrder);
             setSplitOrderTotal(total);
+            setSplitOrderId(String(orderId));
             onOrderTotalsUpdated?.({
                 subtotal: savedOrder?.SubTotal ?? savedOrder?.subtotal,
                 tax: savedOrder?.Tax ?? savedOrder?.tax,
@@ -878,9 +899,16 @@ export default function PosCheckoutModal({
         };
     }, [isOpen, orderId, loadSplitOrderData]);
 
-    const displayedOrderTotal = selectedTab === 'cash' && cashMode === 'split'
-        ? splitOrderTotal
-        : normalizedOrderTotal;
+    const displayedOrderTotal = activeSavedOrderTotal === null
+        ? null
+        : selectedTab === 'cash' && cashMode === 'split'
+            ? activeSavedOrderTotal
+            : normalizedOrderTotal;
+    const amountDueDisplay = displayedOrderTotal === null
+        ? isLoadingSplitOrder
+            ? t('checkoutModal.verifyingSavedOrderTotal', 'Verifying saved order total...')
+            : t('checkoutModal.orderTotalUnavailable', 'Unavailable')
+        : formatCurrency(displayedOrderTotal, currency);
     const splitValidationError = validateSplitSettlement({
         mode: splitMode,
         payers: splitPayments,
@@ -1199,6 +1227,7 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.orderRequired', 'Save the order before starting Stripe Checkout'));
             return;
         }
+        if (!requireVerifiedOrderTotal()) return;
         if (!Number.isFinite(normalizedOrderTotal) || normalizedOrderTotal <= 0) {
             toast.error(t('checkoutModal.invalidStripeAmount', 'The order total must be a positive amount'));
             return;
@@ -1253,13 +1282,13 @@ export default function PosCheckoutModal({
             toast.error(t('checkoutModal.fullPaymentBlockedBySplit', 'A split settlement is active. Complete its outstanding shares first.'));
             return;
         }
-        if (Number(tenderedAmount) < normalizedOrderTotal) {
-            toast.error(t('checkoutModal.insufficientCash', 'Tendered amount is less than order total'));
-            return;
-        }
-
         if (!orderId) {
             toast.error(t('checkoutModal.orderRequired', 'Order ID is missing'));
+            return;
+        }
+        if (!requireVerifiedOrderTotal()) return;
+        if (Number(tenderedAmount) < normalizedOrderTotal) {
+            toast.error(t('checkoutModal.insufficientCash', 'Tendered amount is less than order total'));
             return;
         }
 
@@ -1330,9 +1359,7 @@ export default function PosCheckoutModal({
                                 {t('checkoutModal.amountDue', 'Amount Due')}
                             </span>
                             <span className="text-lg md:text-xl font-extrabold text-gray-900 font-poppins">
-                                {displayedOrderTotal === null
-                                    ? t('checkoutModal.orderTotalUnavailable', 'Unavailable')
-                                    : formatCurrency(displayedOrderTotal, currency)}
+                                {amountDueDisplay}
                             </span>
                         </div>
                         <button
@@ -1663,7 +1690,7 @@ export default function PosCheckoutModal({
                             )}
                             <div className="flex items-center justify-between rounded-xl border border-gray-200 px-4 py-3">
                                 <span className="text-sm text-gray-600">{t('checkoutModal.amountDue', 'Amount Due')}</span>
-                                <span className="text-lg font-bold text-gray-900">{formatCurrency(normalizedOrderTotal, currency)}</span>
+                                <span className="text-lg font-bold text-gray-900">{amountDueDisplay}</span>
                             </div>
                             <button
                                 type="button"
@@ -2100,7 +2127,7 @@ export default function PosCheckoutModal({
                                             <dt className="text-gray-600">{t('checkoutModal.environment', 'Environment')}</dt>
                                             <dd className="text-right font-semibold capitalize text-gray-900">{selectedMomoEnvironment}</dd>
                                             <dt className="text-gray-600">{t('checkoutModal.amountDue', 'Amount Due')}</dt>
-                                            <dd className="text-right font-semibold text-gray-900">{formatCurrency(normalizedOrderTotal, currency)}</dd>
+                                            <dd className="text-right font-semibold text-gray-900">{amountDueDisplay}</dd>
                                             <dt className="text-gray-600">{t('checkoutModal.customerPhone', 'Customer Wallet Phone Number')}</dt>
                                             <dd className="text-right font-semibold text-gray-900">{customerPhone.trim() || t('checkoutModal.phoneNotEntered', 'Not entered')}</dd>
                                         </dl>

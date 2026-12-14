@@ -21,3 +21,17 @@ export const getRestaurantBusinessCountryCode = (restaurant) => {
 
     return countryCode ? countryCode.trim().toUpperCase() : '';
 };
+
+export const getStripeConnectErrorMessage = (error, fallback) => {
+    const responseData = error?.response?.data;
+    const candidates = [
+        responseData?.data?.message,
+        responseData?.data?.error?.message,
+        responseData?.message,
+        responseData?.error?.message,
+        responseData?.error,
+        error?.data?.message,
+        error?.message
+    ];
+    return candidates.find((message) => typeof message === 'string' && message.trim())?.trim() || fallback;
+};

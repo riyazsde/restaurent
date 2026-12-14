@@ -16,7 +16,11 @@ import {
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { useDevices } from '../../hooks/queries/useDevices';
 import { usePaymentOptionsAuth, useCreatePaymentOption } from '../../hooks/queries/usePaymentTypes';
-import { getRestaurantBusinessCountryCode, getStripeConnectState } from '../../utils/stripeConnect';
+import {
+    getRestaurantBusinessCountryCode,
+    getStripeConnectErrorMessage,
+    getStripeConnectState
+} from '../../utils/stripeConnect';
 
 const SUPPORTED_GATEWAYS = [
     {
@@ -66,6 +70,7 @@ export default function MerchantGatewaysSection() {
         getRestaurantBusinessCountryCode(restaurantData)
     );
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
+    const [stripeOnboardingError, setStripeOnboardingError] = useState('');
     const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
     const stripeConnectState = getStripeConnectState(stripeConnectStatus);
     const stripeConnected = stripeConnectState === 'connected';
@@ -265,6 +270,7 @@ export default function MerchantGatewaysSection() {
             return;
         }
         setStripeOnboardingPending(true);
+        setStripeOnboardingError('');
         try {
             const response = await gatewayPaymentsApi.startStripeConnectOnboarding({
                 country,
@@ -283,9 +289,26 @@ export default function MerchantGatewaysSection() {
             }
             window.location.assign(onboardingUrl.href);
         } catch (error) {
-            toast.error(
-                error?.response?.data?.message || error?.message || t('gatewayConnect.stripeStartError')
+            const backendMessage = getStripeConnectErrorMessage(
+                error,
+                t('gatewayConnect.stripeStartError')
             );
+            const responseData = error?.response?.data;
+            const status = Number(error?.response?.status || error?.status);
+            const requestId = responseData?.stripe_request_id
+                || responseData?.data?.stripe_request_id;
+            const isLiveHttpsConfigurationError = status === 503
+                && /stripe connect onboarding urls must use https in live mode/i.test(backendMessage);
+            const message = isLiveHttpsConfigurationError
+                ? t('gatewayConnect.stripeHttpsUrlsRequired')
+                : status === 502 && requestId
+                    ? t('gatewayConnect.stripeRequestLogHint', {
+                        message: backendMessage,
+                        requestId
+                    })
+                    : backendMessage;
+            setStripeOnboardingError(message);
+            toast.error(message);
             setStripeOnboardingPending(false);
         }
     };
@@ -350,6 +373,8 @@ export default function MerchantGatewaysSection() {
                                     >
                                         {stripeOnboardingPending
                                             ? t('gatewayConnect.openingStripe')
+                                            : stripeOnboardingError
+                                            ? t('gatewayConnect.retry')
                                             : stripeConnectState === 'incomplete'
                                             ? t('gatewayConnect.continueStripeSetup')
                                             : t('gatewayConnect.connectStripe')}
@@ -357,6 +382,11 @@ export default function MerchantGatewaysSection() {
                                 )}
                         </div>
                     </div>
+                    {stripeOnboardingError && (
+                        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+                            {stripeOnboardingError}
+                        </p>
+                    )}
                     {isStripeConnectStatusLoading && (
                         <p className="mt-3 text-sm text-indigo-800" role="status">
                             {t('gatewayConnect.checkingStatus')}

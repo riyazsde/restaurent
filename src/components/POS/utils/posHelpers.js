@@ -429,6 +429,21 @@ export const calculateCartTotals = (
     };
 };
 
+export const getVerifiedOrderTotal = (orderId, loadedOrderId, total) => {
+    if (
+        orderId === null
+        || orderId === undefined
+        || loadedOrderId === null
+        || loadedOrderId === undefined
+        || String(orderId) !== String(loadedOrderId)
+    ) {
+        return null;
+    }
+
+    const parsedTotal = Number(total);
+    return Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : null;
+};
+
 /**
  * Validates prerequisites before sending order to kitchen or generating bill
  */

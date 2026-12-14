@@ -1,4 +1,8 @@
-import { getRestaurantBusinessCountryCode, getStripeConnectState } from './stripeConnect';
+import {
+    getRestaurantBusinessCountryCode,
+    getStripeConnectErrorMessage,
+    getStripeConnectState
+} from './stripeConnect';
 
 describe('Stripe Connect status', () => {
     it('distinguishes unconnected, incomplete, and completed accounts', () => {
@@ -12,5 +16,21 @@ describe('Stripe Connect status', () => {
         expect(getRestaurantBusinessCountryCode({ country: 'tg' })).toBe('TG');
         expect(getRestaurantBusinessCountryCode({ Country_code: 'fr' })).toBe('FR');
         expect(getRestaurantBusinessCountryCode({})).toBe('');
+    });
+
+    it('prefers a nested Stripe API error over the generic request error', () => {
+        expect(getStripeConnectErrorMessage({
+            response: {
+                data: {
+                    message: 'Unable to start Stripe onboarding',
+                    data: { message: 'Stripe account creation is disabled for this country.' }
+                }
+            },
+            message: 'Request failed with status code 500'
+        }, 'Fallback')).toBe('Stripe account creation is disabled for this country.');
+    });
+
+    it('uses the fallback when the error has no message', () => {
+        expect(getStripeConnectErrorMessage({}, 'Fallback')).toBe('Fallback');
     });
 });

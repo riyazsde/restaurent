@@ -8,6 +8,7 @@ import {
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues,
+    getVerifiedOrderTotal,
     shouldRequireDineInSlot,
     getVariantOptionId,
     getVariantName,
@@ -27,6 +28,12 @@ describe('POS dine-in slot requirements', () => {
 });
 
 describe('POS bill and checkout amounts', () => {
+    test('uses a saved total only when it belongs to the active order', () => {
+        expect(getVerifiedOrderTotal(521, '521', 35238)).toBe(35238);
+        expect(getVerifiedOrderTotal(521, '520', 35238)).toBeNull();
+        expect(getVerifiedOrderTotal(521, '521', 0)).toBeNull();
+    });
+
     test('resolves variant and add-on names from either root or populated relation fields', () => {
         expect(getVariantName({
             Variants: 'Regular Glass',

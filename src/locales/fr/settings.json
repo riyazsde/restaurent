@@ -628,6 +628,8 @@
     "stripeUrlMissing": "Stripe n'a pas renvoyé de lien d'inscription.",
     "stripeUrlInvalid": "Stripe a renvoyé une URL d'inscription invalide.",
     "stripeStartError": "Impossible de démarrer l'inscription Stripe.",
+    "stripeHttpsUrlsRequired": "Stripe Connect n'est pas configuré pour le mode production. Définissez STRIPE_CONNECT_REFRESH_URL et STRIPE_CONNECT_RETURN_URL avec les routes HTTPS du frontend déployé sur le serveur API, redémarrez le backend, puis réessayez.",
+    "stripeRequestLogHint": "{{message}} Identifiant de requête Stripe : {{requestId}}. Recherchez cet identifiant dans les journaux de requêtes du Dashboard Stripe.",
     "stripeStatusError": "Impossible de vérifier l'état de la connexion Stripe."
   },
   "gateways": {

@@ -19,6 +19,23 @@ Order totals are rounded to the precision of the restaurant's configured currenc
 
 Open the returned `data.checkout_url` for the customer. A successful browser redirect is not proof of payment. The app calls `POST /api/v1/restaurant/pos_order/:id/payment/confirm` (or employee equivalent) to refresh status: HTTP 202 means pending and HTTP 200 means Stripe confirms payment. The cancel return route calls the matching `/payment/cancel` endpoint to release an unpaid order for edits.
 
+## Stripe Connect restaurant onboarding
+
+Start onboarding as the restaurant owner. Replace the API host and token with the deployed API URL and the restaurant owner's bearer token:
+
+```bash
+curl -i -X POST 'https://your-api.example/api/v1/payments/stripe/connect/onboarding' \
+  -H 'Authorization: Bearer <RESTAURANT_OWNER_TOKEN>' \
+  -H 'Content-Type: application/json' \
+  --data '{"country":"US","business_type":"company"}'
+```
+
+On `200 OK`, open `data.onboarding_url` in the browser to complete Stripe's hosted onboarding.
+
+If the API returns `503` with `Stripe Connect onboarding URLs must use HTTPS in live mode`, configure `STRIPE_CONNECT_REFRESH_URL` and `STRIPE_CONNECT_RETURN_URL` on the deployed API server with the actual HTTPS frontend routes, restart the backend, and retry the request. Do not configure these backend URL variables in the React frontend.
+
+For a `502` response with a `stripe_request_id`, look up that ID in the [Stripe Dashboard request logs](https://dashboard.stripe.com/logs) to see Stripe's rejection. If the response has no request ID, check the backend logs for `Stripe Connect onboarding failed`; that log identifies the failed step.
+
 ## Restaurant signup subscription checkout
 
 The public plan cards start checkout at `POST /api/v1/restaurant/admin_plan_buy_restaurant/checkout`. The browser sends the business name, email, selected `Admin_Plan_id`, optional `Country_id`, and `currency: "usd"` with an `Idempotency-Key` header. The API calculates the amount from the selected admin plan's price in major currency units; the frontend must not send a client-supplied amount. The API converts USD to Stripe minor units; it also accepts XOF and keeps those amounts in whole units. It returns a PaymentIntent client secret, which the frontend confirms with Stripe.js Payment Element. Card details must never be collected or sent directly by this app.
