@@ -148,6 +148,7 @@
     "searchingRestaurants": "Searching restaurants...",
     "noRestaurantsFound": "No restaurants found.",
     "restaurantSearchError": "Could not search restaurants. Please try again.",
+    "paymentConnectors": "Payment connectors",
     "clear": "Clear search"
   },
   "employeeSidebar": {

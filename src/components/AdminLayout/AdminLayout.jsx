@@ -24,6 +24,7 @@ import useAuthStore from '../../store/authStore';
 import { useLogout } from '../../hooks/queries/useAuth';
 import LanguageSelector from '../LanguageSelector/LanguageSelector';
 import useSearchStore from '../../store/searchStore';
+import PaymentConnectorsModal from './PaymentConnectorsModal';
 import logo from "../assets/LOGOPlande.svg";
 import vector from "../assets/vector.svg";
 import home1 from "../assets/home-2.svg";
@@ -70,15 +71,19 @@ const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [selectedConnectorRestaurant, setSelectedConnectorRestaurant] = useState(null);
   const [debouncedRestaurantQuery, setDebouncedRestaurantQuery] = useState('');
   const [isRestaurantSearchFocused, setIsRestaurantSearchFocused] = useState(false);
   const { data: notifications = [] } = useNotifications();
   const { logout,
     user,
+    userRole,
     setLoading } = useAuthStore();
   const { searchQuery, setSearchQuery, searchPlaceholder, clearSearch } = useSearchStore();
   const logoutMutation = useLogout();
   const isDashboardHome = location.pathname === '/dashboard/home';
+  const isPlatformAdmin = /admin/i.test(String(userRole || ''))
+    && !/restaurant/i.test(String(userRole || ''));
 
   useEffect(() => {
     if (!isDashboardHome) {
@@ -242,8 +247,14 @@ const AdminLayout = () => {
               ].filter(Boolean).join(', ');
 
               return (
-                <div
+                <button
+                  type="button"
                   key={restaurant?._id || restaurant?.id || restaurant?.restaurant_id || `${name}-${index}`}
+                  onClick={() => {
+                    if (!isPlatformAdmin) return;
+                    setSelectedConnectorRestaurant(restaurant);
+                    setIsRestaurantSearchFocused(false);
+                  }}
                   className="flex items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-purple-50"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-sm font-bold text-purple-700">
@@ -258,7 +269,12 @@ const AdminLayout = () => {
                       </span>
                     )}
                   </span>
-                </div>
+                  {isPlatformAdmin && (
+                    <span className="shrink-0 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-xs font-semibold text-white">
+                      {t('search.paymentConnectors', 'Payment connectors')}
+                    </span>
+                  )}
+                </button>
               );
             })}
           </div>
@@ -894,6 +910,13 @@ const AdminLayout = () => {
         <main className="flex-1 overflow-y-auto hide-scrollbar scrollbar-hide">
           <Outlet />
         </main>
+        {isPlatformAdmin && (
+          <PaymentConnectorsModal
+            isOpen={Boolean(selectedConnectorRestaurant)}
+            restaurant={selectedConnectorRestaurant}
+            onClose={() => setSelectedConnectorRestaurant(null)}
+          />
+        )}
       </div>
     </div>
   );
