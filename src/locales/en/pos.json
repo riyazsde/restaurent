@@ -295,6 +295,7 @@
     "completeCashButton": "Complete Cash Payment",
     "cashSuccess": "Cash payment recorded successfully!",
     "cashError": "Failed to process cash payment",
+    "cashPaymentUnconfirmed": "Cash was submitted, but the order is not yet marked as paid. Refresh the order before issuing a receipt.",
     "singleCash": "Single payment",
     "splitCash": "Split payment",
     "splitDescription": "Choose an equal, custom-amount, or item allocation. Payment shares remain pending until confirmed.",

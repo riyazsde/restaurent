@@ -1325,6 +1325,17 @@ export default function PosCheckoutModal({
                 ));
             }
 
+            const orderResponse = await posService.getOrderById(orderId);
+            const orderData = getResponseData(orderResponse);
+            const savedOrder = orderData?.order || orderData;
+            const paymentStatus = savedOrder?.payment_status || savedOrder?.paymentStatus;
+            if (!isTerminalSuccessStatus(paymentStatus)) {
+                throw new Error(t(
+                    'checkoutModal.cashPaymentUnconfirmed',
+                    'Cash was submitted, but the order is not yet marked as paid. Refresh the order before issuing a receipt.'
+                ));
+            }
+
             toast.success(t('checkoutModal.cashSuccess', 'Cash payment recorded successfully!'));
             onPaymentSuccess?.({
                 paymentMethod: 'Cash',

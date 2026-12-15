@@ -113,6 +113,7 @@ export default function MerchantGatewaysSection() {
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
     const [stripeOnboardingError, setStripeOnboardingError] = useState('');
     const [gatewayChecks, setGatewayChecks] = useState({});
+    const [selectedMobileMoneyKey, setSelectedMobileMoneyKey] = useState(null);
     const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
     const stripeConnectState = getStripeConnectState(stripeConnectStatus);
     const stripeConnected = stripeConnectState === 'connected';
@@ -304,6 +305,9 @@ export default function MerchantGatewaysSection() {
             };
         }));
     }, [gatewayData.configs, gatewayData.providers]);
+    const selectedMobileMoneyGateway = mobileMoneyRows.find(
+        (gateway) => gateway.key === selectedMobileMoneyKey
+    ) || null;
 
     const activeCardConfig = useMemo(() => {
         return configs.find(
@@ -778,12 +782,12 @@ export default function MerchantGatewaysSection() {
                                                     ? t('gatewayConnect.enabledStatus')
                                                     : isProvisioned
                                                         ? t('gatewayConnect.disabledStatus')
-                                                        : t('gatewayConnect.needsProvisioning')}
+                                                        : t('gatewayConnect.notConnected')}
                                             </span>
                                         </div>
                                         {!isProvisioned && (
                                             <p className="mt-2 text-xs text-gray-600">
-                                                {t('gatewayConnect.adminProvisionRequired')}
+                                                {t('gatewayConnect.connectToSetUp')}
                                             </p>
                                         )}
                                         {isProvisioned && (
@@ -792,24 +796,36 @@ export default function MerchantGatewaysSection() {
                                             </p>
                                         )}
                                         <div className="mt-4 flex flex-wrap gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => checkGatewayMutation.mutate({ country, provider, environment })}
-                                                disabled={!isProvisioned || checkGatewayMutation.isPending}
-                                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-                                            >
-                                                {checkGatewayMutation.isPending
-                                                    ? t('gatewayConnect.checking')
-                                                    : t('gatewayConnect.check')}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !enabled })}
-                                                disabled={!isProvisioned || updateGatewayMutation.isPending || (!enabled && !checked)}
-                                                className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
-                                            >
-                                                {enabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
-                                            </button>
+                                            {!isProvisioned ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedMobileMoneyKey(key)}
+                                                    className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
+                                                >
+                                                    {t('gatewayConnect.connect')}
+                                                </button>
+                                            ) : (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => checkGatewayMutation.mutate({ country, provider, environment })}
+                                                        disabled={checkGatewayMutation.isPending}
+                                                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                                    >
+                                                        {checkGatewayMutation.isPending
+                                                            ? t('gatewayConnect.checking')
+                                                            : t('gatewayConnect.check')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !enabled })}
+                                                        disabled={updateGatewayMutation.isPending || (!enabled && !checked)}
+                                                        className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
+                                                    >
+                                                        {enabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
+                                                    </button>
+                                                </>
+                                            )}
                                         </div>
                                     </li>
                                 );
@@ -818,6 +834,108 @@ export default function MerchantGatewaysSection() {
                     )}
                 </div>
             </section>
+            {selectedMobileMoneyGateway && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="mobile-money-connect-title"
+                        className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"
+                    >
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <h3 id="mobile-money-connect-title" className="text-lg font-bold text-gray-900">
+                                    {t('gatewayConnect.connectProvider', {
+                                        provider: String(selectedMobileMoneyGateway.config?.label || selectedMobileMoneyGateway.provider)
+                                            .replace(/_/g, ' ')
+                                    })}
+                                </h3>
+                                <p className="mt-1 text-sm text-gray-600">
+                                    {selectedMobileMoneyGateway.country} · {selectedMobileMoneyGateway.environment.toUpperCase()}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedMobileMoneyKey(null)}
+                                aria-label={t('gatewayConnect.closeConnectDetails')}
+                                className="rounded-lg px-2 py-1 text-gray-600 hover:bg-gray-100"
+                            >
+                                ×
+                            </button>
+                        </div>
+                        {selectedMobileMoneyGateway.config ? (
+                            <>
+                                <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-3 text-sm text-emerald-900">
+                                    {t('gatewayConnect.gatewayFound')}
+                                </p>
+                                <div className="mt-4 flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => checkGatewayMutation.mutate(selectedMobileMoneyGateway)}
+                                        disabled={checkGatewayMutation.isPending}
+                                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                    >
+                                        {checkGatewayMutation.isPending
+                                            ? t('gatewayConnect.checking')
+                                            : t('gatewayConnect.check')}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => updateGatewayMutation.mutate({
+                                            country: selectedMobileMoneyGateway.country,
+                                            provider: selectedMobileMoneyGateway.provider,
+                                            environment: selectedMobileMoneyGateway.environment,
+                                            enabled: !selectedMobileMoneyGateway.enabled
+                                        })}
+                                        disabled={updateGatewayMutation.isPending
+                                            || (!selectedMobileMoneyGateway.enabled
+                                                && gatewayChecks[selectedMobileMoneyGateway.key] !== true)}
+                                        className={`rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
+                                            selectedMobileMoneyGateway.enabled
+                                                ? 'bg-amber-600 hover:bg-amber-700'
+                                                : 'bg-emerald-700 hover:bg-emerald-800'
+                                        }`}
+                                    >
+                                        {selectedMobileMoneyGateway.enabled
+                                            ? t('gatewayConnect.disable')
+                                            : t('gatewayConnect.enable')}
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mt-4 text-sm leading-relaxed text-gray-700">
+                                    {t('gatewayConnect.connectDetailsInstructions', {
+                                        provider: String(selectedMobileMoneyGateway.provider).replace(/_/g, ' '),
+                                        country: selectedMobileMoneyGateway.country,
+                                        environment: selectedMobileMoneyGateway.environment.toUpperCase()
+                                    })}
+                                </p>
+                                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-3 text-xs leading-relaxed text-amber-900">
+                                    {t('gatewayConnect.connectorSecretNotice')}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => refetchGateways()}
+                                    disabled={isLoadingGateways}
+                                    className="mt-4 rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
+                                >
+                                    {isLoadingGateways
+                                        ? t('gatewayConnect.loading')
+                                        : t('gatewayConnect.refreshGatewayStatus')}
+                                </button>
+                            </>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setSelectedMobileMoneyKey(null)}
+                            className="ml-2 mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+                        >
+                            {t('gatewayConnect.backToGateways')}
+                        </button>
+                    </section>
+                </div>
+            )}
 
             {/* Setup Flow Guide Banner */}
             <div className="bg-gradient-to-r from-purple-50 via-white to-pink-50 rounded-2xl border border-purple-200/80 p-5 shadow-xs">

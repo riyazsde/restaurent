@@ -295,6 +295,7 @@
     "completeCashButton": "Valider le paiement en espèces",
     "cashSuccess": "Paiement en espèces enregistré avec succès !",
     "cashError": "Échec de l'enregistrement du paiement en espèces",
+    "cashPaymentUnconfirmed": "Le paiement en espèces a été soumis, mais la commande n'est pas encore marquée comme payée. Actualisez la commande avant d'émettre un reçu.",
     "singleCash": "Paiement unique",
     "splitCash": "Paiement partagé",
     "splitDescription": "Choisissez une répartition égale, par montant personnalisé ou par article. Les parts restent en attente jusqu'à leur confirmation.",
