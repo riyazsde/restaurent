@@ -75,6 +75,18 @@ class PaymentTypeService {
     }
   }
 
+  async updatePaymentOption(id, payload) {
+    try {
+      const response = await api.put('/restaurant/payment_options/update', {
+        ...payload,
+        id
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   // Create payment type
   async createPaymentType(paymentData) {
     try {

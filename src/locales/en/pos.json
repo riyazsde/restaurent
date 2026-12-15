@@ -27,6 +27,7 @@
   "registerLoadErrorMessage": "The menu could not be loaded. Check your connection and try again.",
   "retry": "Try again",
   "retrying": "Retrying...",
+  "addonPricesRefreshFailed": "Could not refresh saved add-on prices. Remove and add the affected item again.",
   "posSetupStatus": "POS setup status",
   "posSetupNeedsAttention": "POS setup needs attention",
   "setupUnknownError": "Please try again.",

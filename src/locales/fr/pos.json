@@ -27,6 +27,7 @@
   "registerLoadErrorMessage": "Le menu n'a pas pu être chargé. Vérifiez votre connexion et réessayez.",
   "retry": "Réessayer",
   "retrying": "Nouvelle tentative...",
+  "addonPricesRefreshFailed": "Impossible d'actualiser les prix des suppléments enregistrés. Supprimez puis ajoutez à nouveau l'article concerné.",
   "posSetupStatus": "État de configuration du POS",
   "posSetupNeedsAttention": "La configuration du POS nécessite votre attention",
   "setupUnknownError": "Veuillez réessayer.",

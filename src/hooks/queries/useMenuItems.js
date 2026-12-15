@@ -1,8 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import itemsService from '../../services/itemsService';
+import addonsService from '../../services/addonsService';
 import menuService from '../../services/menuService';
 import { POS_KEYS } from '../../utils/queryKeys';
 import { toast } from 'react-toastify';
+import { getAddonOptionId, mergeAddonCatalogDetails } from '../../components/POS/utils/posHelpers';
 
 export const QUERY_KEYS = {
     MENU_ITEMS: 'MENU_ITEMS',
@@ -111,9 +113,26 @@ export const useGetItemOptionsMutation = () => {
                 itemsService.getItemMapVariants(itemId),
                 itemsService.getItemMapAddons(itemId)
             ]);
+            const mappedAddons = addonsRes?.success && addonsRes.data ? addonsRes.data : [];
+            const addons = await Promise.all(mappedAddons.map(async (mappedAddon) => {
+                const addonId = getAddonOptionId(mappedAddon);
+                if (addonId === undefined || addonId === null) return mappedAddon;
+
+                const addonRes = await addonsService.getAddonById(addonId);
+                if (addonRes?.success === false) {
+                    throw new Error(addonRes.message || 'Failed to fetch add-on details');
+                }
+
+                const addonDetails = addonRes?.data || addonRes;
+                if (!addonDetails || typeof addonDetails !== 'object') {
+                    throw new Error('The add-on details response was empty');
+                }
+                return mergeAddonCatalogDetails(mappedAddon, addonDetails, addonId);
+            }));
+
             return {
                 variants: variantsRes?.success && variantsRes.data ? variantsRes.data : [],
-                addons: addonsRes?.success && addonsRes.data ? addonsRes.data : []
+                addons
             };
         }
     });

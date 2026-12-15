@@ -15,6 +15,7 @@ import { useCategories } from '../../../hooks/queries/useCategories';
 import { useFloors } from '../../../hooks/queries/useFloorPlan';
 import { useCustomers, useCreateCustomer, useUpdateCustomer } from '../../../hooks/queries/useCustomers';
 import { useGetItemOptionsMutation } from '../../../hooks/queries/useMenuItems';
+import addonsService from '../../../services/addonsService';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 
 // Helpers
@@ -26,6 +27,7 @@ import {
     formatCurrency,
     getVariantOptionId,
     getAddonOptionId,
+    mergeAddonCatalogDetails,
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues
@@ -326,6 +328,57 @@ export const usePosWorkflow = () => {
     // Cart Items State
     const [cartItems, setCartItems] = useState(() => initialPosDraft.cartItems ?? []);
     const [selectedSlot, setSelectedSlot] = useState(() => initialPosDraft.selectedSlot ?? null);
+
+    useEffect(() => {
+        const draftItems = initialPosDraft.cartItems ?? [];
+        const addonIds = [...new Set(draftItems
+            .map(item => getAddonOptionId(item.addonDetails || item))
+            .filter(id => id !== undefined && id !== null))];
+        if (addonIds.length === 0) return undefined;
+
+        let isCurrent = true;
+        const refreshDraftAddons = async () => {
+            const details = await Promise.all(addonIds.map(async (addonId) => {
+                const response = await addonsService.getAddonById(addonId);
+                if (response?.success === false) {
+                    throw new Error(response.message || 'Failed to fetch add-on details');
+                }
+                const addon = response?.data || response;
+                if (!addon || typeof addon !== 'object') {
+                    throw new Error('The add-on details response was empty');
+                }
+                return [String(addonId), addon];
+            }));
+            if (!isCurrent) return;
+
+            const addonDetailsById = new Map(details);
+            setCartItems(currentItems => currentItems.map(item => {
+                const addonId = getAddonOptionId(item.addonDetails || item);
+                const catalogAddon = addonDetailsById.get(String(addonId));
+                if (!catalogAddon) return item;
+                const mappedAddon = item.addonDetails || {
+                    item_Addons_id: item.item_Addons_id
+                };
+                return {
+                    ...item,
+                    addonDetails: mergeAddonCatalogDetails(mappedAddon, catalogAddon, addonId)
+                };
+            }));
+        };
+
+        refreshDraftAddons().catch(error => {
+            if (!isCurrent) return;
+            console.error('Failed to refresh saved POS add-on prices:', error);
+            toast.error(t(
+                'addonPricesRefreshFailed',
+                'Could not refresh saved add-on prices. Remove and add the affected item again.'
+            ));
+        });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [initialPosDraft.cartItems, t]);
 
     // Variant / Addon Selection Modal
     const [isModalOpen, setIsModalOpen] = useState(false);

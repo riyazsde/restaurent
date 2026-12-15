@@ -15,7 +15,13 @@ import {
 } from '../../hooks/queries/usePaymentIntegrations';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { useDevices } from '../../hooks/queries/useDevices';
-import { usePaymentOptionsAuth, useCreatePaymentOption } from '../../hooks/queries/usePaymentTypes';
+import {
+    usePaymentOptionsAuth,
+    useCreatePaymentOption,
+    useUpdatePaymentOption,
+    usePaymentTypes
+} from '../../hooks/queries/usePaymentTypes';
+import { findPaymentOption } from '../../utils/paymentOptions';
 import {
     getRestaurantBusinessCountryCode,
     getStripeConnectErrorDetails,
@@ -33,6 +39,34 @@ const SUPPORTED_GATEWAYS = [
     }
 ];
 
+const DEFAULT_MOBILE_MONEY_SCOPES = [
+    { country: 'CI', provider: 'mtn' },
+    { country: 'CI', provider: 'wave' },
+    { country: 'CI', provider: 'orange' },
+    { country: 'TG', provider: 'moov' }
+];
+const GATEWAY_ENVIRONMENTS = ['test', 'live'];
+const getGatewayConfigKey = ({ country, provider, environment }) =>
+    `${country}-${provider}-${environment}`;
+
+const isEnabled = (value) => (
+    value === true
+    || value === 1
+    || ['true', '1'].includes(String(value).toLowerCase())
+);
+
+const getDeviceActiveState = (device) => {
+    const active = device?.isActive ?? device?.Status ?? true;
+    return !['false', 'inactive', 'disabled', '0'].includes(String(active).toLowerCase());
+};
+
+const getDeviceBridgeLastSeen = (device) => (
+    device?.Bridge_Connected_At || device?.bridge_connected_at || device?.bridgeConnectedAt || null
+);
+const isTerminalBridgeConnected = (device) => isEnabled(
+    device?.bridge_connected ?? device?.Bridge_Connected ?? device?.isConnected
+);
+
 export default function MerchantGatewaysSection() {
     const { t } = useTranslation('settings');
     const navigate = useNavigate();
@@ -46,6 +80,7 @@ export default function MerchantGatewaysSection() {
     const {
         data: stripeConnectStatus = {},
         isLoading: isStripeConnectStatusLoading,
+        isFetching: isStripeConnectStatusFetching,
         isError: isStripeConnectStatusError,
         error: stripeConnectStatusError,
         refetch: refetchStripeConnect
@@ -54,9 +89,13 @@ export default function MerchantGatewaysSection() {
     const userRole = useAuthStore((state) => state.userRole);
     const queryClient = useQueryClient();
     const { data: allDevices = [] } = useDevices();
-    const { data: paymentOptionsData = [] } = usePaymentOptionsAuth();
+    const { data: paymentOptionsData = [], isLoading: isLoadingPaymentOptions } = usePaymentOptionsAuth();
+    const { data: paymentTypes = [], isLoading: isLoadingPaymentTypes } = usePaymentTypes();
     const saveConfigMutation = useSaveMerchantPaymentConfig();
-    const createOptionMutation = useCreatePaymentOption();
+    const createCashOptionMutation = useCreatePaymentOption();
+    const createCardOptionMutation = useCreatePaymentOption();
+    const updateCashOptionMutation = useUpdatePaymentOption();
+    const updateCardOptionMutation = useUpdatePaymentOption();
     const isPlatformAdmin = /admin/i.test(String(userRole || '')) && !/restaurant/i.test(String(userRole || ''));
     const [provisionForm, setProvisionForm] = useState({
         restaurantId: '',
@@ -70,11 +109,18 @@ export default function MerchantGatewaysSection() {
     const [stripeCountry, setStripeCountry] = useState(
         getRestaurantBusinessCountryCode(restaurantData)
     );
+    const [stripeBusinessType, setStripeBusinessType] = useState('company');
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
     const [stripeOnboardingError, setStripeOnboardingError] = useState('');
+    const [gatewayChecks, setGatewayChecks] = useState({});
     const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
     const stripeConnectState = getStripeConnectState(stripeConnectStatus);
     const stripeConnected = stripeConnectState === 'connected';
+    const stripeRequirements = stripeConnectStatus?.requirements || {};
+    const stripeOutstandingRequirements = [
+        ...(Array.isArray(stripeRequirements.currently_due) ? stripeRequirements.currently_due : []),
+        ...(Array.isArray(stripeRequirements.past_due) ? stripeRequirements.past_due : [])
+    ];
 
     useEffect(() => {
         if (restaurantCountryCode) setStripeCountry(restaurantCountryCode);
@@ -86,18 +132,23 @@ export default function MerchantGatewaysSection() {
     const checkGatewayMutation = useMutation({
         mutationFn: ({ country, provider, environment }) =>
             gatewayPaymentsApi.check(country, provider, environment),
-        onSuccess: (response) => {
+        onSuccess: (response, variables) => {
             const result = response?.data?.data ?? response?.data ?? {};
-            if (result.success === false || (result.status && String(result.status).toLowerCase() !== 'ready')) {
+            const ready = result.authenticated === true
+                && String(result.status || '').toLowerCase() === 'ready';
+            if (!ready) {
+                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
                 toast.error(result.message || t('gatewayConnect.checkNotReady'));
             } else {
+                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: true }));
                 toast.success(result.message || t('gatewayConnect.checkSuccess'));
             }
             refreshGatewayQueries();
         },
-        onError: (error) => toast.error(
-            error?.response?.data?.message || error?.message || t('gatewayConnect.checkError')
-        )
+        onError: (error, variables) => {
+            setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
+            toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.checkError'));
+        }
     });
     const updateGatewayMutation = useMutation({
         mutationFn: ({ country, provider, environment, enabled }) =>
@@ -109,16 +160,29 @@ export default function MerchantGatewaysSection() {
             toast.success(variables.enabled
                 ? t('gatewayConnect.enabled')
                 : t('gatewayConnect.disabled'));
+            if (!variables.enabled) {
+                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
+            }
             refreshGatewayQueries();
         },
-        onError: (error) => toast.error(
-            error?.response?.data?.message || error?.message || t('gatewayConnect.updateError')
-        )
+        onError: (error) => {
+            setGatewayChecks({});
+            refreshGatewayQueries();
+            toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.updateError'));
+        }
     });
     const provisionGatewayMutation = useMutation({
         mutationFn: () => {
             const connectorUrl = new URL(provisionForm.connectorUrl.trim());
-            if (connectorUrl.protocol !== 'https:') {
+            if (
+                connectorUrl.protocol !== 'https:'
+                || connectorUrl.pathname !== '/'
+                || connectorUrl.search
+                || connectorUrl.hash
+                || connectorUrl.port
+                || connectorUrl.username
+                || connectorUrl.password
+            ) {
                 throw new Error(t('gatewayConnect.connectorHttpsRequired'));
             }
             if (!provisionForm.merchantAccountId.trim() || !provisionForm.connectorToken.trim()) {
@@ -131,7 +195,7 @@ export default function MerchantGatewaysSection() {
                 provisionForm.environment,
                 {
                     merchant_account_id: provisionForm.merchantAccountId.trim(),
-                    connector_url: connectorUrl.href,
+                    connector_url: connectorUrl.origin,
                     connector_token: provisionForm.connectorToken
                 }
             );
@@ -169,17 +233,77 @@ export default function MerchantGatewaysSection() {
         );
     }, [allDevices]);
 
-    // Check if card payment is registered in POS payment options
-    const hasCardOption = useMemo(() => {
-        const items = Array.isArray(paymentOptionsData) ? paymentOptionsData : [];
-        return items.some((item) => {
-            const name = (item.Name || item.option || '').toLowerCase();
-            const hasSub = item.PaymentOption?.some((po) =>
-                (po.option || '').toLowerCase().includes('card')
-            );
-            return name.includes('card') || hasSub;
+    const optionSources = useMemo(() => [
+        ...(Array.isArray(paymentOptionsData) ? paymentOptionsData : []),
+        ...(Array.isArray(paymentTypes) ? paymentTypes : [])
+    ], [paymentOptionsData, paymentTypes]);
+    const isPaymentOptionLookupPending = isLoadingPaymentOptions && isLoadingPaymentTypes;
+    const cardOption = findPaymentOption(optionSources, 'credit card')
+        || findPaymentOption(optionSources, 'card');
+    const cashOption = findPaymentOption(optionSources, 'cash');
+    const hasCardOption = Boolean(cardOption?.enabled && cardOption.id);
+    const hasCashOption = Boolean(cashOption?.enabled && cashOption.id);
+    const primaryTerminal = posTerminals.find((device) => (
+        getDeviceActiveState(device)
+        && !isEnabled(device?.isLocked)
+        && isTerminalBridgeConnected(device)
+    )) || posTerminals.find((device) => getDeviceActiveState(device)) || posTerminals[0];
+    const terminalBridgeLastSeen = getDeviceBridgeLastSeen(primaryTerminal);
+    const terminalReady = Boolean(
+        primaryTerminal
+        && getDeviceActiveState(primaryTerminal)
+        && !isEnabled(primaryTerminal.isLocked)
+        && isTerminalBridgeConnected(primaryTerminal)
+    );
+
+    const mobileMoneyRows = useMemo(() => {
+        const scopes = new Map();
+        const addScope = (country, provider) => {
+            const normalizedCountry = String(country || '').trim().toUpperCase();
+            const normalizedProvider = String(provider || '').trim().toLowerCase();
+            if (!normalizedCountry || !normalizedProvider) return;
+            scopes.set(`${normalizedCountry}-${normalizedProvider}`, {
+                country: normalizedCountry,
+                provider: normalizedProvider
+            });
+        };
+        DEFAULT_MOBILE_MONEY_SCOPES.forEach(({ country, provider }) => addScope(country, provider));
+
+        (Array.isArray(gatewayData.providers) ? gatewayData.providers : []).forEach((entry) => {
+            if (!entry || typeof entry !== 'object') return;
+            const country = entry.country || entry.country_code || entry.countryCode;
+            const provider = entry.provider || entry.code || entry.id;
+            if (provider) addScope(country, provider);
+            const listedProviders = entry.providers || entry.methods;
+            if (Array.isArray(listedProviders)) {
+                listedProviders.forEach((listedProvider) => addScope(
+                    country,
+                    typeof listedProvider === 'string'
+                        ? listedProvider
+                        : listedProvider?.provider || listedProvider?.code || listedProvider?.id
+                ));
+            }
         });
-    }, [paymentOptionsData]);
+
+        (Array.isArray(gatewayData.configs) ? gatewayData.configs : []).forEach((config) =>
+            addScope(config.country || config.country_code, config.provider)
+        );
+
+        return [...scopes.values()].flatMap((scope) => GATEWAY_ENVIRONMENTS.map((environment) => {
+            const config = gatewayData.configs.find((item) => (
+                String(item.country || item.country_code || '').toUpperCase() === scope.country
+                && String(item.provider || '').toLowerCase() === scope.provider
+                && String(item.environment || '').toLowerCase() === environment
+            ));
+            return {
+                ...scope,
+                environment,
+                config,
+                enabled: config ? isEnabled(config.enabled) : false,
+                key: `${scope.country}-${scope.provider}-${environment}`
+            };
+        }));
+    }, [gatewayData.configs, gatewayData.providers]);
 
     const activeCardConfig = useMemo(() => {
         return configs.find(
@@ -188,12 +312,69 @@ export default function MerchantGatewaysSection() {
     }, [configs]);
 
     const generateSecret = () => {
-        const chars = '0123456789abcdef';
-        let res = 'whsec_';
-        for (let i = 0; i < 32; i++) {
-            res += chars[Math.floor(Math.random() * chars.length)];
+        const bytes = new Uint8Array(32);
+        window.crypto.getRandomValues(bytes);
+        return `whsec_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+    };
+
+    const handleSetPosOption = async (optionName, existingOption, enabled) => {
+        const normalizedName = optionName.toLowerCase();
+        const isCashOption = normalizedName === 'cash';
+        const createMutation = isCashOption ? createCashOptionMutation : createCardOptionMutation;
+        const updateMutation = isCashOption ? updateCashOptionMutation : updateCardOptionMutation;
+        try {
+            if (existingOption?.enabled === enabled) return;
+            if (existingOption && !existingOption.id) {
+                throw new Error(t('gatewayConnect.optionIdMissing'));
+            }
+            if (existingOption) {
+                if (existingOption.usesGroupedRecord) {
+                    if (enabled) {
+                        await createMutation.mutateAsync({
+                            PaymentOption: [{
+                                option: optionName,
+                                Details: optionName === 'Cash' ? 'Cash at register' : 'Z500C card terminal'
+                            }],
+                            Status: true
+                        });
+                    } else {
+                        const remainingOptions = existingOption.groupedOptions.filter((_, index) => (
+                            index !== existingOption.targetIndex
+                        ));
+                        await updateMutation.mutateAsync({
+                            id: existingOption.id,
+                            data: {
+                                Status: remainingOptions.length > 0,
+                                PaymentOption: remainingOptions
+                            }
+                        });
+                    }
+                } else {
+                    await updateMutation.mutateAsync({
+                        id: existingOption.id,
+                        data: { Status: enabled }
+                    });
+                }
+            } else if (enabled) {
+                await createMutation.mutateAsync({
+                    PaymentOption: [{
+                        option: optionName,
+                        Details: optionName === 'Cash' ? 'Cash at register' : 'Z500C card terminal'
+                    }],
+                    Status: true
+                });
+            } else {
+                return;
+            }
+
+            toast.success(t(
+                normalizedName === 'cash'
+                    ? enabled ? 'gatewayConnect.cashOptionEnabled' : 'gatewayConnect.cashOptionDisabled'
+                    : enabled ? 'gatewayConnect.cardOptionEnabled' : 'gatewayConnect.cardOptionDisabled'
+            ));
+        } catch (error) {
+            toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.optionUpdateError'));
         }
-        return res;
     };
 
     const openConfigModal = (providerKey) => {
@@ -238,29 +419,9 @@ export default function MerchantGatewaysSection() {
 
             toast.success(t('gateways.saveSuccess', 'Payment gateway configuration saved successfully'));
             setIsModalOpen(false);
+            setFormData((current) => ({ ...current, webhook_secret: '' }));
         } catch (err) {
             toast.error(err?.response?.data?.message || err?.message || t('gateways.saveError', 'Failed to save configuration'));
-        }
-    };
-
-    const handleAddCardOption = async () => {
-        try {
-            await createOptionMutation.mutateAsync({
-                PaymentOption: [
-                    {
-                        option: 'Credit Card',
-                        Details: 'Z500C card terminal'
-                    },
-                    {
-                        option: 'Cash',
-                        Details: 'Pay at counter'
-                    }
-                ],
-                Status: true
-            });
-            toast.success(t('gateways.cardOptionAdded', 'Credit Card added to POS payment options successfully!'));
-        } catch (err) {
-            toast.error(err?.message || 'Failed to add card option');
         }
     };
 
@@ -275,7 +436,7 @@ export default function MerchantGatewaysSection() {
         try {
             const response = await gatewayPaymentsApi.startStripeConnectOnboarding({
                 country,
-                business_type: 'company'
+                business_type: stripeBusinessType
             });
             const result = response?.data?.data ?? response?.data ?? {};
             if (!result.onboarding_url) {
@@ -331,7 +492,7 @@ export default function MerchantGatewaysSection() {
                 </div>
 
                 <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="flex flex-col gap-4">
                         <div className="min-w-0">
                             <h4 className="font-semibold text-indigo-950">
                                 {t('gatewayConnect.stripeTitle')}
@@ -351,42 +512,87 @@ export default function MerchantGatewaysSection() {
                                 {t('gatewayConnect.stripeDescription')}
                             </p>
                         </div>
-                        <div className="flex flex-col gap-2 sm:min-w-64 sm:flex-row">
-                            <label className="sr-only" htmlFor="stripe-connect-country">
-                                {t('gatewayConnect.country')}
-                            </label>
-                            <input
-                                id="stripe-connect-country"
-                                value={restaurantCountryCode || stripeCountry}
-                                onChange={(event) => setStripeCountry(event.target.value)}
-                                readOnly={Boolean(restaurantCountryCode)}
-                                required={!restaurantCountryCode}
-                                pattern="[A-Za-z]{2}"
-                                maxLength={2}
-                                placeholder={t('gatewayConnect.countryPlaceholder')}
-                                autoComplete="country"
-                                className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-indigo-400"
-                            />
-                            {!isStripeConnectStatusLoading
-                                && !isStripeConnectStatusError
-                                && !stripeConnected && (
-                                    <button
-                                        type="button"
-                                        onClick={handleStripeConnect}
-                                        disabled={stripeOnboardingPending}
-                                        className="shrink-0 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
-                                    >
-                                        {stripeOnboardingPending
-                                            ? t('gatewayConnect.openingStripe')
-                                            : stripeOnboardingError
-                                            ? t('gatewayConnect.retry')
-                                            : stripeConnectState === 'incomplete'
-                                            ? t('gatewayConnect.continueStripeSetup')
-                                            : t('gatewayConnect.connectStripe')}
-                                    </button>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                                <label className="sr-only" htmlFor="stripe-connect-country">
+                                    {t('gatewayConnect.country')}
+                                </label>
+                                <input
+                                    id="stripe-connect-country"
+                                    value={restaurantCountryCode || stripeCountry}
+                                    onChange={(event) => setStripeCountry(event.target.value)}
+                                    readOnly={Boolean(restaurantCountryCode)}
+                                    required={!restaurantCountryCode}
+                                    pattern="[A-Za-z]{2}"
+                                    maxLength={2}
+                                    placeholder={t('gatewayConnect.countryPlaceholder')}
+                                    autoComplete="country"
+                                    className="min-w-0 w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-indigo-400"
+                                />
+                                {!stripeConnected && (
+                                    <>
+                                        <label className="sr-only" htmlFor="stripe-business-type">
+                                            {t('gatewayConnect.businessType')}
+                                        </label>
+                                        <select
+                                            id="stripe-business-type"
+                                            value={stripeBusinessType}
+                                            onChange={(event) => setStripeBusinessType(event.target.value)}
+                                            className="min-w-0 w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400"
+                                        >
+                                            <option value="company">{t('gatewayConnect.company')}</option>
+                                            <option value="individual">{t('gatewayConnect.individual')}</option>
+                                        </select>
+                                    </>
                                 )}
+                            </div>
+                            <div className="flex min-w-0 flex-wrap items-start gap-2 sm:justify-start">
+                                {!isStripeConnectStatusLoading
+                                    && !isStripeConnectStatusError
+                                    && !stripeConnected && (
+                                        <button
+                                            type="button"
+                                            onClick={handleStripeConnect}
+                                            disabled={stripeOnboardingPending}
+                                            className="min-w-0 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
+                                        >
+                                            {stripeOnboardingPending
+                                                ? t('gatewayConnect.openingStripe')
+                                                : stripeOnboardingError
+                                                ? t('gatewayConnect.retry')
+                                                : stripeConnectState === 'incomplete'
+                                                ? t('gatewayConnect.continueStripeSetup')
+                                                : t('gatewayConnect.connectStripe')}
+                                        </button>
+                                    )}
+                                <button
+                                    type="button"
+                                    onClick={() => refetchStripeConnect()}
+                                    disabled={isStripeConnectStatusFetching}
+                                    className="min-w-0 rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
+                                >
+                                    {isStripeConnectStatusFetching
+                                        ? t('gatewayConnect.checkingStatus')
+                                        : t('gatewayConnect.refreshStatus')}
+                                </button>
+                            </div>
                         </div>
                     </div>
+                    {!isStripeConnectStatusError && stripeOutstandingRequirements.length > 0 && (
+                        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                            <p className="font-semibold">{t('gatewayConnect.stripeOutstandingRequirements')}</p>
+                            <ul className="mt-1 list-inside list-disc">
+                                {stripeOutstandingRequirements.map((requirement) => (
+                                    <li key={requirement}>{requirement}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {!isStripeConnectStatusError && stripeRequirements.disabled_reason && (
+                        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                            {t('gatewayConnect.stripeDisabledReason')}: {stripeRequirements.disabled_reason}
+                        </p>
+                    )}
                     {stripeOnboardingError && (
                         <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
                             {stripeOnboardingError}
@@ -542,51 +748,64 @@ export default function MerchantGatewaysSection() {
                                 {t('gatewayConnect.retry')}
                             </button>
                         </div>
-                    ) : gatewayData.configs.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-gray-300 px-3 py-4 text-sm text-gray-600">
-                            {t('gatewayConnect.empty')}
-                        </p>
                     ) : (
                         <ul className="grid gap-3 lg:grid-cols-2">
-                            {gatewayData.configs.map((config, index) => {
-                                const country = config.country || config.country_code;
-                                const provider = config.provider;
-                                const environment = config.environment;
-                                const enabled = config.enabled === true
-                                    || config.enabled === 1
-                                    || ['true', '1'].includes(String(config.enabled).toLowerCase());
-                                const key = config.id || `${country}-${provider}-${environment}-${index}`;
+                            {mobileMoneyRows.map(({ country, provider, environment, config, enabled, key }) => {
+                                const isProvisioned = Boolean(config);
+                                const checked = gatewayChecks[key] === true;
                                 return (
                                     <li key={key} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div>
                                                 <h5 className="font-semibold capitalize text-gray-900">
-                                                    {String(provider || '').replace(/_/g, ' ')} · {country}
+                                                    {String(config?.label || provider).replace(/_/g, ' ')} · {country}
                                                 </h5>
                                                 <p className="mt-1 text-xs text-gray-600">
                                                     {t('gatewayConnect.environment')}: <span className="font-semibold uppercase">{environment}</span>
-                                                    {config.merchant_account_id && (
+                                                    {config?.merchant_account_id && (
                                                         <> · {t('gatewayConnect.wallet')}: <span className="font-mono">{config.merchant_account_id}</span></>
                                                     )}
                                                 </p>
                                             </div>
-                                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                                                {enabled ? t('gatewayConnect.enabledStatus') : t('gatewayConnect.disabledStatus')}
+                                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                                enabled
+                                                    ? 'bg-emerald-100 text-emerald-800'
+                                                    : isProvisioned
+                                                        ? 'bg-amber-100 text-amber-800'
+                                                        : 'bg-gray-200 text-gray-700'
+                                            }`}>
+                                                {enabled
+                                                    ? t('gatewayConnect.enabledStatus')
+                                                    : isProvisioned
+                                                        ? t('gatewayConnect.disabledStatus')
+                                                        : t('gatewayConnect.needsProvisioning')}
                                             </span>
                                         </div>
+                                        {!isProvisioned && (
+                                            <p className="mt-2 text-xs text-gray-600">
+                                                {t('gatewayConnect.adminProvisionRequired')}
+                                            </p>
+                                        )}
+                                        {isProvisioned && (
+                                            <p className={`mt-2 text-xs ${checked ? 'text-emerald-700' : 'text-gray-500'}`}>
+                                                {checked ? t('gatewayConnect.connectionVerified') : t('gatewayConnect.checkBeforeEnable')}
+                                            </p>
+                                        )}
                                         <div className="mt-4 flex flex-wrap gap-2">
                                             <button
                                                 type="button"
                                                 onClick={() => checkGatewayMutation.mutate({ country, provider, environment })}
-                                                disabled={checkGatewayMutation.isPending || !country || !provider || !environment}
+                                                disabled={!isProvisioned || checkGatewayMutation.isPending}
                                                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
                                             >
-                                                {t('gatewayConnect.check')}
+                                                {checkGatewayMutation.isPending
+                                                    ? t('gatewayConnect.checking')
+                                                    : t('gatewayConnect.check')}
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !enabled })}
-                                                disabled={updateGatewayMutation.isPending || !country || !provider || !environment}
+                                                disabled={!isProvisioned || updateGatewayMutation.isPending || (!enabled && !checked)}
                                                 className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
                                             >
                                                 {enabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
@@ -650,20 +869,27 @@ export default function MerchantGatewaysSection() {
                         <div>
                             <div className="flex items-center justify-between mb-1.5">
                                 <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Step 2</span>
-                                {posTerminals.length > 0 ? (
+                                {primaryTerminal && terminalReady ? (
                                     <span className="inline-flex items-center gap-1 text-[11px] text-green-700 bg-green-50 px-2 py-0.5 rounded-full font-medium">
-                                        <FiCheckCircle size={12} /> {posTerminals[0].Serial_Number || 'Paired'}
+                                        <FiCheckCircle size={12} /> {t('gatewayConnect.bridgeConnected')}
+                                    </span>
+                                ) : primaryTerminal ? (
+                                    <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium">
+                                        {t('gatewayConnect.deviceRegistered')}
                                     </span>
                                 ) : (
-                                    <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium">
-                                        Pending
-                                    </span>
+                                    <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium">{t('gatewayConnect.needsSetup')}</span>
                                 )}
                             </div>
                             <h5 className="text-xs font-semibold text-gray-900 mb-1">{t('gateways.flowStep2', '2. Register & Pair Z500C Terminal')}</h5>
                             <p className="text-[11px] text-gray-500 leading-relaxed">
                                 {t('gateways.flowStep2Desc', 'Add your device serial number in Devices & Hardware and generate a pairing token for the Android bridge.')}
                             </p>
+                            {primaryTerminal && (
+                                <p className="mt-2 text-[11px] text-gray-600">
+                                    {t('gatewayConnect.bridgeLastSeen')}: {terminalBridgeLastSeen || t('gatewayConnect.neverConnected')}
+                                </p>
+                            )}
                         </div>
                         <button
                             type="button"
@@ -698,11 +924,15 @@ export default function MerchantGatewaysSection() {
                         {!hasCardOption ? (
                             <button
                                 type="button"
-                                onClick={handleAddCardOption}
-                                disabled={createOptionMutation.isPending}
+                                onClick={() => handleSetPosOption('Credit Card', cardOption, true)}
+                                disabled={isLoadingPaymentOptions || isLoadingPaymentTypes || createCardOptionMutation.isPending || updateCardOptionMutation.isPending}
                                 className="mt-3 text-xs text-purple-700 hover:text-purple-900 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
-                                <span>{createOptionMutation.isPending ? 'Adding...' : t('gateways.enableCardOption', 'Add Card Option')}</span>
+                                <span>{updateCardOptionMutation.isPending || createCardOptionMutation.isPending
+                                    ? t('gatewayConnect.enabling')
+                                    : cardOption
+                                        ? t('gatewayConnect.enable')
+                                        : t('gateways.enableCardOption', 'Add Card Option')}</span>
                                 <FiPlus size={11} />
                             </button>
                         ) : (
@@ -715,8 +945,10 @@ export default function MerchantGatewaysSection() {
                         <div>
                             <div className="flex items-center justify-between mb-1.5">
                                 <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Step 4</span>
-                                <span className="text-[11px] text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full font-medium">
-                                    POS Ready
+                                <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${terminalReady && hasCardOption && isEnabled(activeCardConfig?.enabled) ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
+                                    {terminalReady && hasCardOption && isEnabled(activeCardConfig?.enabled)
+                                        ? t('gatewayConnect.ready')
+                                        : t('gatewayConnect.needsSetup')}
                                 </span>
                             </div>
                             <h5 className="text-xs font-semibold text-gray-900 mb-1">{t('gateways.flowStep4', '4. Customer Pays at Counter')}</h5>
@@ -746,6 +978,66 @@ export default function MerchantGatewaysSection() {
                     </p>
                 </div>
             </div>
+
+            <section id="pos-payment-options" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <div>
+                    <h3 className="text-lg font-bold text-gray-900">{t('gatewayConnect.posOptionsTitle')}</h3>
+                    <p className="mt-1 text-sm text-gray-600">{t('gatewayConnect.posOptionsDescription')}</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    {[
+                        { name: 'Cash', option: cashOption, enabled: hasCashOption },
+                        { name: 'Credit Card', option: cardOption, enabled: hasCardOption }
+                    ].map(({ name, option, enabled }) => (
+                        <div key={name} className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                            <div>
+                                <h4 className="font-semibold text-gray-900">{name === 'Cash' ? t('gatewayConnect.cash') : t('gatewayConnect.creditCard')}</h4>
+                                <p className={`mt-1 text-xs ${enabled ? 'text-emerald-700' : option ? 'text-amber-700' : 'text-gray-500'}`}>
+                                    {enabled
+                                        ? t('gatewayConnect.enabledStatus')
+                                        : option
+                                            ? t('gatewayConnect.disabledStatus')
+                                            : t('gatewayConnect.notConfigured')}
+                                </p>
+                            </div>
+                            {option && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleSetPosOption(name, option, !enabled)}
+                                    disabled={isPaymentOptionLookupPending || (name === 'Cash'
+                                        ? createCashOptionMutation.isPending || updateCashOptionMutation.isPending
+                                        : createCardOptionMutation.isPending || updateCardOptionMutation.isPending)}
+                                    className={`rounded-lg px-3 py-2 text-xs font-semibold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-700 hover:bg-indigo-800'}`}
+                                >
+                                    {(name === 'Cash'
+                                        ? createCashOptionMutation.isPending || updateCashOptionMutation.isPending
+                                        : createCardOptionMutation.isPending || updateCardOptionMutation.isPending)
+                                        ? t('gatewayConnect.savingOption')
+                                        : enabled
+                                            ? t('gatewayConnect.disable')
+                                            : t('gatewayConnect.enable')}
+                                </button>
+                            )}
+                            {!option && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleSetPosOption(name, null, true)}
+                                    disabled={isLoadingPaymentOptions || isLoadingPaymentTypes || (name === 'Cash'
+                                        ? createCashOptionMutation.isPending
+                                        : createCardOptionMutation.isPending)}
+                                    className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+                                >
+                                    {(name === 'Cash'
+                                        ? createCashOptionMutation.isPending
+                                        : createCardOptionMutation.isPending)
+                                        ? t('gatewayConnect.savingOption')
+                                        : t('gatewayConnect.configure')}
+                                </button>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </section>
 
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5">
                 <h4 className="font-semibold text-indigo-950">
@@ -825,9 +1117,9 @@ export default function MerchantGatewaysSection() {
                                     <div className="bg-purple-50/70 border border-purple-100 rounded-xl p-2.5 text-xs text-gray-700 font-poppins space-y-2 mb-3">
                                         <div className="flex items-center justify-between">
                                             <span className="text-gray-500 font-medium">Z500C Terminal:</span>
-                                            {posTerminals.length > 0 ? (
+                                            {primaryTerminal ? (
                                                 <span className="font-mono text-[11px] font-semibold text-purple-900 bg-white px-2 py-0.5 rounded border border-purple-200">
-                                                    {posTerminals[0].Serial_Number}
+                                                    {primaryTerminal.Serial_Number || t('gatewayConnect.deviceRegistered')}
                                                 </span>
                                             ) : (
                                                 <button
@@ -847,15 +1139,9 @@ export default function MerchantGatewaysSection() {
                                                     <FiCheckCircle size={12} /> Active in POS
                                                 </span>
                                             ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={handleAddCardOption}
-                                                    disabled={createOptionMutation.isPending}
-                                                    className="text-xs text-purple-700 hover:text-purple-900 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                                >
-                                                    <span>{createOptionMutation.isPending ? 'Adding...' : t('gateways.enableCardOption', 'Add Card Option')}</span>
-                                                    <FiPlus size={10} />
-                                                </button>
+                                                <a href="#pos-payment-options" className="text-xs text-purple-700 hover:text-purple-900 font-semibold">
+                                                    {t('gatewayConnect.configure')}
+                                                </a>
                                             )}
                                         </div>
                                     </div>
@@ -891,7 +1177,10 @@ export default function MerchantGatewaysSection() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setIsModalOpen(false)}
+                                onClick={() => {
+                                    setIsModalOpen(false);
+                                    setFormData((current) => ({ ...current, webhook_secret: '' }));
+                                }}
                                 className="text-gray-400 hover:text-gray-600 p-1 rounded-lg"
                             >
                                 <FaTimes size={18} />
@@ -953,7 +1242,8 @@ export default function MerchantGatewaysSection() {
                                     </button>
                                 </div>
                                 <input
-                                    type="text"
+                                    type="password"
+                                    autoComplete="new-password"
                                     placeholder="e.g. whsec_a1b2c3d4e5f6..."
                                     value={formData.webhook_secret}
                                     onChange={(e) => setFormData({ ...formData, webhook_secret: e.target.value })}
@@ -983,7 +1273,10 @@ export default function MerchantGatewaysSection() {
                             <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
                                 <button
                                     type="button"
-                                    onClick={() => setIsModalOpen(false)}
+                                    onClick={() => {
+                                        setIsModalOpen(false);
+                                        setFormData((current) => ({ ...current, webhook_secret: '' }));
+                                    }}
                                     className="px-4 py-2 text-xs font-semibold text-gray-600 hover:text-gray-800 cursor-pointer"
                                 >
                                     {t('common:cancel', 'Cancel')}

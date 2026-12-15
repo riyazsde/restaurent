@@ -740,12 +740,10 @@ export default function PosCheckoutModal({
     const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
     const activeSavedOrderTotal = getVerifiedOrderTotal(orderId, splitOrderId, splitOrderTotal);
     const rawOrderTotal = Math.max(0, Number(activeSavedOrderTotal ?? orderTotal) || 0);
-    const normalizedOrderTotal = getCurrencyFractionDigits(currency) === 0
-        ? rawOrderTotal
-        : roundCurrencyAmount(rawOrderTotal, currency);
+    const normalizedOrderTotal = roundCurrencyAmount(rawOrderTotal, currency);
     const invalidWholeStripeTotal = activeSavedOrderTotal !== null
         && getCurrencyFractionDigits(currency) === 0
-        && !isValidStripeOrderTotal(activeSavedOrderTotal, currency);
+        && !isValidStripeOrderTotal(normalizedOrderTotal, currency);
     const requireVerifiedOrderTotal = () => {
         if (activeSavedOrderTotal !== null) return true;
         toast.error(t(
@@ -812,7 +810,8 @@ export default function PosCheckoutModal({
             if (!isCurrentRequest()) return null;
             const orderData = getResponseData(orderResponse);
             const savedOrder = orderData?.order || orderData;
-            const total = Number(savedOrder?.Total ?? savedOrder?.total);
+            const rawTotal = Number(savedOrder?.Total ?? savedOrder?.total);
+            const total = roundCurrencyAmount(rawTotal, currency);
             if (!Number.isFinite(total) || total <= 0) {
                 throw new Error(t(
                     'checkoutModal.splitOrderTotalUnavailable',
@@ -888,7 +887,7 @@ export default function PosCheckoutModal({
         } finally {
             if (isCurrentRequest()) setIsLoadingSplitOrder(false);
         }
-    }, [onOrderTotalsUpdated, orderId, t]);
+    }, [currency, onOrderTotalsUpdated, orderId, t]);
 
     useEffect(() => {
         if (!isOpen) {
@@ -995,13 +994,14 @@ export default function PosCheckoutModal({
             }
 
             const result = getResponseData(response);
-            const total = Number(result?.total ?? result?.Total);
-            if (!Number.isFinite(total) || total < 0) {
+            const rawTotal = Number(result?.total ?? result?.Total);
+            if (!Number.isFinite(rawTotal) || rawTotal < 0) {
                 throw new Error(t(
                     'checkoutModal.discountResponseInvalid',
                     'The server did not return a valid updated order total.'
                 ));
             }
+            const total = roundCurrencyAmount(rawTotal, currency);
 
             const appliedDiscount = result?.applied_discount;
             const discounts = Array.isArray(result?.discounts)
@@ -1231,7 +1231,7 @@ export default function PosCheckoutModal({
             return;
         }
         if (!requireVerifiedOrderTotal()) return;
-        if (!isValidStripeOrderTotal(activeSavedOrderTotal, currency)) {
+        if (!isValidStripeOrderTotal(normalizedOrderTotal, currency)) {
             const message = getCurrencyFractionDigits(currency) === 0
                 ? t(
                     'checkoutModal.invalidStripeWholeAmount',

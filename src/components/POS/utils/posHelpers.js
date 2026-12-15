@@ -82,6 +82,17 @@ export const getAddonOptionId = (addon) => {
     return addonReference ?? addon?.addon_id ?? addon?.Addons_id ?? null;
 };
 
+export const mergeAddonCatalogDetails = (mappedAddon, catalogAddon, addonId) => ({
+    ...mappedAddon,
+    item_Addons_id: {
+        ...(mappedAddon?.item_Addons_id && typeof mappedAddon.item_Addons_id === 'object'
+            ? mappedAddon.item_Addons_id
+            : {}),
+        ...catalogAddon,
+        item_Addons_id: catalogAddon?.item_Addons_id ?? addonId
+    }
+});
+
 const getOptionName = (...values) => {
     const name = values.find(value => typeof value === 'string' && value.trim());
     return name ? name.trim() : '';
@@ -168,13 +179,43 @@ export const getVariantSurcharge = (variant) => {
 };
 
 export const getAddonSurcharge = (addon) => {
+    const linkedAddonPrice = (value, seen = new Set()) => {
+        if (Array.isArray(value)) {
+            for (const linkedValue of value) {
+                const nestedPrice = linkedAddonPrice(linkedValue, seen);
+                if (nestedPrice !== undefined) return nestedPrice;
+            }
+            return undefined;
+        }
+        if (!value || typeof value !== 'object' || seen.has(value)) return undefined;
+        seen.add(value);
+
+        const catalogPrice = value.prices ?? value.price;
+        if (catalogPrice !== undefined && catalogPrice !== null && catalogPrice !== '') {
+            return catalogPrice;
+        }
+
+        const links = [
+            value.item_Addons_id,
+            value.Addons_id,
+            value.addon_id,
+            value.Addon_id
+        ];
+        for (const link of links) {
+            const linkedValues = Array.isArray(link) ? link : [link];
+            for (const linkedValue of linkedValues) {
+                const nestedPrice = linkedAddonPrice(linkedValue, seen);
+                if (nestedPrice !== undefined) return nestedPrice;
+            }
+        }
+        return value.Item_prices;
+    };
+
     const configuredPrice =
-        addon?.item_Addons_id?.prices
-        ?? addon?.item_Addons_id?.price
-        ?? addon?.item_Addons_id?.Item_prices
-        ?? addon?.item_Addons_id?.item_Addons_id?.prices
-        ?? addon?.item_Addons_id?.item_Addons_id?.price
-        ?? addon?.item_Addons_id?.item_Addons_id?.Item_prices
+        linkedAddonPrice(addon?.item_Addons_id)
+        ?? linkedAddonPrice(addon?.Addons_id)
+        ?? linkedAddonPrice(addon?.addon_id)
+        ?? linkedAddonPrice(addon?.Addon_id)
         ?? addon?.prices
         ?? addon?.price
         ?? addon?.Item_prices
@@ -431,10 +472,7 @@ export const calculateCartTotals = (
         taxBreakdown.reduce((sum, tax) => sum + tax.taxAmount, 0),
         currency
     );
-    const exclusiveTaxAmount = taxBreakdown
-        .filter(tax => String(tax.type).trim().toLowerCase() !== 'inclusive')
-        .reduce((sum, tax) => sum + tax.taxAmount, 0);
-    const total = roundCurrencyAmount(subTotal + exclusiveTaxAmount, currency);
+    const total = roundCurrencyAmount(subTotal + taxAmount, currency);
 
     return {
         subTotal,

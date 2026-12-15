@@ -4,6 +4,7 @@ import {
     calculatePosTaxBreakdown,
     calculateItemPrices,
     getAddonOptionId,
+    mergeAddonCatalogDetails,
     getAddonName,
     getAddonSurcharge,
     getPosOrderErrorMessage,
@@ -68,6 +69,21 @@ describe('POS bill and checkout amounts', () => {
         expect(getAddonOptionId({ item_Addons_id: 24 })).toBe(24);
     });
 
+    test('replaces a mapping row price with the fetched add-on catalog record', () => {
+        const mappedAddon = {
+            Item_prices: 6780,
+            item_Addons_id: 24
+        };
+        const hydratedAddon = mergeAddonCatalogDetails(
+            mappedAddon,
+            { item_Addons_id: 24, Addons: 'Extra Syrup', prices: 150 },
+            24
+        );
+
+        expect(getAddonOptionId(hydratedAddon)).toBe(24);
+        expect(getAddonSurcharge(hydratedAddon)).toBe(150);
+    });
+
     test('uses the linked add-on catalog price before a mapping-row price', () => {
         expect(getAddonSurcharge({
             Item_prices: 6780,
@@ -80,6 +96,25 @@ describe('POS bill and checkout amounts', () => {
             }
         })).toBe(150);
         expect(getAddonSurcharge({ Item_prices: 300 })).toBe(300);
+    });
+
+    test('resolves add-on catalog prices through alternate nested relation fields', () => {
+        const addon = {
+            Item_prices: 6780,
+            Addons_id: {
+                Item_prices: 6780,
+                Addons_id: [{ Addons: 'Extra Syrup', prices: 150 }]
+            }
+        };
+        expect(getAddonSurcharge(addon)).toBe(150);
+        expect(calculateItemPrices({
+            item_Quentry: 1,
+            itemDetails: { Price: 6780 },
+            addonDetails: addon
+        })).toMatchObject({
+            addonPrice: 150,
+            totalPrice: 6930
+        });
     });
 
     test('calculates the cart subtotal and tax using the linked add-on price', () => {
@@ -140,12 +175,25 @@ describe('POS bill and checkout amounts', () => {
         });
     });
 
-    test('calculates inclusive tax from the tax-exclusive basis without adding tax twice', () => {
+    test('adds inclusive tax to the POS total', () => {
         expect(calculateCartTotals(cartItems, 5, 'XOF', 'Inclusive')).toEqual({
             subTotal: 26,
             taxRate: 5,
             taxAmount: 1,
-            total: 26
+            total: 27
+        });
+    });
+
+    test('includes the displayed inclusive tax amount in the POS payable total', () => {
+        expect(calculateCartTotals([{
+            item_id: 25,
+            item_Quentry: 1,
+            itemDetails: { Price: 6780 }
+        }], 5, 'XOF', 'Inclusive')).toEqual({
+            subTotal: 6780,
+            taxRate: 5,
+            taxAmount: 323,
+            total: 7103
         });
     });
 

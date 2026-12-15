@@ -71,4 +71,15 @@ describe('payment tender description persistence', () => {
         expect(reloaded.data[0].Details).toBe(description);
         expect(reloaded.data[0].PaymentOption[0].Details).toBe(description);
     });
+
+    it('updates a known POS payment option using the payment options update endpoint', async () => {
+        api.put.mockResolvedValue({ data: { success: true } });
+
+        await paymentTypeService.updatePaymentOption(42, { Status: true });
+
+        expect(api.put).toHaveBeenCalledWith(
+            '/restaurant/payment_options/update',
+            { Status: true, id: 42 }
+        );
+    });
 });
