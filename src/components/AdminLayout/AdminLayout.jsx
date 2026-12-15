@@ -419,10 +419,15 @@ const AdminLayout = () => {
         { label: t('navigation.feedback'), path: "/dashboard/feedback", image: three },
         { label: t('navigation.employee'), path: "/dashboard/employee", image: threes },
         { label: t('navigation.reports'), path: "/dashboard/reports", image: graph },
-        { label: t('navigation.settings'), path: "/dashboard/settings", image: icon },
       ],
     },
   ];
+  const settingsItem = {
+    label: t('navigation.settings'),
+    path: '/dashboard/settings',
+    image: icon
+  };
+  const settingsIsActive = location.pathname === '/dashboard/settings';
 
   const handleNavItemClick = () => {
     clearSearch();
@@ -476,12 +481,12 @@ const AdminLayout = () => {
             firstElement.focus();
           }
         }}
-        className={`h-screen overflow-y-auto bg-gradient-to-b from-[#EFEAF9] to-[#FDE8E8] shadow-md flex flex-col shrink-0 transition-all duration-300 fixed z-40 lg:static ${sidebarOpen ? "translate-x-0 w-64 opacity-100" : "-translate-x-full w-0 opacity-0 overflow-hidden"
+        className={`h-screen overflow-y-auto border-r border-white/70 bg-[linear-gradient(180deg,#FBFAFE_0%,#F9F7FC_58%,#FDF7F8_100%)] shadow-[10px_0_30px_rgba(58,41,74,0.06)] flex flex-col shrink-0 transition-all duration-300 fixed z-40 lg:static ${sidebarOpen ? "translate-x-0 w-64 opacity-100" : "-translate-x-full w-0 opacity-0 overflow-hidden"
           }`}
       >
 
-        <div className="flex items-start justify-between gap-2 p-3">
-          <img src={logo} alt="TRIAXX Logo" className="h-20"/>
+        <div className="flex h-[76px] items-center justify-between gap-2 px-5">
+          <img src={logo} alt="TRIAXX Logo" className="h-20 w-auto"/>
           {window.innerWidth < 1024 && (
             <button
               type="button"
@@ -519,12 +524,12 @@ const AdminLayout = () => {
         <nav
           aria-label={t('navigation.primary', 'Primary navigation')}
           aria-hidden={!sidebarOpen}
-          className="flex-1 px-4 overflow-y-auto hide-scrollbar space-y-6 mt-2 font-poppins"
+          className="custom-scrollbar min-h-0 flex-1 px-3 pb-5 pt-1 overflow-y-auto overscroll-contain space-y-5 font-poppins"
         >
           {navGroups.map((group, idx) => (
-            <div key={idx} className="space-y-1">
+            <div key={idx} className="space-y-1.5">
               {group.heading && (
-                <p className=" font-Manrope text-[12px] text-gray-500 font-semibold mt-4 px-2">
+                <p className="px-3 pb-1 pt-2 font-Manrope text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
                   {group.heading}
                 </p>
               )}
@@ -543,17 +548,23 @@ const AdminLayout = () => {
                     ref={item.path === navGroups[0].items[0].path ? firstNavLinkRef : undefined}
                     aria-current={isActive ? 'page' : undefined}
                     tabIndex={sidebarOpen ? undefined : -1}
-                    className={`flex items-center px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A] focus-visible:ring-offset-2 ${isActive ? "text-white" : "text-black hover:bg-[#F3EAF9]"
+                    className={`relative flex min-h-11 items-center px-3 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-200 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A] focus-visible:ring-offset-2 ${isActive ? "text-white shadow-[0_8px_18px_rgba(123,31,162,0.18)]" : "text-slate-700 hover:bg-white/80 hover:text-slate-950"
                       }`}
                     style={
                       isActive
                         ? {
-                          background: "linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)",
+                          background: "linear-gradient(135deg, #7B1FA2 0%, #A82B78 52%, #C84A6B 100%)",
                         }
                         : {}
                     }
                   >
-                    <span aria-hidden="true" className="mr-3 text-[18px] shrink-0">
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2.5 h-6 w-1 rounded-r-full bg-white/90"
+                      />
+                    )}
+                    <span aria-hidden="true" className="mr-3 grid h-6 w-6 shrink-0 place-items-center text-[18px]">
                       <img
                         src={item.image}
                         alt=""
@@ -567,6 +578,39 @@ const AdminLayout = () => {
             </div>
           ))}
         </nav>
+        {settingsItem && (
+          <div className="shrink-0 border-t border-slate-200/70 px-3 pb-4 pt-3">
+            <Link
+              to={settingsItem.path}
+              onClick={handleNavItemClick}
+              aria-current={settingsIsActive ? 'page' : undefined}
+              tabIndex={sidebarOpen ? undefined : -1}
+              className={`relative flex min-h-11 items-center px-3 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-200 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A] focus-visible:ring-offset-2 ${
+                settingsIsActive
+                  ? 'text-white shadow-[0_8px_18px_rgba(123,31,162,0.18)]'
+                  : 'text-slate-700 hover:bg-white/80 hover:text-slate-950'
+              }`}
+              style={settingsIsActive
+                ? { background: 'linear-gradient(135deg, #7B1FA2 0%, #A82B78 52%, #C84A6B 100%)' }
+                : undefined}
+            >
+              {settingsIsActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-2.5 h-6 w-1 rounded-r-full bg-white/90"
+                />
+              )}
+              <span aria-hidden="true" className="mr-3 grid h-6 w-6 shrink-0 place-items-center">
+                <img
+                  src={settingsItem.image}
+                  alt=""
+                  className={`w-5 h-5 ${settingsIsActive ? 'filter invert' : ''}`}
+                />
+              </span>
+              <span className="truncate">{settingsItem.label}</span>
+            </Link>
+          </div>
+        )}
       </aside>
       {sidebarOpen && window.innerWidth < 1024 && (
         <button

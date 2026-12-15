@@ -89,7 +89,7 @@ describe('AdminLayout primary navigation accessibility', () => {
 
         fireEvent.click(toggle);
 
-        const links = nav.querySelectorAll('a');
+        const links = container.querySelectorAll('#primary-sidebar a');
         expect(screen.getByRole('dialog', { name: 'Primary navigation' })).toHaveAttribute('aria-modal', 'true');
         expect(document.activeElement).toBe(links[0]);
 
