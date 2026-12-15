@@ -6,7 +6,10 @@ import {
     getMobileMoneyGatewayCountries,
     getMobileMoneyProviderConfig,
     getMobileMoneyProviderStatus,
-    isMobileMoneyGatewayEnabled
+    isMobileMoneyGatewayEnabled,
+    getMobileMoneyGatewayKey,
+    isMobileMoneyCheckVerified,
+    isMobileMoneyGatewayEnabledResponse
 } from './mobileMoneyProviders';
 
 describe('mobile money provider configuration', () => {
@@ -45,5 +48,34 @@ describe('mobile money provider configuration', () => {
         expect(getMobileMoneyGatewayCountries(liveConfigs)).toEqual(['CI', 'TG']);
         expect(getMobileMoneyGatewayConfigsForCountry(liveConfigs, 'ci')).toEqual([configs[0]]);
         expect(isMobileMoneyGatewayEnabled(configs[1])).toBe(false);
+    });
+
+    it('keeps gateway verification separate from enabled state', () => {
+        const key = getMobileMoneyGatewayKey({
+            restaurantId: 18,
+            country: 'CI',
+            provider: 'mtn',
+            environment: 'test'
+        });
+
+        expect(key).toBe('18/CI/mtn/test');
+        expect(isMobileMoneyCheckVerified({
+            data: {
+                success: true,
+                data: { authenticated: true, enabled: false }
+            }
+        })).toBe(true);
+        expect(isMobileMoneyGatewayEnabledResponse({
+            data: {
+                success: true,
+                data: { enabled: false }
+            }
+        })).toBe(false);
+        expect(isMobileMoneyGatewayEnabledResponse({
+            data: {
+                success: true,
+                data: { enabled: true }
+            }
+        })).toBe(true);
     });
 });

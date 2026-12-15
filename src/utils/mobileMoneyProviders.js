@@ -56,3 +56,29 @@ export const getConfiguredMobileMoneyProviders = (configs) =>
     MOBILE_MONEY_PROVIDERS.filter((provider) =>
         getMobileMoneyProviderStatus(getMobileMoneyProviderConfig(configs, provider)) === 'active'
     );
+
+export const getMobileMoneyGatewayKey = ({
+    restaurantId = '',
+    country = '',
+    provider = '',
+    environment = ''
+}) => [
+    String(restaurantId || 'authenticated-session').trim(),
+    String(country || '').trim().toUpperCase(),
+    String(provider || '').trim().toLowerCase(),
+    String(environment || '').trim().toLowerCase()
+].join('/');
+
+export const isMobileMoneyCheckVerified = (response) => {
+    const body = response?.data?.data ?? response?.data ?? response;
+    const success = body?.success === true
+        || (body?.success === undefined && response?.data?.success !== false);
+    return success === true && body?.authenticated === true;
+};
+
+export const isMobileMoneyGatewayEnabledResponse = (response) => {
+    const body = response?.data?.data ?? response?.data ?? response;
+    const success = body?.success === true
+        || (body?.success === undefined && response?.data?.success !== false);
+    return success === true && body?.enabled === true;
+};

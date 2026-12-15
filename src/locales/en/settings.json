@@ -680,6 +680,7 @@
     "enabled": "Payment gateway enabled.",
     "disabled": "Payment gateway disabled.",
     "updateError": "Unable to update the payment gateway.",
+    "enableNotConfirmed": "The gateway was not confirmed enabled. Recheck and try again.",
     "stripeCountryRequired": "Enter the supported business country code.",
     "stripeUrlMissing": "Stripe did not return an onboarding link.",
     "stripeUrlInvalid": "Stripe returned an invalid onboarding URL.",

@@ -23,6 +23,11 @@ import {
 } from '../../hooks/queries/usePaymentTypes';
 import { findPaymentOption } from '../../utils/paymentOptions';
 import {
+    getMobileMoneyGatewayKey,
+    isMobileMoneyCheckVerified,
+    isMobileMoneyGatewayEnabledResponse
+} from '../../utils/mobileMoneyProviders';
+import {
     getRestaurantBusinessCountryCode,
     getStripeConnectErrorDetails,
     getStripeConnectErrorMessage,
@@ -46,8 +51,13 @@ const DEFAULT_MOBILE_MONEY_SCOPES = [
     { country: 'TG', provider: 'moov' }
 ];
 const GATEWAY_ENVIRONMENTS = ['test', 'live'];
-const getGatewayConfigKey = ({ country, provider, environment }) =>
-    `${country}-${provider}-${environment}`;
+const getGatewayConfigKey = (restaurantId, gateway) =>
+    getMobileMoneyGatewayKey({
+        restaurantId,
+        country: gateway.country,
+        provider: gateway.provider,
+        environment: gateway.environment
+    });
 
 const isEnabled = (value) => (
     value === true
@@ -86,6 +96,7 @@ export default function MerchantGatewaysSection() {
         refetch: refetchStripeConnect
     } = useStripeConnectStatus();
     const { data: restaurantData } = useRestaurant();
+    const authUser = useAuthStore((state) => state.user);
     const userRole = useAuthStore((state) => state.userRole);
     const queryClient = useQueryClient();
     const { data: allDevices = [] } = useDevices();
@@ -113,7 +124,15 @@ export default function MerchantGatewaysSection() {
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
     const [stripeOnboardingError, setStripeOnboardingError] = useState('');
     const [gatewayChecks, setGatewayChecks] = useState({});
+    const [gatewayEnabledStates, setGatewayEnabledStates] = useState({});
     const [selectedMobileMoneyKey, setSelectedMobileMoneyKey] = useState(null);
+    const gatewayRestaurantId = authUser?.Restaurant_id
+        ?? authUser?.restaurant_id
+        ?? authUser?.Employee_id
+        ?? authUser?.employee_id
+        ?? authUser?.id
+        ?? authUser?.email
+        ?? 'authenticated-session';
     const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
     const stripeConnectState = getStripeConnectState(stripeConnectStatus);
     const stripeConnected = stripeConnectState === 'connected';
@@ -135,19 +154,19 @@ export default function MerchantGatewaysSection() {
             gatewayPaymentsApi.check(country, provider, environment),
         onSuccess: (response, variables) => {
             const result = response?.data?.data ?? response?.data ?? {};
-            const ready = result.authenticated === true
-                && String(result.status || '').toLowerCase() === 'ready';
-            if (!ready) {
-                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
+            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
+            const verified = isMobileMoneyCheckVerified(response);
+            if (!verified) {
+                setGatewayChecks((current) => ({ ...current, [key]: false }));
                 toast.error(result.message || t('gatewayConnect.checkNotReady'));
             } else {
-                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: true }));
-                toast.success(result.message || t('gatewayConnect.checkSuccess'));
+                setGatewayChecks((current) => ({ ...current, [key]: true }));
+                toast.success(t('gatewayConnect.connectionVerified'));
             }
-            refreshGatewayQueries();
         },
         onError: (error, variables) => {
-            setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
+            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
+            setGatewayChecks((current) => ({ ...current, [key]: false }));
             toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.checkError'));
         }
     });
@@ -157,17 +176,24 @@ export default function MerchantGatewaysSection() {
                 ...(enabled ? { credential_source: 'connector' } : {}),
                 enabled
             }),
-        onSuccess: (_, variables) => {
-            toast.success(variables.enabled
-                ? t('gatewayConnect.enabled')
-                : t('gatewayConnect.disabled'));
-            if (!variables.enabled) {
-                setGatewayChecks((current) => ({ ...current, [getGatewayConfigKey(variables)]: false }));
+        onSuccess: (response, variables) => {
+            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
+            const enabled = isMobileMoneyGatewayEnabledResponse(response);
+            if (variables.enabled && enabled) {
+                setGatewayEnabledStates((current) => ({ ...current, [key]: true }));
+                toast.success(t('gatewayConnect.enabled'));
+            } else if (!variables.enabled) {
+                setGatewayEnabledStates((current) => ({ ...current, [key]: false }));
+                toast.success(t('gatewayConnect.disabled'));
+            } else {
+                toast.error(t(
+                    'gatewayConnect.enableNotConfirmed',
+                    'The gateway was not confirmed enabled. Recheck and try again.'
+                ));
             }
             refreshGatewayQueries();
         },
         onError: (error) => {
-            setGatewayChecks({});
             refreshGatewayQueries();
             toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.updateError'));
         }
@@ -301,13 +327,34 @@ export default function MerchantGatewaysSection() {
                 environment,
                 config,
                 enabled: config ? isEnabled(config.enabled) : false,
-                key: `${scope.country}-${scope.provider}-${environment}`
+                key: getGatewayConfigKey(gatewayRestaurantId, {
+                    country: scope.country,
+                    provider: scope.provider,
+                    environment
+                })
             };
         }));
-    }, [gatewayData.configs, gatewayData.providers]);
+    }, [gatewayData.configs, gatewayData.providers, gatewayRestaurantId]);
+
+    useEffect(() => {
+        setGatewayEnabledStates((current) => {
+            const next = { ...current };
+            let changed = false;
+            mobileMoneyRows.forEach((gateway) => {
+                if (next[gateway.key] === undefined) {
+                    next[gateway.key] = gateway.enabled;
+                    changed = true;
+                }
+            });
+            return changed ? next : current;
+        });
+    }, [mobileMoneyRows]);
     const selectedMobileMoneyGateway = mobileMoneyRows.find(
         (gateway) => gateway.key === selectedMobileMoneyKey
     ) || null;
+    const selectedMobileMoneyEffectiveEnabled = selectedMobileMoneyGateway
+        ? gatewayEnabledStates[selectedMobileMoneyGateway.key] ?? selectedMobileMoneyGateway.enabled
+        : false;
 
     const activeCardConfig = useMemo(() => {
         return configs.find(
@@ -757,6 +804,7 @@ export default function MerchantGatewaysSection() {
                             {mobileMoneyRows.map(({ country, provider, environment, config, enabled, key }) => {
                                 const isProvisioned = Boolean(config);
                                 const checked = gatewayChecks[key] === true;
+                                const effectiveEnabled = gatewayEnabledStates[key] ?? enabled;
                                 return (
                                     <li key={key} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
                                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -772,13 +820,13 @@ export default function MerchantGatewaysSection() {
                                                 </p>
                                             </div>
                                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                enabled
+                                                effectiveEnabled
                                                     ? 'bg-emerald-100 text-emerald-800'
                                                     : isProvisioned
                                                         ? 'bg-amber-100 text-amber-800'
                                                         : 'bg-gray-200 text-gray-700'
                                             }`}>
-                                                {enabled
+                                                {effectiveEnabled
                                                     ? t('gatewayConnect.enabledStatus')
                                                     : isProvisioned
                                                         ? t('gatewayConnect.disabledStatus')
@@ -818,11 +866,11 @@ export default function MerchantGatewaysSection() {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !enabled })}
-                                                        disabled={updateGatewayMutation.isPending || (!enabled && !checked)}
-                                                        className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${enabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
+                                                        onClick={() => updateGatewayMutation.mutate({ country, provider, environment, enabled: !effectiveEnabled })}
+                                                        disabled={updateGatewayMutation.isPending || (!effectiveEnabled && !checked)}
+                                                        className={`rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${effectiveEnabled ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}
                                                     >
-                                                        {enabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
+                                                        {effectiveEnabled ? t('gatewayConnect.disable') : t('gatewayConnect.enable')}
                                                     </button>
                                                 </>
                                             )}
@@ -885,18 +933,18 @@ export default function MerchantGatewaysSection() {
                                             country: selectedMobileMoneyGateway.country,
                                             provider: selectedMobileMoneyGateway.provider,
                                             environment: selectedMobileMoneyGateway.environment,
-                                            enabled: !selectedMobileMoneyGateway.enabled
+                                            enabled: !selectedMobileMoneyEffectiveEnabled
                                         })}
                                         disabled={updateGatewayMutation.isPending
-                                            || (!selectedMobileMoneyGateway.enabled
+                                            || (!selectedMobileMoneyEffectiveEnabled
                                                 && gatewayChecks[selectedMobileMoneyGateway.key] !== true)}
                                         className={`rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                                            selectedMobileMoneyGateway.enabled
+                                            selectedMobileMoneyEffectiveEnabled
                                                 ? 'bg-amber-600 hover:bg-amber-700'
                                                 : 'bg-emerald-700 hover:bg-emerald-800'
                                         }`}
                                     >
-                                        {selectedMobileMoneyGateway.enabled
+                                        {selectedMobileMoneyEffectiveEnabled
                                             ? t('gatewayConnect.disable')
                                             : t('gatewayConnect.enable')}
                                     </button>

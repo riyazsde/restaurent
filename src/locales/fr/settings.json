@@ -666,6 +666,7 @@
     "enabled": "Passerelle de paiement activée.",
     "disabled": "Passerelle de paiement désactivée.",
     "updateError": "Impossible de modifier la passerelle de paiement.",
+    "enableNotConfirmed": "La passerelle n'a pas été confirmée comme activée. Vérifiez la connexion puis réessayez.",
     "stripeCountryRequired": "Saisissez le code du pays où l'entreprise est prise en charge.",
     "stripeUrlMissing": "Stripe n'a pas renvoyé de lien d'inscription.",
     "stripeUrlInvalid": "Stripe a renvoyé une URL d'inscription invalide.",
