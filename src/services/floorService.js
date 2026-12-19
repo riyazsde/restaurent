@@ -65,7 +65,7 @@ class FloorService {
   // Get mapped tables
   async getMappedTables() {
     try {
-      const response = await api.get(API_ENDPOINTS.FLOOR_MAP_GET_ALL);
+      const response = await api.get(API_ENDPOINTS.FLOOR_MAP_GET_BY_AUTH);
       return response.data;
     } catch (error) {
       throw this.handleError(error);

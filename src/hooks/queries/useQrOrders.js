@@ -5,86 +5,6 @@ import { toast } from 'react-toastify';
 
 const LOCAL_STORAGE_ACCEPTED_KEY = 'pos_accepted_qr_order_ids';
 
-// Default showcase QR orders matching user's design reference
-export const DEFAULT_QR_ORDERS = [
-    {
-        id: 'qr-1048',
-        displayId: 'QR-1048',
-        timeAgo: '2 min ago',
-        isAccepted: true,
-        Order_Status: 'Accepted',
-        Customer: { Name: 'Marie D.', Phone: '+225 01020304' },
-        Table: { table_id: 8, table_name: 'Table 08', Table_No: 8 },
-        Dining_Option: 'Dine in',
-        items: [
-            {
-                item_id: 1,
-                item_Quentry: 1,
-                quantity: 1,
-                item_name: 'Pizza',
-                'item-name': 'Pizza',
-                Price: 7000,
-                'item-price': 7000,
-                price: 7000,
-                prices: 7000,
-                Item: { item_id: 1, item_name: 'Pizza', prices: 7000 }
-            },
-            {
-                item_id: 2,
-                item_Quentry: 2,
-                quantity: 2,
-                item_name: 'Blueberry Smoothie',
-                'item-name': 'Blueberry Smoothie',
-                Price: 1000,
-                'item-price': 1000,
-                price: 1000,
-                prices: 1000,
-                Item: { item_id: 2, item_name: 'Blueberry Smoothie', prices: 1000 }
-            }
-        ],
-        Total: 9000,
-        SubTotal: 9000
-    },
-    {
-        id: 'qr-1047',
-        displayId: 'QR-1047',
-        timeAgo: '8 min ago',
-        isAccepted: false,
-        Order_Status: 'New',
-        Customer: { Name: 'Samuel K.', Phone: '+225 05060708' },
-        Table: { table_id: 3, table_name: 'Table 03', Table_No: 3 },
-        Dining_Option: 'Dine in',
-        items: [
-            {
-                item_id: 3,
-                item_Quentry: 2,
-                quantity: 2,
-                item_name: 'Ramen',
-                'item-name': 'Ramen',
-                Price: 2000,
-                'item-price': 2000,
-                price: 2000,
-                prices: 2000,
-                Item: { item_id: 3, item_name: 'Ramen', prices: 2000 }
-            },
-            {
-                item_id: 4,
-                item_Quentry: 1,
-                quantity: 1,
-                item_name: 'Chicken soup',
-                'item-name': 'Chicken soup',
-                Price: 1000,
-                'item-price': 1000,
-                price: 1000,
-                prices: 1000,
-                Item: { item_id: 4, item_name: 'Chicken soup', prices: 1000 }
-            }
-        ],
-        Total: 5000,
-        SubTotal: 5000
-    }
-];
-
 export const useQrOrders = () => {
     const queryClient = useQueryClient();
     const QUERY_KEY = ['pos_orders', 'qr'];
@@ -93,7 +13,7 @@ export const useQrOrders = () => {
     const [acceptedIds, setAcceptedIds] = useState(() => {
         try {
             const saved = localStorage.getItem(LOCAL_STORAGE_ACCEPTED_KEY);
-            return saved ? JSON.parse(saved) : ['qr-1048'];
+            return saved ? JSON.parse(saved) : [];
         } catch (e) {
             return ['qr-1048'];
         }
@@ -152,21 +72,7 @@ export const useQrOrders = () => {
         };
     });
 
-    // Format showcase default orders with current accepted status
-    const mappedShowcaseOrders = DEFAULT_QR_ORDERS.map(demo => {
-        const isAccepted = demo.id === 'qr-1048' || acceptedIds.includes(demo.id) || demo.isAccepted;
-        return {
-            ...demo,
-            isAccepted,
-            originalOrder: demo
-        };
-    });
-
-    // Combine backend orders and showcase orders (avoiding duplicate display IDs)
-    const qrOrders = [
-        ...mappedBackendOrders,
-        ...mappedShowcaseOrders.filter(demo => !mappedBackendOrders.some(b => b.displayId === demo.displayId))
-    ];
+    const qrOrders = mappedBackendOrders;
 
     // Accept Order Mutation: Calls PATCH /api/v1/restaurant/pos_order/update-status per postman.json
     const acceptOrder = useMutation({

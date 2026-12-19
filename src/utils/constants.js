@@ -137,7 +137,7 @@ export const API_ENDPOINTS = {
   WAITLIST_NOTIFY: '/restaurant/waitlist/notify',
 
   // Floor Map endpoints
-  FLOOR_MAP_GET_ALL: '/master/floor_map_table/getall',
+  FLOOR_MAP_GET_BY_AUTH: '/master/floor_map_table/getbyauth',
   FLOOR_MAP_CREATE: '/master/floor_map_table/create',
   FLOOR_MAP_UPDATE: '/master/floor_map_table/update',
   FLOOR_MAP_DELETE: '/master/floor_map_table/delete',

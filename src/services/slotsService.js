@@ -46,6 +46,19 @@ const slotsService = {
         }
     },
 
+    getAvailableSlots: async (tableId = null, date = null) => {
+        try {
+            const params = {};
+            if (tableId) params.table_id = tableId;
+            if (date) params.date = date;
+            const response = await api.get('/employee/reservations/slots', { params });
+            return response.data;
+        } catch (error) {
+            console.error('Error fetching available reservation slots:', error);
+            throw error;
+        }
+    },
+
     // Delete a configured slot by ID
     deleteSlot: async (id) => {
         try {

@@ -33,7 +33,7 @@ describe('POS order request identity', () => {
     test('restores the client order ID from session storage', () => {
         const request = preparePosOrderRequest({ Total: 6825 });
         clearPosOrderRequest();
-        sessionStorage.setItem('pos_order_request', JSON.stringify({
+        sessionStorage.setItem('pos_order_request_anonymous', JSON.stringify({
             signature: request.signature,
             clientOrderId: request.payload.client_order_id
         }));

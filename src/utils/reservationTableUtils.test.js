@@ -1,4 +1,4 @@
-import { getReservationTableOptions } from './reservationTableUtils';
+import { getReservationTableFloorId, getReservationTableOptions } from './reservationTableUtils';
 
 const t = (key, values = {}) => {
     if (key === 'form.floorFallback') return `Floor ${values.id}`;
@@ -49,5 +49,24 @@ describe('getReservationTableOptions', () => {
         expect(options).toHaveLength(1);
         expect(options[0].id).toBe('9');
         expect(options[0].tableId).toBe(9);
+    });
+
+    it('reads floor and table details from nested mapped-table rows', () => {
+        const mappedTable = {
+            table_id: {
+                Table_id: 21,
+                'Table-name': 'Table 21',
+                Floor_id: { Floor_id: 2, Floor_Name: 'Floor 02' },
+                'Seating-Persons_Count': 4
+            }
+        };
+
+        expect(getReservationTableFloorId(mappedTable)).toBe('2');
+        const options = getReservationTableOptions([mappedTable], [
+            { Floor_id: 2, Floor_Name: 'Floor 02' }
+        ], t);
+        expect(options).toHaveLength(1);
+        expect(options[0].id).toBe('21');
+        expect(options[0].tableId).toBe(21);
     });
 });

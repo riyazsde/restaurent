@@ -1,4 +1,4 @@
-import { filterPosTableGroups, getPosTableGroups } from './tablePickerUtils';
+import { filterPosTableGroups, getPosTableGroups, getPosTableFloorId } from './tablePickerUtils';
 
 const translate = (key, values = {}) => {
     if (key === 'tableSeats') return `${values.count} seats`;
@@ -8,6 +8,29 @@ const translate = (key, values = {}) => {
 };
 
 describe('POS table picker options', () => {
+    it('resolves a mapped table floor ID', () => {
+        expect(getPosTableFloorId({
+            table_id: { Table_id: 7 },
+            floor_id: { Floor_id: 1 }
+        })).toBe(1);
+    });
+
+    it('resolves floor ID and name from nested mapping and table objects', () => {
+        const groups = getPosTableGroups([{
+            table_id: {
+                Table_id: 7,
+                'Table-name': 'Table 7',
+                Seating_Persons_Count: 2,
+                Floor_id: { Floor_id: 67, Floor_Name: 'Floor 01' }
+            },
+            floor_id: { Floor_id: 67, Floor_Name: 'Floor 01' }
+        }], [], translate);
+
+        expect(groups).toHaveLength(1);
+        expect(groups[0].floorName).toBe('Floor 01');
+        expect(groups[0].options[0].label).toBe('Table 7 · #7');
+    });
+
     it('groups tables by floor and includes distinguishing ID and capacity in labels', () => {
         const groups = getPosTableGroups([
             {

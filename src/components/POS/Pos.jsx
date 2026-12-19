@@ -61,58 +61,60 @@ const POS = () => {
     }, [searchQuery]);
 
     const setupNotices = [];
-    if (pos.isKitchenFetched) {
-        setupNotices.push(pos.isKitchenError
-            ? {
-                id: 'kitchen-error',
-                message: t('kitchenLoadError', {
-                    message: pos.kitchenError?.message || t('setupUnknownError', 'Please try again.'),
-                    defaultValue: 'Could not load kitchen stations: {{message}}'
-                }),
-                isError: true
-            }
-            : pos.kitchenStationsList.length === 0
+    if (pos.isStoreConfigured) {
+        if (pos.isKitchenFetched) {
+            setupNotices.push(pos.isKitchenError
                 ? {
-                    id: 'kitchen-missing',
-                    message: t('kitchenMissing', 'No kitchen station is configured. Ask your administrator to set one up before sending orders to the kitchen.')
+                    id: 'kitchen-error',
+                    message: t('kitchenLoadError', {
+                        message: pos.kitchenError?.message || t('setupUnknownError', 'Please try again.'),
+                        defaultValue: 'Could not load kitchen stations: {{message}}'
+                    }),
+                    isError: true
                 }
-                : null);
-    }
-    if (pos.areFloorsFetched) {
-        setupNotices.push(pos.isFloorsError
-            ? {
-                id: 'floors-error',
-                message: t('floorsLoadError', {
-                    message: pos.floorsError?.message || t('setupUnknownError', 'Please try again.'),
-                    defaultValue: 'Could not load floors: {{message}}'
-                }),
-                isError: true
-            }
-            : pos.floors.length === 0
+                : pos.kitchenStationsList.length === 0
+                    ? {
+                        id: 'kitchen-missing',
+                        message: t('kitchenMissing', 'No kitchen station is configured. Ask your administrator to set one up before sending orders to the kitchen.')
+                    }
+                    : null);
+        }
+        if (pos.areFloorsFetched) {
+            setupNotices.push(pos.isFloorsError
                 ? {
-                    id: 'floors-missing',
-                    message: t('floorsMissing', 'No floor is configured. Add a floor in Floor Plan to enable dine-in table selection.'),
-                    action: 'floor'
+                    id: 'floors-error',
+                    message: t('floorsLoadError', {
+                        message: pos.floorsError?.message || t('setupUnknownError', 'Please try again.'),
+                        defaultValue: 'Could not load floors: {{message}}'
+                    }),
+                    isError: true
                 }
-                : null);
-    }
-    if (pos.areCustomersFetched) {
-        setupNotices.push(pos.isCustomersError
-            ? {
-                id: 'customers-error',
-                message: t('customersLoadError', {
-                    message: pos.customersError?.message || t('setupUnknownError', 'Please try again.'),
-                    defaultValue: 'Could not load customers: {{message}}'
-                }),
-                isError: true
-            }
-            : pos.filteredCustomers.length === 0
+                : pos.floors.length === 0
+                    ? {
+                        id: 'floors-missing',
+                        message: t('floorsMissing', 'No floor is configured. Add a floor in Floor Plan to enable dine-in table selection.'),
+                        action: 'floor'
+                    }
+                    : null);
+        }
+        if (pos.areCustomersFetched) {
+            setupNotices.push(pos.isCustomersError
                 ? {
-                    id: 'customers-missing',
-                    message: t('customersMissing', 'No customers are registered yet. Add one from the customer selector when creating an order.'),
-                    action: 'customer'
+                    id: 'customers-error',
+                    message: t('customersLoadError', {
+                        message: pos.customersError?.message || t('setupUnknownError', 'Please try again.'),
+                        defaultValue: 'Could not load customers: {{message}}'
+                    }),
+                    isError: true
                 }
-                : null);
+                : pos.filteredCustomers.length === 0
+                    ? {
+                        id: 'customers-missing',
+                        message: t('customersMissing', 'No customers are registered yet. Add one from the customer selector when creating an order.'),
+                        action: 'customer'
+                    }
+                    : null);
+        }
     }
     const visibleSetupNotices = setupNotices.filter(Boolean);
     const hasSetupLoadError = visibleSetupNotices.some(notice => notice.isError);
@@ -381,21 +383,28 @@ const POS = () => {
                                             : t('retry', 'Try again')}
                                     </button>
                                 </div>
-                            ) : !pos.restaurantObj ? (
+                            ) : !pos.isStoreConfigured ? (
                                 <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                                    <AlertCircle className="w-10 h-10 text-amber-600 mb-3" aria-hidden="true" />
-                                    <h2 className="text-lg font-semibold text-gray-900">
-                                        {t('restaurantSetupTitle', 'Restaurant setup is incomplete')}
+                                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
+                                        <AlertCircle className="h-7 w-7 text-amber-700" aria-hidden="true" />
+                                    </div>
+                                    <h2 className="text-xl font-semibold text-gray-900">
+                                        {t('storeSetupTitle', 'Set up your store')}
                                     </h2>
-                                    <p className="mt-2 max-w-md text-sm text-gray-600">
-                                        {t('restaurantSetupMessage', 'Complete your restaurant profile before opening the register.')}
+                                    <p className="mt-2 max-w-lg text-sm text-gray-600">
+                                        {t('storeSetupMessage', 'Complete your store details before opening the POS. Add the store name, contact details, address, currency, and logo in Settings.')}
                                     </p>
+                                    <ol className="mt-4 max-w-md space-y-2 text-left text-sm text-gray-700">
+                                        <li>{t('storeSetupStepDetails', '1. Open Settings and complete Store Details.')}</li>
+                                        <li>{t('storeSetupStepMenu', '2. Add your menu items and kitchen stations.')}</li>
+                                        <li>{t('storeSetupStepTables', '3. Create floors and tables for dine-in orders.')}</li>
+                                    </ol>
                                     <button
                                         type="button"
                                         onClick={() => navigate('/dashboard/settings')}
-                                        className="mt-5 rounded-lg bg-purple-800 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-900"
+                                        className="mt-5 rounded-lg bg-purple-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-900"
                                     >
-                                        {t('openSettings', 'Open settings')}
+                                        {t('openStoreSettings', 'Set up store')}
                                     </button>
                                 </div>
                             ) : !pos.hasMenuItems ? (

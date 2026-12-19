@@ -15,6 +15,7 @@ import { useCategories } from '../../../hooks/queries/useCategories';
 import { useFloors } from '../../../hooks/queries/useFloorPlan';
 import { useCustomers, useCreateCustomer, useUpdateCustomer } from '../../../hooks/queries/useCustomers';
 import { useGetItemOptionsMutation } from '../../../hooks/queries/useMenuItems';
+import { useTables } from '../../../hooks/queries/useTables';
 import addonsService from '../../../services/addonsService';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
 
@@ -101,6 +102,8 @@ export const usePosWorkflow = () => {
         refetch: refetchFloors
     } = useFloors();
     const { data: rawTables = [], isLoading: isTablesLoading } = useMappedTables();
+    const { getTables } = useTables();
+    const rawStoreTables = getTables?.data;
     const {
         data: customers = [],
         isLoading: isCustomersLoading,
@@ -127,6 +130,15 @@ export const usePosWorkflow = () => {
     }, [restaurantData]);
 
     const restaurantId = restaurantObj?.Store_id || restaurantObj?.store_id || restaurantObj?.id || undefined;
+    const configuredStoreName =
+        restaurantObj?.restaurant_name ||
+        restaurantObj?.store_name ||
+        restaurantObj?.Name ||
+        restaurantObj?.name;
+    const isStoreConfigured = Boolean(
+        restaurantObj &&
+        String(configuredStoreName || '').trim()
+    );
     const menuItemsList = Array.isArray(rawItems?.data)
         ? rawItems.data
         : Array.isArray(rawItems)
@@ -158,13 +170,75 @@ export const usePosWorkflow = () => {
         return resolveCurrencySymbol(raw);
     }, [restaurantObj, restaurantData?.currency, i18n.language]);
 
-    // Filtered available tables (Non-occupied)
+    // Prefer authenticated mappings, but enrich/navigate with the authenticated
+    // store-table list because mapping responses can contain only IDs or omit
+    // nested table details.
     const tables = useMemo(() => {
-        if (!Array.isArray(rawTables)) return [];
-        return rawTables.filter(item =>
-            item.table_id && item.table_id.table_status !== 'Occupied'
+        const mappings = Array.isArray(rawTables) ? rawTables : [];
+        const storeTables = Array.isArray(rawStoreTables) ? rawStoreTables : [];
+        const storeTablesById = new Map(
+            storeTables
+                .map((table) => [String(table?.Table_id ?? table?.table_id ?? table?.id ?? table?._id ?? ''), table])
+                .filter(([id]) => id)
         );
-    }, [rawTables]);
+
+        const getTableId = (item) => {
+            const details = item?.table_id && typeof item.table_id === 'object' ? item.table_id : item;
+            return details?.Table_id ?? details?.table_id ?? details?.id ?? details?._id ??
+                (typeof item?.table_id !== 'object' ? item?.table_id : undefined);
+        };
+
+        const normalizeMapping = (item) => {
+            const id = getTableId(item);
+            const nestedDetails = item?.table_id && typeof item.table_id === 'object' ? item.table_id : null;
+            const storeTable = id != null ? storeTablesById.get(String(id)) : null;
+            const tableDetails = nestedDetails && Object.keys(nestedDetails).length > 1
+                ? { ...storeTable, ...nestedDetails }
+                : storeTable || nestedDetails || item;
+            const floor =
+                item?.floor_id ??
+                item?.Floor_id ??
+                tableDetails?.Floor ??
+                tableDetails?.floor ??
+                tableDetails?.Floor_id ??
+                tableDetails?.floor_id;
+
+            return {
+                ...item,
+                table_id: tableDetails,
+                floor_id: floor
+            };
+        };
+
+        const sourceMappings = mappings.length > 0
+            ? mappings.map(normalizeMapping)
+            : storeTables.map((table) => ({
+                table_id: table,
+                floor_id: table.Floor ?? table.floor ?? table.Floor_id ?? table.floor_id
+            }));
+
+        return sourceMappings.filter((item) => {
+            const tableDetails =
+                item?.table_id && typeof item.table_id === 'object'
+                    ? item.table_id
+                    : item;
+            if (!tableDetails) return false;
+
+            const status =
+                tableDetails?.table_status ??
+                tableDetails?.['Table-Booking-Status_id']?.Name ??
+                tableDetails?.['Table-Booking-Status_id'] ??
+                tableDetails?.status;
+            const normalizedStatus = String(status ?? '').trim().toLowerCase();
+            const isAvailable =
+                normalizedStatus === '' ||
+                normalizedStatus === '1' ||
+                normalizedStatus === 'empty' ||
+                normalizedStatus === 'available';
+
+            return isAvailable;
+        });
+    }, [rawTables, rawStoreTables]);
 
     // Formatted categories list (derived from both category API and active menu items)
     // Formatted categories list (derived from both category API and active menu items)
@@ -758,6 +832,7 @@ export const usePosWorkflow = () => {
         handleItemSearch,
         filteredItems,
         restaurantObj,
+        isStoreConfigured,
         hasMenuItems: menuItemsList.length > 0,
         registerLoadError,
         hasRegisterPermissionError,

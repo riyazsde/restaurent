@@ -208,7 +208,13 @@ export const useGetReservationByIdMutation = () => {
  */
 export const useGetGeneratedSlotsMutation = () => {
     return useMutation({
-        mutationFn: (tableId) => slotsService.getGeneratedSlots(tableId)
+        mutationFn: (payload) => {
+            if (payload && typeof payload === 'object') {
+                return slotsService.getAvailableSlots(payload.tableId, payload.date)
+                    .catch(() => slotsService.getGeneratedSlots(payload.tableId));
+            }
+            return slotsService.getGeneratedSlots(payload);
+        }
     });
 };
 

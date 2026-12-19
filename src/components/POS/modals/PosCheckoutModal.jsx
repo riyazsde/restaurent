@@ -729,7 +729,6 @@ export default function PosCheckoutModal({
     const [confirmingPayerIndex, setConfirmingPayerIndex] = useState(null);
     const completedSplitOrderRef = useRef(null);
     const [isCreatingStripeLink, setIsCreatingStripeLink] = useState(false);
-    const stripeIdempotencyKeyRef = useRef(null);
     const [stripeErrorMessage, setStripeErrorMessage] = useState('');
     const stripeOnboardingRequired = /stripe\s+connect.{0,60}onboard|complete.{0,40}onboard/i.test(stripeErrorMessage);
     const [discountMode, setDiscountMode] = useState('coupon');
@@ -774,7 +773,6 @@ export default function PosCheckoutModal({
 
     useEffect(() => {
         splitIdempotencyKeyRef.current = null;
-        stripeIdempotencyKeyRef.current = null;
         completedSplitOrderRef.current = null;
         setSelectedTab('stripe');
         setCashMode('single');
@@ -1251,13 +1249,7 @@ export default function PosCheckoutModal({
         setIsCreatingStripeLink(true);
         setStripeErrorMessage('');
         try {
-            if (!stripeIdempotencyKeyRef.current) {
-                stripeIdempotencyKeyRef.current = `pos-order-${orderId}-stripe-${Date.now()}`;
-            }
-            const response = await posService.createStripePaymentLink(
-                orderId,
-                stripeIdempotencyKeyRef.current
-            );
+            const response = await posService.createStripePaymentLink(orderId);
             const paymentUrl = getStripeCheckoutUrl(response);
             if (!paymentUrl) {
                 throw new Error(t('checkoutModal.stripeCheckoutError', 'Stripe Checkout URL was not returned'));

@@ -12,81 +12,6 @@ import {
 import { useTables } from '../../hooks/queries/useTables';
 import { canMarkOrderReady, getOrderStatusKey } from '../../utils/orderStatus';
 
-// Reference sample orders matching the Figma design when no live backend orders are active
-const SAMPLE_KITCHEN_ORDERS = [
-    {
-        _id: 'sample-1',
-        POS_Order_id: 12,
-        Dining_Option: 'Bar',
-        bar_tab_name: 'Ahmed',
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 1, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Whiskey on the rocks', 'item-name': 'Whiskey on the rocks' } },
-            { item_id: 2, item_Quentry: 1, item_status: 'Ready', item_note: 'extra lime', Item: { item_name: 'Mojito', 'item-name': 'Mojito' } }
-        ]
-    },
-    {
-        _id: 'sample-2',
-        POS_Order_id: 12,
-        Dining_Option: 'Dine in',
-        Table_id: 12,
-        Table: { 'Table-name': '12' },
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 3, item_Quentry: 3, item_status: 'Ready', Item: { item_name: 'Margherita Pizza', 'item-name': 'Margherita Pizza' } },
-            { item_id: 4, item_Quentry: 1, item_status: 'Ready', Item: { item_name: 'Garlic Bread', 'item-name': 'Garlic Bread' } }
-        ]
-    },
-    {
-        _id: 'sample-3',
-        POS_Order_id: 12,
-        Dining_Option: 'Dine in',
-        Table_id: 5,
-        Table: { 'Table-name': '5' },
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 5, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Beef Tenderloin', 'item-name': 'Beef Tenderloin' } },
-            { item_id: 6, item_Quentry: 1, item_status: 'Ready', Item: { item_name: 'Truffle Risotto', 'item-name': 'Truffle Risotto' } }
-        ]
-    },
-    {
-        _id: 'sample-4',
-        POS_Order_id: 12,
-        Dining_Option: 'Dine in',
-        Table_id: 7,
-        Table: { 'Table-name': '7' },
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 7, item_Quentry: 1, item_status: 'Ready', item_note: 'no onions', Item: { item_name: 'Wagyu Burger', 'item-name': 'Wagyu Burger' } },
-            { item_id: 8, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Truffle Fries', 'item-name': 'Truffle Fries' } },
-            { item_id: 9, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Mango Lemonade', 'item-name': 'Mango Lemonade' } }
-        ]
-    },
-    {
-        _id: 'sample-5',
-        POS_Order_id: 12,
-        Dining_Option: 'Dine in',
-        Table_id: 3,
-        Table: { 'Table-name': '3' },
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 10, item_Quentry: 1, item_status: 'Ready', Item: { item_name: 'Caesar Salad', 'item-name': 'Caesar Salad' } },
-            { item_id: 11, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Grilled Salmon', 'item-name': 'Grilled Salmon' } }
-        ]
-    },
-    {
-        _id: 'sample-6',
-        POS_Order_id: 12,
-        Dining_Option: 'Takeaway',
-        takeaway_code: 'T24',
-        Order_Status: 'Ready',
-        items: [
-            { item_id: 12, item_Quentry: 1, item_status: 'Ready', Item: { item_name: 'Shawarma Wrap', 'item-name': 'Shawarma Wrap' } },
-            { item_id: 13, item_Quentry: 2, item_status: 'Ready', Item: { item_name: 'Cola', 'item-name': 'Cola' } }
-        ]
-    }
-];
-
 export default function Kitchen() {
     const { t } = useTranslation('kitchen');
     const [showLoadedMessage, setShowLoadedMessage] = useState(false);
@@ -271,10 +196,7 @@ export default function Kitchen() {
 
     // Active orders (uses backend data from /restaurant/pos_order/my-orders when available)
     const activeOrders = useMemo(() => {
-        if (kitchenOrders && Array.isArray(kitchenOrders) && kitchenOrders.length > 0) {
-            return kitchenOrders;
-        }
-        return SAMPLE_KITCHEN_ORDERS;
+        return Array.isArray(kitchenOrders) ? kitchenOrders : [];
     }, [kitchenOrders]);
 
     // Contextual Search Filtering across title, token (POS_Order_id), customer, table, and items
@@ -319,12 +241,6 @@ export default function Kitchen() {
 
         const posOrderId = order.POS_Order_id ?? order.id ?? order.Order_id;
         const newStatus = 'Ready';
-
-        const isSample = SAMPLE_KITCHEN_ORDERS.some((o) => o === order);
-        if (isSample) {
-            toast.success(t('messages.markedAs', { status: t('card.ready', 'Ready'), defaultValue: 'Order marked as Ready' }));
-            return;
-        }
 
         try {
             setUpdatingOrders((prev) => ({ ...prev, [uniqueKey]: true }));

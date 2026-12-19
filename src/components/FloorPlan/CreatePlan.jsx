@@ -16,9 +16,22 @@ import {
 } from "../../hooks/queries/useFloorPlan";
 import tableService from "../../services/tableService";
 import { FLOOR_KEYS, POS_KEYS } from "../../utils/queryKeys";
+import useAuthStore from "../../store/authStore";
+
+const getAccountScope = () => {
+    const user = useAuthStore.getState().user;
+    const identity =
+        user?.Restaurant_id ||
+        user?.restaurant_id ||
+        user?.id ||
+        user?.user_id ||
+        user?.email ||
+        "anonymous";
+    return String(identity).replace(/[^a-z0-9_-]+/gi, "_");
+};
 
 const getStorageKey = (floorId, floorName) =>
-    `triaxx_floorplan_canvas_${floorId || floorName || "default"}`;
+    `triaxx_floorplan_canvas_${getAccountScope()}_${floorId || floorName || "default"}`;
 
 const readSavedPositions = (floorId, floorName) => {
     try {
@@ -54,28 +67,31 @@ export default function CreatePlan() {
     const deleteFloorMapMutation = useDeleteFloorMap();
     const draftFloorIdRef = useRef(null);
 
-    // Resolve floor tabs matching Figma ("Floor 01", "Floor 02", "Roof Top") + any passed floor
+    // Only expose floors returned for the authenticated restaurant, plus an in-progress passed floor.
     const floorOptions = useMemo(() => {
-        const defaults = ["Floor 01", "Floor 02", "Roof Top"];
         const passedName = location.state?.floorName;
         const passedId = location.state?.floorId;
 
-        const names = [...defaults];
+        const names = [];
+        floors.forEach((floor) => {
+            const name = floor.Floor_Name || floor.floor_name || floor.name;
+            if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+        });
         if (passedName && !names.some((n) => n.toLowerCase() === passedName.toLowerCase())) {
             names.push(passedName);
         }
+        if (names.length === 0 && location.state?.mode === "create") {
+            names.push(passedName || "Floor 01");
+        }
 
-        return names.map((name, idx) => {
+        return names.map((name) => {
             const matched = floors.find(
-                (f) => (f.Floor_Name || "").trim().toLowerCase() === name.trim().toLowerCase()
+                (f) => String(f.Floor_Name || f.floor_name || f.name || "").trim().toLowerCase() === name.trim().toLowerCase()
             );
-            const fallbackFloor = floors[idx];
             const resolvedId =
                 (passedName && name.toLowerCase() === passedName.toLowerCase() && passedId) ||
                 matched?.Floor_id ||
                 matched?._id ||
-                fallbackFloor?.Floor_id ||
-                fallbackFloor?._id ||
                 null;
 
             return {
@@ -85,9 +101,13 @@ export default function CreatePlan() {
         });
     }, [floors, location.state?.floorName, location.state?.floorId]);
 
-    const [activeFloorName, setActiveFloorName] = useState(
-        location.state?.floorName || "Floor 01"
-    );
+    const [activeFloorName, setActiveFloorName] = useState(location.state?.floorName || "Floor 01");
+
+    useEffect(() => {
+        if (!activeFloorName && floorOptions.length > 0) {
+            setActiveFloorName(location.state?.floorName || floorOptions[0].Floor_Name || "Floor 01");
+        }
+    }, [activeFloorName, floorOptions, location.state?.floorName]);
 
     const activeFloor = useMemo(
         () => floorOptions.find((f) => f.Floor_Name === activeFloorName) || floorOptions[0],
@@ -133,21 +153,10 @@ export default function CreatePlan() {
         const generated = buildGeneratedTables();
         if (generated) return generated;
 
-        const saved = readSavedPositions(location.state?.floorId, location.state?.floorName || "Floor 01");
+        const saved = readSavedPositions(location.state?.floorId, location.state?.floorName || "");
         if (Array.isArray(saved) && saved.length > 0) return saved;
 
-        return [
-            {
-                id: "table-seed-1",
-                code: "T-1",
-                name: "Table 01",
-                type: "Round Table",
-                capacity: 4,
-                place: "Indoor",
-                x: 80,
-                y: 70
-            }
-        ];
+        return [];
     });
 
     const [isSavingPlan, setIsSavingPlan] = useState(false);
@@ -210,18 +219,7 @@ export default function CreatePlan() {
         } else if (Array.isArray(savedLocal) && savedLocal.length > 0) {
             setCanvasTables(savedLocal);
         } else {
-            setCanvasTables([
-                {
-                    id: "table-seed-1",
-                    code: "T-1",
-                    name: "Table 01",
-                    type: "Round Table",
-                    capacity: 4,
-                    place: "Indoor",
-                    x: 80,
-                    y: 70
-                }
-            ]);
+            setCanvasTables([]);
         }
     }, [floorMapData, activeFloor?.Floor_id, activeFloorName]);
 
@@ -234,12 +232,18 @@ export default function CreatePlan() {
         }
 
         const floorData = location.state?.floorData || {};
+        const resolvedFloorName =
+            String(floorData.Floor_Name || location.state?.floorName || activeFloorName || "Floor 01").trim() ||
+            "Floor 01";
         try {
             const res = await createFloorMutation.mutateAsync({
-                Floor_Name: floorData.Floor_Name || activeFloorName,
+                Floor_Name: resolvedFloorName,
                 Total_Table_Count: floorData.Total_Table_Count ?? Math.max(1, canvasTables.length),
                 "Seating-Persons_Count": floorData["Seating-Persons_Count"] ?? Math.max(4, canvasTables.length * 4),
-                Details: floorData.Details || `${activeFloorName} dining area`,
+                Details: (() => {
+                    const details = String(floorData.Details || "").trim();
+                    return details && details !== "dining area" ? details : `${resolvedFloorName} dining area`;
+                })(),
                 floor_width: String(location.state?.rawWidth ?? floorData.floor_width ?? 200),
                 floor_height: String(location.state?.rawLength ?? floorData.floor_height ?? 200),
                 floor_length: String(location.state?.rawLength ?? floorData.floor_length ?? 200),

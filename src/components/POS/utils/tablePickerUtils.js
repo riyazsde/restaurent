@@ -32,7 +32,7 @@ const getFloorName = (value) => {
     ).trim();
 };
 
-const getFloorId = (table) => {
+export const getPosTableFloorId = (table) => {
     const details = getTableDetails(table);
     const value = getFirstValue(
         table?.Floor_id?.Floor_id,
@@ -83,7 +83,7 @@ const resolveFloorName = (table, floors, t) => {
         getFloorName(details?.zone_name);
     if (directName) return directName;
 
-    const floorId = getFloorId(table);
+    const floorId = getPosTableFloorId(table);
     const matchingFloor = Array.isArray(floors)
         ? floors.find((floor) => {
             const candidateId = floor?.Floor_id ?? floor?._id ?? floor?.id ?? floor?.floor_id;

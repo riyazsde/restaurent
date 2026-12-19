@@ -15,10 +15,11 @@ export const useRestaurant = () => {
         queryKey: [POS_KEYS.RESTAURANT],
         queryFn: async () => {
             const res = await restaurantService.getRestaurantByAuth();
-            if (res && res.success !== false) {
-                return res.data || res;
+            if (!res || res.success === false) return null;
+            if (Object.prototype.hasOwnProperty.call(res, 'data')) {
+                return res.data ?? null;
             }
-            return null;
+            return res;
         },
         staleTime: 30 * 60 * 1000, // 30 minutes
     });
@@ -51,11 +52,21 @@ export const useTaxSetup = () => {
  */
 export const useMappedTables = () => {
     return useQuery({
-        queryKey: [POS_KEYS.MAPPED_TABLES],
+        queryKey: [POS_KEYS.MAPPED_TABLES, 'getbyauth'],
         queryFn: async () => {
             const res = await floorService.getMappedTables();
             if (res && res.success !== false) {
-                return res.data || [];
+                const payload = res.data ?? res;
+                if (Array.isArray(payload)) return payload;
+                if (Array.isArray(payload?.data)) return payload.data;
+                if (Array.isArray(payload?.tables)) return payload.tables;
+                if (payload && typeof payload === 'object') {
+                    const values = Object.values(payload);
+                    return values.some(Array.isArray)
+                        ? values.find(Array.isArray)
+                        : values.filter((item) => item && typeof item === 'object');
+                }
+                return [];
             }
             return [];
         },

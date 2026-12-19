@@ -6,7 +6,11 @@ export const canonicalReservationTableId = (value) => {
     return id;
 };
 
-const getFloorId = (table) => {
+export const getReservationTableFloorId = (table) => {
+    const details =
+        table?.table_id && typeof table.table_id === 'object'
+            ? table.table_id
+            : table;
     const floorId =
         table?.Floor_id?.Floor_id ??
         table?.Floor_id?._id ??
@@ -19,7 +23,15 @@ const getFloorId = (table) => {
         table?.Floor?.Floor_id ??
         table?.Floor?._id ??
         table?.Floor?.id ??
-        table?.Floor?.floor_id;
+        table?.Floor?.floor_id ??
+        details?.Floor_id?.Floor_id ??
+        details?.Floor_id?._id ??
+        details?.Floor_id?.id ??
+        details?.Floor_id ??
+        details?.floor_id?.Floor_id ??
+        details?.floor_id?._id ??
+        details?.floor_id?.id ??
+        details?.floor_id;
 
     return floorId == null || String(floorId).trim() === '' ? '' : String(floorId).trim();
 };
@@ -46,11 +58,36 @@ export const getReservationTableOptions = (tables, floors, t) => {
     return tables.reduce((options, table) => {
         if (!table || typeof table !== 'object') return options;
 
-        const rawId = table.Table_id ?? table.table_id ?? table.id ?? table._id;
+        const details =
+            table.table_id && typeof table.table_id === 'object'
+                ? table.table_id
+                : table;
+        const rawId =
+            details.Table_id ??
+            details.table_id ??
+            details.id ??
+            details._id ??
+            table.Table_id ??
+            table.id ??
+            table._id;
         const id = canonicalReservationTableId(rawId);
-        const tableName = table['Table-name'] || table.Table_name || table.Title || table.Name;
+        const tableName =
+            details['Table-name'] ||
+            details.Table_name ||
+            details.Title ||
+            details.Name ||
+            table['Table-name'] ||
+            table.Table_name ||
+            table.Title ||
+            table.Name;
         const name = typeof tableName === 'string' ? tableName.trim() : '';
-        const rawCapacity = table['Seating-Persons_Count'] ?? table.Capacity ?? table.capacity;
+        const rawCapacity =
+            details['Seating-Persons_Count'] ??
+            details.Capacity ??
+            details.capacity ??
+            table['Seating-Persons_Count'] ??
+            table.Capacity ??
+            table.capacity;
         const capacity =
             rawCapacity === null || rawCapacity === undefined || typeof rawCapacity === 'boolean' || String(rawCapacity).trim() === ''
                 ? NaN
@@ -58,7 +95,7 @@ export const getReservationTableOptions = (tables, floors, t) => {
 
         if (!id || !name || !Number.isFinite(capacity) || capacity <= 0 || seenIds.has(id)) return options;
 
-        const floorId = getFloorId(table);
+        const floorId = getReservationTableFloorId(table);
         const floorName =
             getFloorName(table.Floor) ||
             getFloorName(table.floor) ||

@@ -2,10 +2,10 @@ import api from '../api/api';
 import { API_ENDPOINTS } from '../utils/constants';
 
 class FloorMapService {
-    // Get all floor maps
+    // Get floor maps for the authenticated restaurant
     async getAllFloorMaps() {
         try {
-            const response = await api.get(API_ENDPOINTS.FLOOR_MAP_GET_ALL);
+            const response = await api.get(API_ENDPOINTS.FLOOR_MAP_GET_BY_AUTH);
             return response.data;
         } catch (error) {
             throw this.handleError(error);

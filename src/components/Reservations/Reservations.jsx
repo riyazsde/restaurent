@@ -23,9 +23,11 @@ import {
 } from '../../hooks/queries/useReservations';
 import { useCustomers, useCreateCustomer } from '../../hooks/queries/useCustomers';
 import { useFloors } from '../../hooks/queries/useFloorPlan';
+import { useMappedTables } from '../../hooks/queries/usePos';
 import { useTables } from '../../hooks/queries/useTables';
 import {
     canonicalReservationTableId,
+    getReservationTableFloorId,
     getReservationTableOptions
 } from '../../utils/reservationTableUtils';
 import {
@@ -37,39 +39,6 @@ import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
 import useSearchStore from '../../store/searchStore';
 import SlotModal from './SlotModal';
-
-// Figma sample reservations for fallback display matching prototype node 196-66260
-const FIGMA_SAMPLE_RESERVATIONS = [
-    {
-        Reservations_id: 'res-jimmy-1',
-        Date_time: '2025-04-01T16:10:00.000Z',
-        Customer_name: 'Jimmy',
-        Customer: { Name: 'Jimmy', phone: '+1 234 567 8900' },
-        Table: { 'Table-name': 'Table 2', Table_name: 'Table 2' },
-        Table_id: 2,
-        people_count: 8,
-        PaymentStatus: 'Paid',
-        CreateAt: '2025-04-01T10:16:00.000Z',
-        Reservations_online: false,
-        slots: 'Lunch',
-        slots_time: '04:10 PM - 05:10 PM'
-    }
-];
-
-const FIGMA_ALL_SAMPLE_RESERVATIONS = Array.from({ length: 9 }, (_, i) => ({
-    Reservations_id: `res-all-${i + 1}`,
-    Date_time: '2025-04-01T16:10:00.000Z',
-    Customer_name: 'Jimmy',
-    Customer: { Name: 'Jimmy', phone: '+1 234 567 8900' },
-    Table: { 'Table-name': 'Table 2', Table_name: 'Table 2' },
-    Table_id: 2,
-    people_count: 8,
-    PaymentStatus: 'Paid',
-    CreateAt: '2025-04-01T10:16:00.000Z',
-    Reservations_online: i % 2 === 0,
-    slots: 'Lunch',
-    slots_time: '04:10 PM - 05:10 PM'
-}));
 
 const normalizeSlotCategory = (category) => {
     const normalized = String(category || '').toLowerCase();
@@ -373,6 +342,7 @@ const Reservations = () => {
     const { data: rawReservations = [], isLoading: isLoadingReservationsQuery, refetch: refetchReservations } = useReservations();
     const { data: rawCustomers = [] } = useCustomers();
     const { data: rawFloors = [] } = useFloors();
+    const { data: rawMappedTables = [] } = useMappedTables();
     const { getTables } = useTables();
     const {
         data: rawSlotsDataApi,
@@ -399,6 +369,7 @@ const Reservations = () => {
     const [allTables, setAllTables] = useState([]);
     const [customers, setCustomers] = useState([]);
     const [slots, setSlots] = useState([]);
+    const [tableSpecificSlots, setTableSpecificSlots] = useState([]);
     const [reservations, setReservations] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [selectedReservation, setSelectedReservation] = useState(null);
@@ -462,14 +433,55 @@ const Reservations = () => {
     }, [rawFloors]);
 
     useEffect(() => {
-        if (getTables?.data && Array.isArray(getTables.data)) {
-            setAllTables(getTables.data);
-            const availableTables = getTables.data.filter(
-                (tb) => tb['Table-Booking-Status_id'] === 1 || tb['Table-Booking-Status_id']?.Name === 'Empty'
-            );
-            setTables(availableTables.length > 0 ? availableTables : getTables.data);
-        }
-    }, [getTables?.data]);
+        if (!Array.isArray(floors)) return;
+
+        const authorizedFloorIds = new Set(
+            floors
+                .map((floor) => floor?.Floor_id ?? floor?._id ?? floor?.id ?? floor?.floor_id)
+                .filter((id) => id !== null && id !== undefined)
+                .map(String)
+        );
+        const storeTables = Array.isArray(getTables?.data) ? getTables.data : [];
+
+        const normalizedMappings = (Array.isArray(rawMappedTables) ? rawMappedTables : [])
+            .filter((table) => {
+                const floorId = getReservationTableFloorId(table);
+                return floorId && authorizedFloorIds.has(String(floorId));
+            })
+            .map((mapping) => {
+                if (mapping?.table_id && typeof mapping.table_id === 'object') {
+                    return {
+                        ...mapping.table_id,
+                        floor_id: mapping.table_id.Floor_id ?? mapping.table_id.floor_id ?? mapping.floor_id
+                    };
+                }
+                return mapping;
+            });
+
+        const normalizedStoreTables = storeTables.filter((table) => {
+            const floorId = getReservationTableFloorId(table);
+            return floorId && authorizedFloorIds.has(String(floorId));
+        });
+
+        const normalizedTables = normalizedMappings.length > 0
+            ? normalizedMappings
+            : normalizedStoreTables;
+
+        setAllTables(normalizedTables);
+        const availableTables = normalizedTables.filter((table) => {
+            const status =
+                table?.table_status ||
+                table?.['Table-Booking-Status_id']?.Name ||
+                table?.['Table-Booking-Status_id'] ||
+                table?.status;
+            const normalizedStatus = String(status ?? '').trim().toLowerCase();
+            return normalizedStatus === '' ||
+                normalizedStatus === '1' ||
+                normalizedStatus === 'empty' ||
+                normalizedStatus === 'available';
+        });
+        setTables(availableTables.length > 0 ? availableTables : normalizedTables);
+    }, [rawMappedTables, floors, getTables?.data]);
 
     // Helper function to categorize time slots into Morning, Lunch, or Dinner
     const categorizeTimeSlot = (timeString = '') => {
@@ -847,6 +859,7 @@ const Reservations = () => {
         setSelectedCustomer('');
         setSelectedFloor('');
         setSelectedTables([]);
+        setTableSpecificSlots([]);
         setSelectedSlot('');
         setReservationTitle('');
         setReservationDate('');
@@ -890,35 +903,78 @@ const Reservations = () => {
             if (pickedTableOption.floorId && !selectedFloor) {
                 setSelectedFloor(pickedTableOption.floorId);
             }
+            setSelectedSlot('');
             try {
                 // Fetch generated slots specific to this table (GET /restaurant/restaurant_slot/generated?table_id=...)
-                const genRes = await getGeneratedSlotsMutation.mutateAsync(tableId);
-                const slotsData = genRes?.data || genRes;
-                if (Array.isArray(slotsData) && slotsData.length > 0) {
-                    const newSlots = slotsData.map((s, idx) => ({
-                        slot_id: s.slot_id || `table-${tableId}-${idx}`,
-                        day: s.day || 'Monday',
-                        slots: s.period || s.slots || categorizeTimeSlot(s.from || s.time),
-                        slots_time: s.time || `${s.from} - ${s.to}`,
-                        from: s.from || s.time,
-                        to: s.to || s.time,
-                        label: s.from || s.time,
-                        table_id: tableId
-                    }));
-                    setSlots((prev) => {
-                        const existingIds = new Set(prev.map((p) => p.slot_id));
-                        const additions = newSlots.filter((n) => !existingIds.has(n.slot_id));
-                        return [...prev, ...additions];
-                    });
+                const genRes = await getGeneratedSlotsMutation.mutateAsync({
+                    tableId: pickedTableOption.tableId ?? tableId,
+                    date: reservationDate || null
+                });
+                const responseData = genRes?.data?.data ?? genRes?.data ?? genRes;
+                const groupedSlots = [
+                    responseData?.noon,
+                    responseData?.evening,
+                    responseData?.slots,
+                    responseData?.grouped_slots
+                ];
+                let slotsData = Array.isArray(responseData)
+                    ? responseData
+                    : [];
+                groupedSlots.forEach((group) => {
+                    if (Array.isArray(group)) {
+                        slotsData = [...slotsData, ...group];
+                    } else if (group && typeof group === 'object') {
+                        Object.values(group).forEach((value) => {
+                            if (Array.isArray(value)) slotsData = [...slotsData, ...value];
+                        });
+                    }
+                });
+                if (!slotsData.length && Array.isArray(responseData?.generated_slots)) {
+                    slotsData = responseData.generated_slots.flatMap((day) => day?.slots || []);
                 }
+                if (!slotsData.length && Array.isArray(responseData?.data?.slots)) {
+                    slotsData = responseData.data.slots;
+                }
+                const newSlots = slotsData
+                    .filter((slot) => slot !== null && typeof slot !== 'undefined')
+                    .map((slot, idx) => {
+                        const raw = typeof slot === 'string' ? { time: slot } : slot;
+                        const from = raw.from || raw.start_time || raw.time || (typeof slot === 'string' ? slot.split('-')[0]?.trim() : '');
+                        const to = raw.to || raw.end_time || (typeof slot === 'string' ? slot.split('-')[1]?.trim() : from);
+                        const category = normalizeSlotCategory(raw.period || raw.slots || categorizeTimeSlot(from));
+                        const tableAvailability = Array.isArray(raw.tables)
+                            ? raw.tables.find((table) => String(table?.table_id ?? table?.Table_id) === String(pickedTableOption.tableId ?? tableId))
+                            : null;
+                        return {
+                            slot_id: raw.slot_id || raw._id || raw.id || `table-${tableId}-${idx}`,
+                            day: raw.day || 'All',
+                            slots: category || categorizeTimeSlot(from),
+                            slots_time: raw.slots_time || raw.time || `${from}${to ? ` - ${to}` : ''}`,
+                            from,
+                            to,
+                            label: raw.label || from,
+                            table_id: tableId,
+                            isPersisted: Boolean(raw.slot_id || raw._id || raw.id),
+                            isTableSpecific: true,
+                            available: tableAvailability?.available !== false && raw.available !== false && raw.full !== true
+                        };
+                    })
+                    .filter((slot) => slot.from && slot.slots_time && slot.available);
+                setTableSpecificSlots((prev) => [
+                    ...prev.filter((slot) => String(slot.table_id) !== String(tableId)),
+                    ...newSlots
+                ]);
             } catch (err) {
                 console.warn('Could not fetch generated table slots:', err);
+                setTableSpecificSlots((prev) => prev.filter((slot) => String(slot.table_id) !== String(tableId)));
             }
         }
     };
 
     const removeTable = (tableId) => {
         setSelectedTables(selectedTables.filter((id) => id !== tableId));
+        setTableSpecificSlots((prev) => prev.filter((slot) => String(slot.table_id) !== String(tableId)));
+        setSelectedSlot('');
     };
 
     const getTotalCapacity = () => {
@@ -952,8 +1008,8 @@ const Reservations = () => {
             toast.error(t('validation.selectDate'));
             return;
         }
-        const selectedSlotData = slots.find(
-            (slot) => slot.isPersisted && String(slot.slot_id) === String(selectedSlot)
+        const selectedSlotData = [...slots, ...tableSpecificSlots].find(
+            (slot) => (slot.isPersisted || slot.isTableSpecific) && String(slot.slot_id) === String(selectedSlot)
         );
         if (!selectedSlotData) {
             toast.error(t('validation.selectSlot'));
@@ -1081,7 +1137,7 @@ const Reservations = () => {
             (reservationDate && !isNaN(reservationDate.getTime())
                 ? convertSlotTimeTo12Hour(`${String(reservationDate.getHours()).padStart(2, '0')}:${String(reservationDate.getMinutes()).padStart(2, '0')}`)
                 : '');
-        const matchingSlotById = slots.find(
+        const matchingSlotById = [...slots, ...tableSpecificSlots].find(
             (slot) => slot.isPersisted && String(slot.slot_id) === String(reservation.slot_id)
         );
         const matchingSlot = matchingSlotById || slots.find(
@@ -1130,8 +1186,8 @@ const Reservations = () => {
                 }
             }
 
-            const selectedSlotData = slots.find(
-                (s) => s.isPersisted && String(s.slot_id) === String(selectedSlot)
+            const selectedSlotData = [...slots, ...tableSpecificSlots].find(
+                (s) => (s.isPersisted || s.isTableSpecific) && String(s.slot_id) === String(selectedSlot)
             );
 
             const dateObj = reservationDate ? new Date(reservationDate) : new Date(selectedReservation.Date_time || Date.now());
@@ -1232,15 +1288,7 @@ const Reservations = () => {
 
     const getFilteredReservations = () => {
         let baseList = reservations;
-        if (!baseList || baseList.length === 0) {
-            if (activeTab === 'offline') {
-                baseList = FIGMA_SAMPLE_RESERVATIONS;
-            } else if (activeTab === 'all') {
-                baseList = FIGMA_ALL_SAMPLE_RESERVATIONS;
-            } else if (activeTab === 'online') {
-                baseList = FIGMA_ALL_SAMPLE_RESERVATIONS.map((r) => ({ ...r, Reservations_online: true }));
-            }
-        }
+        if (!Array.isArray(baseList)) baseList = [];
 
         let res = baseList;
         if (activeTab === 'online') res = baseList.filter((r) => r.Reservations_online === true);
@@ -1642,7 +1690,8 @@ const Reservations = () => {
                                         <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
                                     </div>
                                     {selectedTables.length > 0 && (
-                                        <div className="mt-2 flex flex-wrap gap-2">
+                                        <div className="mt-2 space-y-2">
+                                            <div className="flex flex-wrap gap-2">
                                             {selectedTables.map((tableId) => {
                                                 const tableOption = allReservationTableOptions.find((option) => option.id === String(tableId));
                                                 return tableOption ? (
@@ -1661,6 +1710,15 @@ const Reservations = () => {
                                                     </div>
                                                 ) : null;
                                             })}
+                                            </div>
+                                            <div className="rounded-lg border border-purple-100 bg-purple-50 px-3 py-2 text-xs text-gray-700">
+                                                {selectedTables.map((tableId) => {
+                                                    const option = allReservationTableOptions.find((item) => item.id === String(tableId));
+                                                    return option
+                                                        ? `${option.floorName} · ${option.tableName} · ${option.capacity} ${t('form.seats')}`
+                                                        : null;
+                                                }).filter(Boolean).join('  |  ')}
+                                            </div>
                                         </div>
                                     )}
                                 </div>
@@ -1678,14 +1736,26 @@ const Reservations = () => {
                                         required
                                     >
                                         <option value="">{t('form.options.selectSlot')}</option>
-                                        {slots.filter((slot) => slot.isPersisted).map((slot) => (
-                                            <option key={slot.slot_id} value={slot.slot_id}>
-                                                {t(`slots.${slot.slots.toLowerCase()}`)} - {slot.slots_time}
+                                        {(selectedTables.length > 0
+                                            ? tableSpecificSlots.filter((slot) =>
+                                                selectedTables.some((tableId) => String(tableId) === String(slot.table_id))
+                                            )
+                                            : slots.filter((slot) => slot.isPersisted)
+                                        ).map((slot) => (
+                                            <option key={`${slot.table_id || 'global'}-${slot.slot_id}`} value={slot.slot_id}>
+                                                {t(`slots.${String(slot.slots || '').toLowerCase()}`)} - {slot.slots_time}
                                             </option>
                                         ))}
                                     </select>
                                     <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
                                 </div>
+                                {selectedTables.length > 0 && tableSpecificSlots.filter((slot) =>
+                                    selectedTables.some((tableId) => String(tableId) === String(slot.table_id))
+                                ).length === 0 && (
+                                    <p className="mt-1.5 text-xs text-amber-700">
+                                        {t('form.noTableSlots', 'No available slots found for the selected table.')}
+                                    </p>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

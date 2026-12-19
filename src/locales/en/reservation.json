@@ -101,6 +101,7 @@
         "date": "Date*",
         "people": "People Count*",
         "paymentStatus": "Status",
+        "noTableSlots": "No available slots found for the selected table.",
         "notes": "Notes",
         "seats": "Seats",
         "save": "Save",

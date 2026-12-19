@@ -432,8 +432,16 @@ export default function FloorPlan() {
                     }
                 }
             } else {
-                console.error("Failed to load the selected table's current order:", error);
-                setTableOrderError(true);
+                const isNoOrderResponse =
+                    error?.status === 404 ||
+                    error?.status === 204 ||
+                    /not found|no (active )?order|current order/i.test(error?.message || "");
+                if (isNoOrderResponse) {
+                    setTableOrderError(false);
+                } else {
+                    console.error("Failed to load the selected table's current order:", error);
+                    setTableOrderError(true);
+                }
             }
         } finally {
             setModalLoading(false);
