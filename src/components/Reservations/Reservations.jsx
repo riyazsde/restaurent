@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiFilter, FiChevronDown } from 'react-icons/fi';
 import { BiExport } from 'react-icons/bi';
@@ -47,6 +47,7 @@ import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
 import useSearchStore from '../../store/searchStore';
 import SlotModal from './SlotModal';
+import RestaurantAvailabilityTab from './RestaurantAvailabilityTab';
 
 const normalizeSlotCategory = (category) => {
     const normalized = String(category || '').toLowerCase();
@@ -103,6 +104,25 @@ const getReservationDateValue = (value) => {
     return isNaN(date.getTime()) ? '' : getLocalDateValue(date);
 };
 
+const getGeneratedDateKey = (value) => {
+    const isoDate = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
+    return isoDate ? isoDate[1] : getReservationDateValue(value);
+};
+
+const categorizeTimeSlot = (timeString = '') => {
+    const time = String(timeString).toLowerCase().trim();
+    const hourMatch = time.match(/(\d{1,2})/);
+    const hour = hourMatch ? parseInt(hourMatch[1], 10) : 9;
+    const isPM = time.includes('pm');
+    const isAM = time.includes('am');
+    let hour24 = hour;
+    if (isPM && hour !== 12) hour24 = hour + 12;
+    if (isAM && hour === 12) hour24 = 0;
+
+    if (hour24 >= 5 && hour24 < 12) return 'Morning';
+    if (hour24 >= 12 && hour24 < 17) return 'Lunch';
+    return 'Dinner';
+};
 
 const ReservationCard = ({ reservation, onEdit, onDelete, customers, tables }) => {
     const { t } = useTranslation('reservation');
@@ -367,6 +387,8 @@ const Reservations = () => {
     const searchReservationsMutation = useSearchReservationsMutation();
     const getReservationByIdMutation = useGetReservationByIdMutation();
     const getGeneratedSlotsMutation = useGetGeneratedSlotsMutation();
+    const getGeneratedSlotsRef = useRef(getGeneratedSlotsMutation.mutateAsync);
+    getGeneratedSlotsRef.current = getGeneratedSlotsMutation.mutateAsync;
     const createSlotsMutation = useCreateSlots();
     const updateSlotsMutation = useUpdateSlots();
     const deleteSlotMutation = useDeleteSlot();
@@ -378,6 +400,9 @@ const Reservations = () => {
     const [customers, setCustomers] = useState([]);
     const [slots, setSlots] = useState([]);
     const [tableSpecificSlots, setTableSpecificSlots] = useState([]);
+    const [isLoadingTableSlots, setIsLoadingTableSlots] = useState(false);
+    const [tableSlotsError, setTableSlotsError] = useState(false);
+    const tableSlotsRequestRef = useRef(0);
     const [reservations, setReservations] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [selectedReservation, setSelectedReservation] = useState(null);
@@ -412,6 +437,102 @@ const Reservations = () => {
         ),
         [reservationDate, selectedTables, slots, tableSpecificSlots]
     );
+
+    useEffect(() => {
+        const requestId = tableSlotsRequestRef.current + 1;
+        tableSlotsRequestRef.current = requestId;
+
+        if (selectedTables.length === 0) {
+            setTableSpecificSlots([]);
+            setIsLoadingTableSlots(false);
+            setTableSlotsError(false);
+            return undefined;
+        }
+
+        setTableSpecificSlots([]);
+        setIsLoadingTableSlots(true);
+        setTableSlotsError(false);
+
+        const loadSelectedTableSlots = async () => {
+            const slotGroups = await Promise.all(selectedTables.map(async (tableId) => {
+                const response = await getGeneratedSlotsRef.current({
+                    tableId,
+                    date: reservationDate || null
+                });
+                if (response?.success === false) {
+                    throw new Error(response.message || 'Failed to load table availability');
+                }
+
+                const responseData = response?.data?.data ?? response?.data ?? response;
+                const generatedDays = Array.isArray(responseData?.generated_slots)
+                    ? responseData.generated_slots
+                    : Array.isArray(responseData?.data?.generated_slots)
+                        ? responseData.data.generated_slots
+                        : [];
+                const rawSlots = extractGeneratedReservationSlots(generatedDays, reservationDate);
+                return rawSlots.map((raw, index) => {
+                    const tableAvailability = Array.isArray(raw.tables)
+                        ? raw.tables.find((table) => String(table?.table_id ?? table?.Table_id) === String(tableId))
+                        : null;
+                    const available = Array.isArray(raw.tables)
+                        ? tableAvailability?.available === true
+                        : raw.available !== false && raw.full !== true;
+                    const timeValue = raw.slots_time || raw.time || '';
+                    const [rangeStart, rangeEnd] = String(timeValue)
+                        .split(/\s*(?:-|–|—|\bto\b)\s*/i);
+                    const from = raw.from || raw.start_time || rangeStart;
+                    const to = raw.to || raw.end_time || rangeEnd || from;
+                    return {
+                        slot_id: raw.slot_id || raw._id || raw.id || `table-${tableId}-${raw.date || ''}-${index}`,
+                        day: raw.day || 'All',
+                        date: raw.date,
+                        slots: normalizeSlotCategory(raw.period || raw.slot_type || raw.slots) || categorizeTimeSlot(from),
+                        slots_time: raw.slots_time || (rangeEnd ? `${from} - ${to}` : getSlotTimeRange(from)),
+                        from,
+                        to,
+                        label: raw.label || from,
+                        table_id: String(tableId),
+                        isPersisted: Boolean(raw.slot_id || raw._id || raw.id),
+                        isGenerated: true,
+                        isTableSpecific: true,
+                        available
+                    };
+                }).filter((slot) => (
+                    slot.from
+                    && slot.slots_time
+                    && slot.available
+                    && (!reservationDate || (
+                        slot.date && getGeneratedDateKey(slot.date) === reservationDate
+                    ))
+                ));
+            }));
+
+            if (tableSlotsRequestRef.current === requestId) {
+                setTableSpecificSlots(slotGroups.flat());
+                setTableSlotsError(false);
+            }
+        };
+
+        loadSelectedTableSlots()
+            .catch((error) => {
+                if (tableSlotsRequestRef.current === requestId) {
+                    setTableSpecificSlots([]);
+                    setTableSlotsError(true);
+                    console.error('Could not fetch generated table slots:', error);
+                }
+            })
+            .finally(() => {
+                if (tableSlotsRequestRef.current === requestId) {
+                    setIsLoadingTableSlots(false);
+                }
+            });
+
+        return () => {
+            if (tableSlotsRequestRef.current === requestId) {
+                tableSlotsRequestRef.current += 1;
+            }
+        };
+    }, [reservationDate, selectedTables]);
 
     // Form Data - New Customer
     const [newPhone, setNewPhone] = useState('');
@@ -499,22 +620,6 @@ const Reservations = () => {
         });
         setTables(availableTables.length > 0 ? availableTables : normalizedTables);
     }, [rawMappedTables, floors, getTables?.data]);
-
-    // Helper function to categorize time slots into Morning, Lunch, or Dinner
-    const categorizeTimeSlot = (timeString = '') => {
-        const time = String(timeString).toLowerCase().trim();
-        const hourMatch = time.match(/(\d{1,2})/);
-        const hour = hourMatch ? parseInt(hourMatch[1], 10) : 9;
-        const isPM = time.includes('pm');
-        const isAM = time.includes('am');
-        let hour24 = hour;
-        if (isPM && hour !== 12) hour24 = hour + 12;
-        if (isAM && hour === 12) hour24 = 0;
-
-        if (hour24 >= 5 && hour24 < 12) return 'Morning';
-        if (hour24 >= 12 && hour24 < 17) return 'Lunch';
-        return 'Dinner';
-    };
 
     // Synchronize and transform slots from both useSlots and useGeneratedSlots
     useEffect(() => {
@@ -897,6 +1002,8 @@ const Reservations = () => {
         setSelectedFloor('');
         setSelectedTables([]);
         setTableSpecificSlots([]);
+        setIsLoadingTableSlots(false);
+        setTableSlotsError(false);
         setSelectedSlot('');
         setReservationTitle('');
         setReservationDate('');
@@ -928,7 +1035,7 @@ const Reservations = () => {
         setShowAddReservation(true);
     };
 
-    const handleTableSelect = async (e) => {
+    const handleTableSelect = (e) => {
         const tableId = e.target.value;
         if (tableId && !selectedTables.includes(tableId)) {
             const pickedTableOption = allReservationTableOptions.find((option) => option.id === tableId);
@@ -936,91 +1043,11 @@ const Reservations = () => {
                 toast.error(t('validation.selectTable'));
                 return;
             }
-            setSelectedTables([...selectedTables, tableId]);
+            setSelectedTables((current) => [...current, tableId]);
             if (pickedTableOption.floorId && !selectedFloor) {
                 setSelectedFloor(pickedTableOption.floorId);
             }
             setSelectedSlot('');
-            try {
-                // Fetch generated slots specific to this table (GET /restaurant/restaurant_slot/generated?table_id=...)
-                const genRes = await getGeneratedSlotsMutation.mutateAsync({
-                    tableId: pickedTableOption.tableId ?? tableId,
-                    date: reservationDate || null
-                });
-                const responseData = genRes?.data?.data ?? genRes?.data ?? genRes;
-                const groupedSlots = [
-                    responseData?.noon,
-                    responseData?.evening,
-                    responseData?.slots,
-                    responseData?.grouped_slots
-                ];
-                const generatedDays = Array.isArray(responseData)
-                    ? responseData
-                    : Array.isArray(responseData?.generated_slots)
-                        ? responseData.generated_slots
-                        : Array.isArray(responseData?.data?.generated_slots)
-                            ? responseData.data.generated_slots
-                            : [];
-                const hasGeneratedDayGroups = generatedDays.some((day) => (
-                    day
-                    && typeof day === 'object'
-                    && (day.grouped_slots || (day.date && Array.isArray(day.slots)))
-                ));
-                let slotsData = Array.isArray(responseData) && !hasGeneratedDayGroups
-                    ? responseData
-                    : [];
-                groupedSlots.forEach((group) => {
-                    if (Array.isArray(group)) {
-                        slotsData = [...slotsData, ...group];
-                    } else if (group && typeof group === 'object') {
-                        Object.values(group).forEach((value) => {
-                            if (Array.isArray(value)) slotsData = [...slotsData, ...value];
-                        });
-                    }
-                });
-                if (!slotsData.length && generatedDays.length > 0) {
-                    slotsData = hasGeneratedDayGroups
-                        ? extractGeneratedReservationSlots(generatedDays, reservationDate)
-                        : generatedDays;
-                }
-                if (!slotsData.length && Array.isArray(responseData?.data?.slots)) {
-                    slotsData = responseData.data.slots;
-                }
-                const newSlots = slotsData
-                    .filter((slot) => slot !== null && typeof slot !== 'undefined')
-                    .map((slot, idx) => {
-                        const raw = typeof slot === 'string' ? { time: slot } : slot;
-                        const slotTime = raw.slots_time || raw.time || '';
-                        const [rangeStart, rangeEnd] = slotTime.split(/\s*(?:-|–|—|\bto\b)\s*/i);
-                        const from = raw.from || raw.start_time || rangeStart || (typeof slot === 'string' ? slot.split('-')[0]?.trim() : '');
-                        const to = raw.to || raw.end_time || rangeEnd || from;
-                        const category = normalizeSlotCategory(raw.period || raw.slots || categorizeTimeSlot(from));
-                        const tableAvailability = Array.isArray(raw.tables)
-                            ? raw.tables.find((table) => String(table?.table_id ?? table?.Table_id) === String(pickedTableOption.tableId ?? tableId))
-                            : null;
-                        return {
-                            slot_id: raw.slot_id || raw._id || raw.id || `table-${tableId}-${idx}`,
-                            day: raw.day || 'All',
-                            slots: category || categorizeTimeSlot(from),
-                            slots_time: raw.slots_time || raw.time || `${from}${to ? ` - ${to}` : ''}`,
-                            from,
-                            to,
-                            label: raw.label || from,
-                            table_id: tableId,
-                            isPersisted: Boolean(raw.slot_id || raw._id || raw.id),
-                            isTableSpecific: true,
-                            available: tableAvailability?.available !== false && raw.available !== false && raw.full !== true
-                        };
-                    })
-                    .filter((slot) => slot.from && slot.slots_time && slot.available);
-                setTableSpecificSlots((prev) => [
-                    ...prev.filter((slot) => String(slot.table_id) !== String(tableId)),
-                    ...newSlots
-                ]);
-            } catch (err) {
-                console.warn('Could not fetch generated table slots:', err);
-                setTableSpecificSlots((prev) => prev.filter((slot) => String(slot.table_id) !== String(tableId)));
-            }
         }
     };
 
@@ -1068,6 +1095,27 @@ const Reservations = () => {
             toast.error(t('validation.selectSlot'));
             return;
         }
+        if (isLoadingTableSlots) {
+            toast.error(t('validation.checkingAvailability'));
+            return;
+        }
+        if (tableSlotsError) {
+            toast.error(t('validation.capacityCheckFailed'));
+            return;
+        }
+        const availableTableIdsForSlot = new Set(
+            tableSpecificSlots
+                .filter((slot) => (
+                    slot.slots_time === selectedSlotData.slots_time
+                    && slot.date
+                    && getGeneratedDateKey(slot.date) === reservationDate
+                ))
+                .map((slot) => String(slot.table_id))
+        );
+        if (selectedTables.some((tableId) => !availableTableIdsForSlot.has(String(tableId)))) {
+            toast.error(t('validation.slotUnavailable'));
+            return;
+        }
         const selectedSlotStart = selectedSlotData.from
             || selectedSlotData.slots_time?.split(/\s*(?:-|–|—|\bto\b)\s*/i)[0].trim();
         const dateTime = toReservationDateTimeISO(
@@ -1093,6 +1141,34 @@ const Reservations = () => {
 
         setIsLoading(true);
         try {
+            const remainingCapacities = await Promise.all(selectedTables.map(async (selectedTableId) => {
+                const tableOption = allReservationTableOptions.find(
+                    (option) => option.id === String(selectedTableId)
+                );
+                const capacityResponse = await reservationService.getTableUserCount(
+                    tableOption.tableId,
+                    reservationDate,
+                    selectedSlotData.slots_time
+                );
+                if (capacityResponse?.success === false) {
+                    throw new Error(capacityResponse.message || t('validation.capacityCheckFailed'));
+                }
+                const capacityData = capacityResponse?.data?.data
+                    ?? capacityResponse?.data
+                    ?? capacityResponse;
+                const remainingCapacity = Number(capacityData?.remaining_capacity);
+                if (!Number.isFinite(remainingCapacity)) {
+                    throw new Error(t('validation.capacityCheckFailed'));
+                }
+                return capacityData?.is_full === true ? 0 : Math.max(0, remainingCapacity);
+            }));
+
+            const remainingCapacity = remainingCapacities.reduce((total, capacity) => total + capacity, 0);
+            if (remainingCapacity < Number(peopleCount)) {
+                toast.error(t('validation.slotCapacityExceeded', { remaining: remainingCapacity }));
+                return;
+            }
+
             const tableData = allReservationTableOptions.find((option) => option.id === String(selectedTables[0]));
             const floorId = selectedFloor
                 ? parseInt(selectedFloor, 10)
@@ -1344,6 +1420,7 @@ const Reservations = () => {
 
 
     const tabs = [
+        { key: 'availability', label: t('tabs.availability') },
         { key: 'slots', label: t('tabs.slots') },
         { key: 'all', label: t('tabs.all') },
         { key: 'offline', label: t('tabs.offline') },
@@ -1413,9 +1490,13 @@ const Reservations = () => {
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
                 <div className="flex items-center gap-4 flex-wrap">
                     <h2 className="text-2xl sm:text-[32px] font-bold text-[#1E1E1E]">
-                        {activeTab === 'slots' ? t('slotsTitle') : t('title')}
+                        {activeTab === 'availability'
+                            ? t('availability.title')
+                            : activeTab === 'slots'
+                                ? t('slotsTitle')
+                                : t('title')}
                     </h2>
-                    <GradientOutlineButton
+                    {activeTab !== 'availability' && <GradientOutlineButton
                         onClick={() => {
                             if (activeTab === 'slots') {
                                 handleOpenAddSlotModal();
@@ -1427,9 +1508,9 @@ const Reservations = () => {
                         className="px-5 rounded-[12px]"
                     >
                         {t('new')}
-                    </GradientOutlineButton>
+                    </GradientOutlineButton>}
                 </div>
-                <div className="flex items-center justify-start lg:justify-end gap-3 w-full lg:w-auto overflow-x-auto scrollbar-hide h-10">
+                {activeTab !== 'availability' && <div className="flex items-center justify-start lg:justify-end gap-3 w-full lg:w-auto overflow-x-auto scrollbar-hide h-10">
                     <SearchBar
                         value={searchQuery}
                         onChange={(e) => {
@@ -1452,13 +1533,15 @@ const Reservations = () => {
                     >
                         <FiFilter className="text-[#1E1E1E] text-xl" />
                     </button>
-                </div>
+                </div>}
             </div>
 
             {/* Subheader & Tabs matching Figma */}
-            <div className="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <p className="text-sm sm:text-base text-gray-500 whitespace-nowrap">{reservationsHeading}</p>
-                <div className="flex items-center gap-2.5 overflow-x-auto w-full lg:w-auto scrollbar-hide">
+            <div className="w-full flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <p className="min-w-0 text-sm sm:text-base text-gray-500 xl:max-w-[42%]">
+                    {activeTab === 'availability' ? t('availability.description') : reservationsHeading}
+                </p>
+                <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 xl:flex-1 xl:justify-end">
                     {tabs.map(({ key, label }) => {
                         const isActive = activeTab === key;
                         return (
@@ -1480,7 +1563,11 @@ const Reservations = () => {
             </div>
 
             {/* Reservation Cards Grid (All / Offline Reservations / Online Reservations) */}
-            {activeTab !== 'slots' && (
+            {activeTab === 'availability' && (
+                <RestaurantAvailabilityTab tableOptions={allReservationTableOptions} />
+            )}
+
+            {activeTab !== 'slots' && activeTab !== 'availability' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 pt-2">
                     {isLoadingReservations ? (
                         <>
@@ -1729,7 +1816,8 @@ const Reservations = () => {
                                             setReservationDate(val);
                                             setSelectedSlot('');
                                             setTableSpecificSlots([]);
-                                            setTableSpecificSlots([]);
+                                            setTableSlotsError(false);
+                                            setIsLoadingTableSlots(selectedTables.length > 0);
                                         }}
                                         className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
                                     />
@@ -1798,6 +1886,7 @@ const Reservations = () => {
                                     <select
                                         value={selectedSlot}
                                         onChange={(e) => setSelectedSlot(e.target.value)}
+                                        disabled={isLoadingTableSlots || tableSlotsError || selectedTables.length === 0}
                                         className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
                                         required
                                     >
@@ -1810,7 +1899,17 @@ const Reservations = () => {
                                     </select>
                                     <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
                                 </div>
-                                {reservationSlotOptions.length === 0 && (
+                                {isLoadingTableSlots && (
+                                    <p className="mt-1.5 text-xs text-gray-500">
+                                        {t('form.checkingAvailability')}
+                                    </p>
+                                )}
+                                {tableSlotsError && (
+                                    <p className="mt-1.5 text-xs text-red-700" role="alert">
+                                        {t('validation.capacityCheckFailed')}
+                                    </p>
+                                )}
+                                {!isLoadingTableSlots && reservationSlotOptions.length === 0 && (
                                     <p className="mt-1.5 text-xs text-amber-700">
                                         {t('form.noTableSlots', 'No reservation slots are available for this date. Configure slots or choose another date.')}
                                     </p>
@@ -1865,7 +1964,7 @@ const Reservations = () => {
                             <div className="pt-2 flex justify-center w-full">
                                 <button
                                     type="submit"
-                                    disabled={isLoading}
+                                    disabled={isLoading || isLoadingTableSlots || tableSlotsError}
                                     className="bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] min-w-[170px] py-2.5 rounded-xl text-white font-medium text-sm shadow-md hover:opacity-90 transition-opacity disabled:opacity-50"
                                 >
                                     {isLoading ? t('form.creating') : t('form.save')}

@@ -231,3 +231,15 @@ export const useSaveAvailability = (options = {}) => {
         ...options
     });
 };
+
+export const useGenerateCategorySlots = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (payload) => slotsService.generateCategorySlots(payload),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: RESERVATION_KEYS.SLOTS });
+            queryClient.invalidateQueries({ queryKey: ['generatedSlots'] });
+        },
+        ...options
+    });
+};

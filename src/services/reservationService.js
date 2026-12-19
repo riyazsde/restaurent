@@ -54,6 +54,20 @@ class ReservationService {
     }
   }
 
+  async getTableUserCount(tableId, date, slotsTime) {
+    try {
+      const response = await api.get(`/restaurant/reservations/table-user-count/${tableId}`, {
+        params: {
+          date,
+          slots_time: slotsTime
+        }
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   // Search/Filter reservations
   async searchReservations(params = {}) {
     try {

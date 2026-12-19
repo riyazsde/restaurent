@@ -25,7 +25,7 @@ export const getAvailableReservationSlotOptions = (
         selectedTableIds.some((tableId) => String(tableId) === String(slot.table_id))
         && isAvailableForDate(slot)
     ));
-    if (availableTableSlots.length > 0) return availableTableSlots;
+    if (selectedTableIds.length > 0) return availableTableSlots;
 
     return globalSlots.filter((slot) => (
         (slot.isPersisted || slot.isCustom || slot.isGenerated)

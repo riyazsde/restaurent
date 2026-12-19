@@ -14,6 +14,7 @@
     "showingFromDate": "Affichage des réservations à partir du {{date}}",
     "showingThroughDate": "Affichage des réservations jusqu'au {{date}}",
     "tabs": {
+        "availability": "Disponibilité",
         "slots": "Créneaux",
         "all": "Tous",
         "offline": "Réservations hors ligne",
@@ -67,6 +68,68 @@
         "slotDuration": "Durée du créneau (minutes)",
         "generateSlots": "Générer les créneaux"
     },
+    "availability": {
+        "title": "Disponibilité du restaurant",
+        "description": "Définissez le profil et les horaires du restaurant utilisés pour générer les disponibilités de réservation.",
+        "loading": "Chargement des informations du restaurant...",
+        "loadError": "Impossible de charger les informations du restaurant.",
+        "retry": "Réessayer",
+        "profileRequired": "Complétez le nom et les coordonnées du restaurant avant d'enregistrer les disponibilités.",
+        "fields": {
+            "storeName": "Nom du restaurant",
+            "address": "Adresse",
+            "email": "E-mail",
+            "phone": "Téléphone",
+            "currency": "Code devise",
+            "openingTime": "Heure d'ouverture",
+            "closingTime": "Heure de fermeture",
+            "slotDuration": "Durée du créneau de disponibilité (minutes)",
+            "categoryInterval": "Intervalle des créneaux par catégorie (minutes)",
+            "from": "De",
+            "to": "À"
+        },
+        "workingDays": "Jours ouvrés",
+        "days": {
+            "monday": "Lundi",
+            "tuesday": "Mardi",
+            "wednesday": "Mercredi",
+            "thursday": "Jeudi",
+            "friday": "Vendredi",
+            "saturday": "Samedi",
+            "sunday": "Dimanche"
+        },
+        "save": "Enregistrer les horaires",
+        "saving": "Enregistrement...",
+        "saveSuccess": "Disponibilité du restaurant enregistrée.",
+        "saveError": "Impossible d'enregistrer la disponibilité du restaurant.",
+        "requiredProfileFields": "Saisissez le nom, l'adresse, l'e-mail, le téléphone et la devise du restaurant.",
+        "selectWorkingDay": "Sélectionnez au moins un jour ouvré.",
+        "invalidHours": "Choisissez une heure de fermeture postérieure à l'heure d'ouverture.",
+        "invalidDuration": "Saisissez une durée de créneau entière et positive.",
+        "categoryTitle": "Générer des créneaux par catégorie",
+        "categoryDescription": "Générez éventuellement des créneaux manuels du matin, du déjeuner et du dîner.",
+        "periods": {
+            "morning": "Matin",
+            "lunch": "Déjeuner",
+            "dinner": "Dîner"
+        },
+        "generate": "Générer les créneaux par catégorie",
+        "generating": "Génération...",
+        "generateSuccess": "{{count}} créneaux par catégorie générés.",
+        "generateError": "Impossible de générer les créneaux par catégorie.",
+        "invalidCategorySlots": "Saisissez un intervalle positif et des plages horaires valides pour chaque période.",
+        "previewTitle": "Vérifier les disponibilités générées",
+        "previewDescription": "Consultez les créneaux disponibles des 10 prochains jours pour une table donnée.",
+        "selectTable": "Sélectionner une table",
+        "check": "Vérifier la disponibilité",
+        "checking": "Vérification...",
+        "checkError": "Impossible de charger la disponibilité de cette table.",
+        "noPreview": "Sélectionnez une table et vérifiez sa disponibilité pour afficher les créneaux générés.",
+        "noSlots": "Aucun créneau généré pour ce jour.",
+        "unknownTime": "Heure non fournie",
+        "available": "Disponible",
+        "unavailable": "Indisponible"
+    },
     "filter": {
         "title": "Filtrer",
         "sortByDay": "Trier par jour",
@@ -102,6 +165,7 @@
         "people": "Nombre de personnes*",
         "paymentStatus": "Statut",
         "noTableSlots": "Aucun créneau de réservation n'est disponible à cette date. Configurez des créneaux ou choisissez une autre date.",
+        "checkingAvailability": "Vérification de la disponibilité de la table...",
         "notes": "Notes",
         "seats": "Places",
         "save": "Enregistrer",
@@ -179,6 +243,9 @@
         "customerCreateSuccess": "Client créé avec succès !",
         "customerCreateError": "Échec de la création du client",
         "searchError": "Échec de la recherche des réservations",
-        "pastDateNotAllowed": "Les dates passées ne peuvent pas être sélectionnées pour les réservations"
+        "pastDateNotAllowed": "Les dates passées ne peuvent pas être sélectionnées pour les réservations",
+        "capacityCheckFailed": "Impossible de vérifier la capacité de la table. Actualisez les disponibilités et réessayez.",
+        "slotUnavailable": "Le créneau sélectionné n'est pas disponible pour toutes les tables choisies.",
+        "slotCapacityExceeded": "Il ne reste que {{remaining}} places sur ce créneau pour les tables sélectionnées."
     }
 }

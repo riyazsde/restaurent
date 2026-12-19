@@ -14,6 +14,7 @@
     "showingFromDate": "Showing Reservations from {{date}}",
     "showingThroughDate": "Showing Reservations through {{date}}",
     "tabs": {
+        "availability": "Availability",
         "slots": "Slots",
         "all": "All",
         "offline": "Offline Reservations",
@@ -67,6 +68,68 @@
         "slotDuration": "Slot Duration (minutes)",
         "generateSlots": "Generate Slots"
     },
+    "availability": {
+        "title": "Restaurant Availability",
+        "description": "Set your restaurant profile and working hours used to generate reservation availability.",
+        "loading": "Loading restaurant details...",
+        "loadError": "Unable to load restaurant details.",
+        "retry": "Retry",
+        "profileRequired": "Complete the restaurant name and contact details before saving availability.",
+        "fields": {
+            "storeName": "Restaurant name",
+            "address": "Address",
+            "email": "Email",
+            "phone": "Phone",
+            "currency": "Currency code",
+            "openingTime": "Opening time",
+            "closingTime": "Closing time",
+            "slotDuration": "Availability slot duration (minutes)",
+            "categoryInterval": "Category slot interval (minutes)",
+            "from": "From",
+            "to": "To"
+        },
+        "workingDays": "Working days",
+        "days": {
+            "monday": "Monday",
+            "tuesday": "Tuesday",
+            "wednesday": "Wednesday",
+            "thursday": "Thursday",
+            "friday": "Friday",
+            "saturday": "Saturday",
+            "sunday": "Sunday"
+        },
+        "save": "Save working hours",
+        "saving": "Saving...",
+        "saveSuccess": "Restaurant availability saved.",
+        "saveError": "Unable to save restaurant availability.",
+        "requiredProfileFields": "Enter the restaurant name, address, email, phone, and currency.",
+        "selectWorkingDay": "Select at least one working day.",
+        "invalidHours": "Choose a closing time later than the opening time.",
+        "invalidDuration": "Enter a positive whole-number slot duration.",
+        "categoryTitle": "Generate category-based slots",
+        "categoryDescription": "Optionally generate manual Morning, Lunch, and Dinner slots.",
+        "periods": {
+            "morning": "Morning",
+            "lunch": "Lunch",
+            "dinner": "Dinner"
+        },
+        "generate": "Generate category slots",
+        "generating": "Generating...",
+        "generateSuccess": "Generated {{count}} category slots.",
+        "generateError": "Unable to generate category slots.",
+        "invalidCategorySlots": "Enter a positive interval and valid time ranges for all periods.",
+        "previewTitle": "Check generated availability",
+        "previewDescription": "View the next 10 days of available slots for a specific table.",
+        "selectTable": "Select a table",
+        "check": "Check availability",
+        "checking": "Checking...",
+        "checkError": "Unable to load availability for this table.",
+        "noPreview": "Select a table and check availability to see generated slots.",
+        "noSlots": "No generated slots for this day.",
+        "unknownTime": "Time not provided",
+        "available": "Available",
+        "unavailable": "Unavailable"
+    },
     "filter": {
         "title": "Filter",
         "sortByDay": "Sort by day",
@@ -102,6 +165,7 @@
         "people": "People Count*",
         "paymentStatus": "Status",
         "noTableSlots": "No reservation slots are available for this date. Configure slots or choose another date.",
+        "checkingAvailability": "Checking table availability...",
         "notes": "Notes",
         "seats": "Seats",
         "save": "Save",
@@ -179,6 +243,9 @@
         "customerCreateSuccess": "Customer created successfully!",
         "customerCreateError": "Failed to create customer",
         "searchError": "Failed to search reservations",
-        "pastDateNotAllowed": "Past dates cannot be selected for reservations"
+        "pastDateNotAllowed": "Past dates cannot be selected for reservations",
+        "capacityCheckFailed": "Could not verify table capacity. Refresh availability and try again.",
+        "slotUnavailable": "The selected slot is not available for every selected table.",
+        "slotCapacityExceeded": "This slot has only {{remaining}} seats remaining across the selected tables."
     }
 }

@@ -35,7 +35,7 @@ describe('extractGeneratedReservationSlots', () => {
     });
 
     describe('getAvailableReservationSlotOptions', () => {
-        it('uses global available slots when the selected table has no generated slots', () => {
+        it('does not use global slots when selected-table availability is missing', () => {
             const globalSlot = {
                 slot_id: 'global-dinner',
                 slots_time: '7:00 PM - 8:30 PM',
@@ -48,7 +48,7 @@ describe('extractGeneratedReservationSlots', () => {
                 [globalSlot, { ...globalSlot, slot_id: 'full', isFull: true }],
                 ['602'],
                 '2026-12-19'
-            )).toEqual([globalSlot]);
+            )).toEqual([]);
         });
 
         it('prefers available table slots when present', () => {

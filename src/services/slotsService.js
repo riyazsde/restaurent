@@ -59,6 +59,16 @@ const slotsService = {
         }
     },
 
+    generateCategorySlots: async (slotsData) => {
+        try {
+            const response = await api.post('/restaurant/restaurant_slot/items/generate', slotsData);
+            return response.data;
+        } catch (error) {
+            console.error('Error generating category slots:', error);
+            throw error;
+        }
+    },
+
     // Delete a configured slot by ID
     deleteSlot: async (id) => {
         try {

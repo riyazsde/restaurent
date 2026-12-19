@@ -326,8 +326,10 @@ const RightPanelAll = ({
     const [createdOrderId, setCreatedOrderId] = useState(null);
     const createdOrderSignatureRef = useRef(null);
     const createdOrderPayloadRef = useRef(null);
+    const savedOrderRef = useRef(null);
     const generatedInvoicesRef = useRef(new Map());
-    const createOrderInFlightRef = useRef(false);
+    const createOrderPromiseRef = useRef(null);
+    const kitchenDispatchInFlightRef = useRef(false);
     const [orderTotal, setOrderTotal] = useState(0);
     const [createdOrderTotals, setCreatedOrderTotals] = useState(null);
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
@@ -357,7 +359,10 @@ const RightPanelAll = ({
         setCreatedOrderId(null);
         createdOrderSignatureRef.current = null;
         createdOrderPayloadRef.current = null;
+        savedOrderRef.current = null;
+        createOrderPromiseRef.current = null;
         generatedInvoicesRef.current.clear();
+        clearPosOrderRequest();
         setOrderTotal(0);
         setCreatedOrderTotals(null);
         setShowReceiptModal(false);
@@ -887,60 +892,78 @@ const RightPanelAll = ({
     const buildCurrentOrderRequest = () => preparePosOrderRequest(buildCurrentOrderPayload());
 
     const ensurePosOrderCreated = async () => {
-        if (createOrderInFlightRef.current) return false;
-        createOrderInFlightRef.current = true;
+        const orderRequest = buildCurrentOrderRequest();
+        const orderData = orderRequest.payload;
+        const orderSignature = orderRequest.signature;
+        const savedOrderId = savedOrderRef.current?.POS_Order_id
+            || savedOrderRef.current?.Order_id;
 
-        try {
-            if (taxMappingIssues.length > 0) {
-                toast.error(t('taxMappingError', {
-                    items: taxMappingIssues.join(', '),
-                    defaultValue: 'Tax configuration is missing or inactive for: {{items}}. Update item tax settings before creating the order.'
-                }));
-                return false;
+        if (savedOrderId && createdOrderSignatureRef.current === orderSignature) {
+            return savedOrderId;
+        }
+
+        const inFlightOrder = createOrderPromiseRef.current;
+        if (inFlightOrder) {
+            if (inFlightOrder.signature === orderSignature) {
+                return inFlightOrder.promise;
             }
+            await inFlightOrder.promise;
+            return ensurePosOrderCreated();
+        }
 
-            setIsCreatingOrder(true);
+        if (taxMappingIssues.length > 0) {
+            toast.error(t('taxMappingError', {
+                items: taxMappingIssues.join(', '),
+                defaultValue: 'Tax configuration is missing or inactive for: {{items}}. Update item tax settings before creating the order.'
+            }));
+            return false;
+        }
 
-            const orderRequest = buildCurrentOrderRequest();
-            const orderData = orderRequest.payload;
-            const orderSignature = orderRequest.signature;
-            if (createdOrderId && createdOrderSignatureRef.current === orderSignature) {
-                return createdOrderId;
-            }
-            if (createdOrderId) {
-                setCreatedOrderId(null);
-                setOrderTotal(0);
-                setCreatedOrderTotals(null);
-                createdOrderSignatureRef.current = null;
-                createdOrderPayloadRef.current = null;
-            }
+        setCreatedOrderId(null);
+        setOrderTotal(0);
+        setCreatedOrderTotals(null);
+        createdOrderSignatureRef.current = null;
+        createdOrderPayloadRef.current = null;
+        savedOrderRef.current = null;
+        setIsCreatingOrder(true);
 
-            const response = await createPosOrderMutation.mutateAsync(orderData);
+        const createPromise = (async () => {
+            try {
+                const response = await createPosOrderMutation.mutateAsync(orderData);
+                if (response?.success !== true) {
+                    toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });
+                    return false;
+                }
 
-            if (response.success === true) {
-                const posOrderId = response.data?.POS_Order_id || response.data?.Order_id;
+                const savedOrder = response.data;
+                const posOrderId = savedOrder?.POS_Order_id || savedOrder?.Order_id;
                 if (!posOrderId) {
                     throw new Error('The created order response did not include an order ID.');
                 }
-                const serverTotal = Number(response.data?.Total ?? response.data?.total);
+
+                const serverTotal = Number(savedOrder?.Total ?? savedOrder?.total);
+                savedOrderRef.current = savedOrder;
                 setCreatedOrderId(posOrderId);
                 createdOrderSignatureRef.current = orderSignature;
                 createdOrderPayloadRef.current = orderData;
                 setOrderTotal(Number.isFinite(serverTotal) ? serverTotal : 0);
                 setCreatedOrderTotals(null);
                 return posOrderId;
-            } else {
-                toast.error(getPosOrderErrorMessage(response, t), { autoClose: false });
+            } catch (error) {
+                console.error('Error creating order:', error);
+                toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
                 return false;
             }
-        } catch (error) {
-            console.error('Error creating order:', error);
-            toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
-            return false;
-        } finally {
-            createOrderInFlightRef.current = false;
+        })();
+
+        const trackedPromise = createPromise.finally(() => {
+            if (createOrderPromiseRef.current?.promise === trackedPromise) {
+                createOrderPromiseRef.current = null;
+            }
             setIsCreatingOrder(false);
-        }
+        });
+        createOrderPromiseRef.current = { signature: orderSignature, promise: trackedPromise };
+        return trackedPromise;
     };
 
     const validateOrderPrerequisites = ({
@@ -1145,6 +1168,7 @@ const RightPanelAll = ({
         setCreatedOrderId(null);
         createdOrderSignatureRef.current = null;
         createdOrderPayloadRef.current = null;
+        savedOrderRef.current = null;
         clearPosOrderRequest();
         setOrderTotal(0);
         setCreatedOrderTotals(null);
@@ -1191,6 +1215,8 @@ const RightPanelAll = ({
 
                 setCreatedOrderId(null);
                 createdOrderSignatureRef.current = null;
+                createdOrderPayloadRef.current = null;
+                savedOrderRef.current = null;
                 clearPosOrderRequest();
                 setOrderTotal(0);
                 setCreatedOrderTotals(null);
@@ -1242,54 +1268,37 @@ const RightPanelAll = ({
             return;
         }
 
-        if (createOrderInFlightRef.current) return;
-        createOrderInFlightRef.current = true;
+        if (kitchenDispatchInFlightRef.current) return;
+        kitchenDispatchInFlightRef.current = true;
 
         try {
             setLoading(true);
+            const orderId = await ensurePosOrderCreated();
+            if (!orderId) return;
 
-            const orderPayload = buildPosOrderPayload({
-                cartItems,
-                selectedCustomer: customer,
-                diningOption: dining,
-                selectedTable: table,
-                kitchenId: kitchen.Kitchen_id,
-                taxAmount: calculateTax(),
-                taxBreakdown,
-                slot: selectedSlot,
-                currency
+            const savedOrderItems = Array.isArray(savedOrderRef.current?.items)
+                && savedOrderRef.current.items.length > 0
+                ? savedOrderRef.current.items
+                : createdOrderPayloadRef.current?.items || [];
+            const kitchenResponse = await sendToKitchenMutation.mutateAsync({
+                id: orderId,
+                items: savedOrderItems.map(item => ({
+                    item_id: item.item_id,
+                    item_note: item.item_note || item.notes || ''
+                }))
             });
-            const orderRequest = preparePosOrderRequest(orderPayload);
-
-            const response = await createPosOrderMutation.mutateAsync(orderRequest.payload);
-
-            if (response?.success === true && (response.data?.POS_Order_id || response.data?.Order_id)) {
-                const orderId = response.data.POS_Order_id || response.data.Order_id;
-                const kitchenResponse = await sendToKitchenMutation.mutateAsync({
-                    id: orderId,
-                    items: orderPayload.items.map(item => ({
-                        item_id: item.item_id,
-                        item_note: item.notes || ''
-                    }))
-                });
-                if (kitchenResponse?.success === false) {
-                    toast.error(getPosOrderErrorMessage(kitchenResponse, t), { autoClose: false });
-                    return;
-                }
-                clearPosOrderRequest();
-                setShowSuccessModal(true);
-                setIsModalOpen(false);
-            } else {
-                toast.error(getPosOrderErrorMessage(
-                    response?.success === true ? { status: 0 } : response || {},
-                    t
-                ), { autoClose: false });
+            if (kitchenResponse?.success === false) {
+                toast.error(getPosOrderErrorMessage(kitchenResponse, t), { autoClose: false });
+                return;
             }
+
+            setShowSuccessModal(true);
+            setIsModalOpen(false);
         } catch (error) {
-            console.error('Error creating order:', error);
+            console.error('Error sending order to kitchen:', error);
             toast.error(getPosOrderErrorMessage(error, t), { autoClose: false });
         } finally {
-            createOrderInFlightRef.current = false;
+            kitchenDispatchInFlightRef.current = false;
             setLoading(false);
         }
     };
@@ -1976,6 +1985,13 @@ const RightPanelAll = ({
                                                     setSearchQuery('');
                                                     setSelectedSlot(null);
                                                     onDiningTypeSelect(null);
+                                                    setCreatedOrderId(null);
+                                                    createdOrderSignatureRef.current = null;
+                                                    createdOrderPayloadRef.current = null;
+                                                    savedOrderRef.current = null;
+                                                    clearPosOrderRequest();
+                                                    setOrderTotal(0);
+                                                    setCreatedOrderTotals(null);
                                                 }}
                                             >
                                                 Continue
