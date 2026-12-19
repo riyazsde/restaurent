@@ -54,6 +54,7 @@ import {
 } from '../../../utils/posSplitSettlement';
 import {
     getVerifiedOrderTotal,
+    getStripeOrderTotalCorrection,
     isValidStripeOrderTotal,
     normalizeSavedOrderTotal
 } from '../utils/posHelpers';
@@ -1258,6 +1259,49 @@ export default function PosCheckoutModal({
         setIsCreatingStripeLink(true);
         setStripeErrorMessage('');
         try {
+            if (getCurrencyFractionDigits(currency) === 0) {
+                const savedOrderResponse = await posService.getOrderById(orderId);
+                const savedOrderData = getResponseData(savedOrderResponse);
+                const savedOrder = savedOrderData?.order || savedOrderData;
+                const totalCorrection = getStripeOrderTotalCorrection(savedOrder, currency);
+
+                if (totalCorrection) {
+                    const updateResponse = await posService.updateOrder({
+                        id: orderId,
+                        ...totalCorrection
+                    });
+                    if (!updateResponse || updateResponse.success === false) {
+                        throw new Error(updateResponse?.message || t(
+                            'checkoutModal.stripeTotalNormalizationError',
+                            'Could not update the saved order total to a whole {{currency}} amount.',
+                            { currency }
+                        ));
+                    }
+
+                    const verifiedResponse = await posService.getOrderById(orderId);
+                    const verifiedData = getResponseData(verifiedResponse);
+                    const verifiedOrder = verifiedData?.order || verifiedData;
+                    const verifiedTotal = Number(
+                        verifiedOrder?.Total
+                        ?? verifiedOrder?.total
+                        ?? verifiedOrder?.Grand_Total
+                        ?? verifiedOrder?.grand_total
+                        ?? verifiedOrder?.total_amount
+                    );
+                    if (verifiedTotal !== totalCorrection.Total) {
+                        throw new Error(t(
+                            'checkoutModal.stripeTotalNormalizationError',
+                            'Could not update the saved order total to a whole {{currency}} amount.',
+                            { currency }
+                        ));
+                    }
+
+                    setSplitOrder(verifiedOrder);
+                    setSplitOrderTotal(verifiedTotal);
+                    setSplitOrderId(String(orderId));
+                }
+            }
+
             const response = await posService.createStripePaymentLink(orderId);
             const paymentUrl = getStripeCheckoutUrl(response);
             if (!paymentUrl) {

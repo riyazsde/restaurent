@@ -499,8 +499,37 @@ export const getVerifiedOrderTotal = (orderId, loadedOrderId, total) => {
 
 export const normalizeSavedOrderTotal = (total, currency) => {
     const amount = Number(total);
-    if (!Number.isFinite(amount) || getCurrencyFractionDigits(currency) === 0) return amount;
+    if (!Number.isFinite(amount)) return amount;
     return roundCurrencyAmount(amount, currency);
+};
+
+export const getStripeOrderTotalCorrection = (order, currency) => {
+    const savedTotal = Number(
+        order?.Total
+        ?? order?.total
+        ?? order?.Grand_Total
+        ?? order?.grand_total
+        ?? order?.total_amount
+    );
+    if (!Number.isFinite(savedTotal) || savedTotal <= 0) return null;
+
+    const normalizedTotal = normalizeSavedOrderTotal(savedTotal, currency);
+    if (normalizedTotal === savedTotal) return null;
+
+    const correction = {
+        Total: normalizedTotal,
+        Grand_Total: normalizedTotal,
+        total_amount: normalizedTotal
+    };
+    const subtotal = Number(order?.SubTotal ?? order?.subtotal);
+    const tax = Number(order?.Tax ?? order?.tax);
+    if (Number.isFinite(subtotal)) {
+        correction.SubTotal = normalizeSavedOrderTotal(subtotal, currency);
+    }
+    if (Number.isFinite(tax)) {
+        correction.Tax = normalizeSavedOrderTotal(tax, currency);
+    }
+    return correction;
 };
 
 export const isValidStripeOrderTotal = (total, currency) => {

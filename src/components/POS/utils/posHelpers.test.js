@@ -11,6 +11,7 @@ import {
     getPosTaxSetup,
     getPosTaxMappingIssues,
     getVerifiedOrderTotal,
+    getStripeOrderTotalCorrection,
     normalizeSavedOrderTotal,
     isValidStripeOrderTotal,
     shouldRequireDineInSlot,
@@ -45,14 +46,26 @@ describe('POS bill and checkout amounts', () => {
         expect(isValidStripeOrderTotal(0, 'XOF')).toBe(false);
     });
 
-    test('does not make a fractional saved XOF total valid by rounding it for display', () => {
+    test('normalizes fractional saved XOF totals to whole currency units', () => {
         const savedTotal = normalizeSavedOrderTotal(
-            getVerifiedOrderTotal(547, '547', 11560.5),
+            getVerifiedOrderTotal(555, '555', 9099.3),
             'XOF'
         );
 
-        expect(savedTotal).toBe(11560.5);
-        expect(isValidStripeOrderTotal(savedTotal, 'XOF')).toBe(false);
+        expect(savedTotal).toBe(9099);
+        expect(isValidStripeOrderTotal(savedTotal, 'XOF')).toBe(true);
+        expect(getStripeOrderTotalCorrection({
+            SubTotal: 8666,
+            Tax: 433.3,
+            Total: 9099.3
+        }, 'XOF')).toEqual({
+            SubTotal: 8666,
+            Tax: 433,
+            Total: 9099,
+            Grand_Total: 9099,
+            total_amount: 9099
+        });
+        expect(getStripeOrderTotalCorrection({ Total: 9099 }, 'XOF')).toBeNull();
     });
 
     test('normalizes saved totals to the currency precision when fractions are supported', () => {
