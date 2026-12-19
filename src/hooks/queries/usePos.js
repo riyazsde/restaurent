@@ -141,6 +141,8 @@ export const useCreatePosOrder = () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.KITCHEN_ORDERS] });
             // Invalidate orders list
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ORDERS] });
+            // Refresh generated slot availability after an order reserves a slot
+            queryClient.invalidateQueries({ queryKey: ['restaurant-slots'] });
         },
         onError: (error) => {
             console.error('Error creating POS order:', error);

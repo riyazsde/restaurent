@@ -9,10 +9,9 @@ import { MdKeyboardArrowDown } from 'react-icons/md';
 import { IoCheckmarkCircle } from 'react-icons/io5';
 import { FaClock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import api from '../../api/api';
 import { usePaymentOptions, useCreatePayment, useCreatePosOrder, useTaxSetup, useRestaurant } from '../../hooks/queries/usePos';
+import { useGeneratedSlots } from '../../hooks/queries/useSlots';
 import useAuthStore from '../../store/authStore';
 import { useCustomers, useCreateCustomer, useUpdateCustomer, useSearchCustomersMutation } from '../../hooks/queries/useCustomers';
 import { useTables } from '../../hooks/queries/useTables';
@@ -37,7 +36,9 @@ import {
     getPosOrderErrorMessage,
     getPosTaxSetup,
     getPosTaxMappingIssues,
-    shouldRequireDineInSlot
+    shouldRequireDineInSlot,
+    flattenAvailablePosSlots,
+    hasSamePosOrderExceptSlot
 } from './utils/posHelpers';
 import PosCheckoutModal from './modals/PosCheckoutModal';
 import invoiceService from '../../services/invoiceService';
@@ -47,20 +48,6 @@ import {
     buildGeneratedPosInvoicePreview,
     getDefaultDiningOption
 } from './utils/posBilling';
-
-/* ------------------------------------------------------------------ */
-/* Fetch configured restaurant slots for the selected table           */
-/* ------------------------------------------------------------------ */
-const useRestaurantSlots = () => {
-    return useQuery({
-        queryKey: ['restaurant-slot-items'],
-        queryFn: async () => {
-            const response = await api.get('/restaurant/restaurant_slot/items');
-            return response.data;
-        },
-        staleTime: 60 * 1000,
-    });
-};
 
 /* ------------------------------------------------------------------ */
 /* Inline component: SlotPicker                                       */
@@ -113,7 +100,7 @@ const SlotChip = ({ slot, selected, onSelect }) => {
         <button
             type="button"
             onClick={() => onSelect(slot)}
-            title={slot.time}
+            title={slot.slots_time}
             className={[
                 'px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-all',
                 selected
@@ -121,13 +108,14 @@ const SlotChip = ({ slot, selected, onSelect }) => {
                     : 'bg-white text-gray-800 border-purple-200 hover:border-purple-500 hover:bg-purple-50',
             ].join(' ')}
         >
-            {slot.time}
+            {slot.slots_time}
         </button>
     );
 };
 
 const SlotPicker = ({
-    response,
+    availableSlots = [],
+    hasConfiguredSlots,
     loading,
     error,
     tableId,
@@ -136,14 +124,19 @@ const SlotPicker = ({
 }) => {
     const { t } = useTranslation(['pos', 'common']);
 
-    const slotsByType = useMemo(() => {
-        const slots = Array.isArray(response?.data) ? response.data : [];
-        return slots.reduce((groups, slot) => {
-            const type = String(slot.slot_type || '').toLowerCase();
-            if (groups[type]) groups[type].push(slot);
-            return groups;
-        }, { morning: [], lunch: [], dinner: [] });
-    }, [response]);
+    const slotsByDate = useMemo(() => {
+        const groupedSlots = new Map();
+        availableSlots.forEach((slot) => {
+            const dateGroup = groupedSlots.get(slot.date) || {
+                date: slot.date,
+                day: slot.day,
+                slots: [],
+            };
+            dateGroup.slots.push(slot);
+            groupedSlots.set(slot.date, dateGroup);
+        });
+        return Array.from(groupedSlots.values());
+    }, [availableSlots]);
 
     if (!tableId) {
         return (
@@ -166,7 +159,14 @@ const SlotPicker = ({
             </div>
         );
     }
-    if (Object.values(slotsByType).every((slots) => slots.length === 0)) {
+    if (availableSlots.length === 0) {
+        if (hasConfiguredSlots) {
+            return (
+                <div className="mb-3 text-[11px] text-gray-500 px-2 py-2 bg-gray-50 rounded-lg">
+                    {t('noSlots', 'No slots available for this table')}
+                </div>
+            );
+        }
         return (
             <div className="mb-3 text-[11px] text-gray-600 px-2 py-2 bg-gray-50 rounded-lg">
                 <p>{t('noSlotsConfigured', 'No time slots are configured for this restaurant. You can still send this dine-in order without a slot.')}</p>
@@ -192,38 +192,53 @@ const SlotPicker = ({
             </div>
 
             <div className="px-2 py-2 space-y-2 max-h-[220px] overflow-y-auto hide-scrollbar">
-                    {['morning', 'lunch', 'dinner'].map((type) => {
-                        const list = slotsByType[type];
-                        if (list.length === 0) return null;
-                        return (
-                            <div key={type}>
-                                <div className="flex items-center gap-1.5 mb-1.5">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
-                                        {t(`slotTypes.${type}`, SLOT_TYPE_LABELS[type])}
-                                    </span>
-                                    <span className="text-[9px] text-gray-400">
-                                        ({list.length})
-                                    </span>
+                {slotsByDate.map((dateGroup) => (
+                    <div key={dateGroup.date}>
+                        <div className="mb-1.5 text-[10px] font-semibold text-gray-600">
+                            {dateGroup.day || dateGroup.date}
+                            {dateGroup.day && dateGroup.date ? ` · ${dateGroup.date}` : ''}
+                        </div>
+                        {[...new Set(dateGroup.slots.map((slot) => (
+                            String(slot.slot_type || 'other').toLowerCase()
+                        )))].map((type) => {
+                            const list = dateGroup.slots.filter(
+                                (slot) => String(slot.slot_type || 'other').toLowerCase() === type
+                            );
+                            if (list.length === 0) return null;
+                            return (
+                                <div key={type} className="mb-2">
+                                    <div className="flex items-center gap-1.5 mb-1.5">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
+                                            {t(`slotTypes.${type}`, SLOT_TYPE_LABELS[type] || type)}
+                                        </span>
+                                        <span className="text-[9px] text-gray-400">
+                                            ({list.length})
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {list.map((slot) => (
+                                            <SlotChip
+                                                key={`${slot.date}-${slot.slots_time}`}
+                                                slot={slot}
+                                                selected={
+                                                    selectedSlot?.date === slot.date
+                                                    && (selectedSlot?.slots_time || selectedSlot?.time) === slot.slots_time
+                                                }
+                                                onSelect={onSelectSlot}
+                                            />
+                                        ))}
+                                    </div>
                                 </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {list.map((slot) => (
-                                        <SlotChip
-                                            key={slot._id}
-                                            slot={slot}
-                                            selected={selectedSlot?._id === slot._id}
-                                            onSelect={onSelectSlot}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                            );
+                        })}
+                    </div>
+                ))}
+            </div>
 
             {selectedSlot && (
                 <div className="px-3 py-1.5 bg-purple-50 border-t border-purple-100 flex items-center justify-between">
                     <span className="text-[10px] text-purple-700 font-medium">
-                        ✓ {t(`slotTypes.${selectedSlot.slot_type}`, selectedSlot.slot_type)} · {selectedSlot.time}
+                        ✓ {selectedSlot.day || selectedSlot.date}, {selectedSlot.date} · {selectedSlot.slots_time}
                     </span>
                     <button
                         type="button"
@@ -472,7 +487,34 @@ const RightPanelAll = ({
         data: slotsResponse,
         isLoading: slotsLoading,
         isError: slotsError,
-    } = useRestaurantSlots();
+    } = useGeneratedSlots(activeTableId, { includeFull: true });
+    const availableSlotOptions = useMemo(
+        () => flattenAvailablePosSlots(slotsResponse),
+        [slotsResponse]
+    );
+    const hasConfiguredSlots = useMemo(() => {
+        const generatedDays = slotsResponse?.data?.generated_slots || slotsResponse?.generated_slots;
+        return Array.isArray(generatedDays) && generatedDays.some((day) => (
+            Array.isArray(day?.slots) && day.slots.length > 0
+        ));
+    }, [slotsResponse]);
+
+    useEffect(() => {
+        if (!selectedSlot || !activeTableId || slotsLoading || slotsError) return;
+
+        const selectedTime = selectedSlot.slots_time || selectedSlot.time;
+        const isStillAvailable = availableSlotOptions.some((slot) => (
+            slot.date === selectedSlot.date && slot.slots_time === selectedTime
+        ));
+        if (!isStillAvailable) setSelectedSlot(null);
+    }, [
+        activeTableId,
+        availableSlotOptions,
+        selectedSlot,
+        setSelectedSlot,
+        slotsError,
+        slotsLoading
+    ]);
 
     /* ---------------------------------------------------- */
 
@@ -898,8 +940,20 @@ const RightPanelAll = ({
         const orderSignature = orderRequest.signature;
         const savedOrderId = savedOrderRef.current?.POS_Order_id
             || savedOrderRef.current?.Order_id;
+        const matchesOrderAfterReservedSlotCleared = Boolean(
+            savedOrderId
+            && !selectedSlot
+            && createdOrderPayloadRef.current?.Restaurant_slot_id
+            && hasSamePosOrderExceptSlot(orderData, createdOrderPayloadRef.current)
+        );
 
-        if (savedOrderId && createdOrderSignatureRef.current === orderSignature) {
+        if (
+            savedOrderId
+            && (
+                createdOrderSignatureRef.current === orderSignature
+                || matchesOrderAfterReservedSlotCleared
+            )
+        ) {
             return savedOrderId;
         }
 
@@ -949,6 +1003,7 @@ const RightPanelAll = ({
                 createdOrderPayloadRef.current = orderData;
                 setOrderTotal(Number.isFinite(serverTotal) ? serverTotal : 0);
                 setCreatedOrderTotals(null);
+                setSelectedSlot(null);
                 return posOrderId;
             } catch (error) {
                 console.error('Error creating order:', error);
@@ -996,7 +1051,7 @@ const RightPanelAll = ({
             table &&
             !selectedSlot &&
             shouldRequireDineInSlot({
-                slots: slotsResponse?.data,
+                slots: availableSlotOptions,
                 loading: slotsLoading,
                 error: slotsError
             })
@@ -1610,7 +1665,8 @@ const RightPanelAll = ({
                                 </div>
 
                                 <SlotPicker
-                                    response={slotsResponse}
+                                    availableSlots={availableSlotOptions}
+                                    hasConfiguredSlots={hasConfiguredSlots}
                                     loading={slotsLoading}
                                     error={slotsError}
                                     tableId={activeTableId}

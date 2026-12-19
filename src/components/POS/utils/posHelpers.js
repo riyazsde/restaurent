@@ -7,6 +7,38 @@ export const shouldRequireDineInSlot = ({ slots, loading, error }) => (
     loading || error || (Array.isArray(slots) && slots.length > 0)
 );
 
+export const flattenAvailablePosSlots = (response) => {
+    const generatedDays = response?.data?.generated_slots || response?.generated_slots;
+    if (!Array.isArray(generatedDays)) return [];
+
+    return generatedDays.flatMap((day) => (
+        (Array.isArray(day?.slots) ? day.slots : [])
+            .filter((slot) => slot.available === true)
+            .map((slot) => {
+                const slotsTime = slot.slots_time
+                    || slot.time
+                    || [slot.from, slot.to].filter(Boolean).join(' - ');
+                return {
+                    ...slot,
+                    date: day.date,
+                    day: day.day,
+                    time: slotsTime,
+                    slots_time: slotsTime,
+                };
+            })
+    ));
+};
+
+export const hasSamePosOrderExceptSlot = (currentOrder, savedOrder) => {
+    const omitSlotFields = (payload) => Object.fromEntries(
+        Object.entries(payload || {}).filter(([key]) => (
+            !['Restaurant_slot_id', 'Slot_Type', 'Slot_Time', 'client_order_id'].includes(key)
+        ))
+    );
+
+    return JSON.stringify(omitSlotFields(currentOrder)) === JSON.stringify(omitSlotFields(savedOrder));
+};
+
 /**
  * Resolves full image URL with backend fallback
  */

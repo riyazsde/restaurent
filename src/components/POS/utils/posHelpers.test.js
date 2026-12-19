@@ -15,10 +15,60 @@ import {
     normalizeSavedOrderTotal,
     isValidStripeOrderTotal,
     shouldRequireDineInSlot,
+    flattenAvailablePosSlots,
+    hasSamePosOrderExceptSlot,
     getVariantOptionId,
     getVariantName,
     getVariantSurcharge
 } from './posHelpers';
+
+describe('POS generated slot availability', () => {
+    test('flattens generated days and only returns available slots', () => {
+        expect(flattenAvailablePosSlots({
+            data: {
+                generated_slots: [{
+                    date: '2026-12-25',
+                    day: 'Friday',
+                    slots: [
+                        { _id: 'open', slot_type: 'lunch', slots_time: '12:00 - 13:00', available: true },
+                        { _id: 'booked', slot_type: 'lunch', slots_time: '13:00 - 14:00', available: false }
+                    ]
+                }]
+            }
+        })).toEqual([{
+            _id: 'open',
+            slot_type: 'lunch',
+            slots_time: '12:00 - 13:00',
+            available: true,
+            date: '2026-12-25',
+            day: 'Friday',
+            time: '12:00 - 13:00'
+        }]);
+    });
+
+    test('does not expose generated slots when the API response shape is invalid', () => {
+        expect(flattenAvailablePosSlots({ data: { generated_slots: null } })).toEqual([]);
+    });
+
+    test('recognizes the saved order after its now-booked slot is cleared from selection', () => {
+        expect(hasSamePosOrderExceptSlot(
+            { items: [{ item_id: 7 }], Table_id: 2, client_order_id: 'retry' },
+            {
+                items: [{ item_id: 7 }],
+                Table_id: 2,
+                Restaurant_slot_id: 'slot-1',
+                Slot_Type: 'lunch',
+                Slot_Time: '12:00 - 13:00',
+                client_order_id: 'original'
+            }
+        )).toBe(true);
+
+        expect(hasSamePosOrderExceptSlot(
+            { items: [{ item_id: 8 }], Table_id: 2 },
+            { items: [{ item_id: 7 }], Table_id: 2, Restaurant_slot_id: 'slot-1' }
+        )).toBe(false);
+    });
+});
 
 describe('POS dine-in slot requirements', () => {
     test('allows dine-in orders when no slots are configured', () => {
