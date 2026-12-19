@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdKeyboardArrowDown } from 'react-icons/md';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
     filterPosTableGroups,
     getPosTableGroups,
@@ -110,7 +111,19 @@ const PosTablePicker = ({ tables, floors, value, onChange, onOpenChange }) => {
                             </div>
                         )) : (
                             <div className="px-3 py-3 text-sm text-gray-500">
-                                {t('noTablesFound', 'No tables match your search')}
+                                {groups.length > 0 ? (
+                                    t('noTablesFound', 'No tables match your search')
+                                ) : (
+                                    <>
+                                        <p>{t('noAvailableTables', 'No available tables to select.')}</p>
+                                        <Link
+                                            to="/dashboard/floorplan"
+                                            className="inline-block mt-1 text-purple-700 underline hover:text-purple-900"
+                                        >
+                                            {t('openFloorPlan', 'Open Floor Plan')}
+                                        </Link>
+                                    </>
+                                )}
                             </div>
                         )}
                     </div>

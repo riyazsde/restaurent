@@ -166,6 +166,31 @@ export const getPosTableGroups = (tables, floors, t) => {
     })).sort((left, right) => left.floorName.localeCompare(right.floorName));
 };
 
+export const getPosTablesForOrder = (tables = []) => {
+    if (!Array.isArray(tables)) return [];
+
+    const availableTables = tables.filter((table) => {
+        const details = table?.table_id && typeof table.table_id === 'object'
+            ? table.table_id
+            : table;
+        const status =
+            details?.table_status ??
+            details?.['Table-Booking-Status_id']?.Name ??
+            details?.['Table-Booking-Status_id'] ??
+            details?.status;
+        const normalizedStatus = String(status ?? '').trim().toLowerCase();
+
+        return (
+            normalizedStatus === '' ||
+            normalizedStatus === '1' ||
+            normalizedStatus === 'empty' ||
+            normalizedStatus === 'available'
+        );
+    });
+
+    return availableTables.length > 0 ? availableTables : tables;
+};
+
 export const filterPosTableGroups = (groups, searchTerm) => {
     const term = String(searchTerm || '').trim().toLocaleLowerCase();
     if (!term) return groups;

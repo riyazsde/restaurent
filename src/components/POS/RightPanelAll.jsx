@@ -48,6 +48,7 @@ import {
     buildGeneratedPosInvoicePreview,
     getDefaultDiningOption
 } from './utils/posBilling';
+import { getLatestDateOfBirth, isAtLeastAge } from '../../utils/customerPayload';
 
 /* ------------------------------------------------------------------ */
 /* Inline component: SlotPicker                                       */
@@ -155,7 +156,15 @@ const SlotPicker = ({
     if (error) {
         return (
             <div className="mb-3 text-[11px] text-red-600 px-2 py-2 bg-red-50 rounded-lg">
-                {t('slotsError', 'Unable to load slots. Please try again.')}
+                <p>{t('slotsError', 'Unable to load slots. Please try again.')}</p>
+                {!hasConfiguredSlots && (
+                    <Link
+                        to="/dashboard/reservations"
+                        className="inline-block mt-1 text-purple-700 underline hover:text-purple-900"
+                    >
+                        {t('createSlotsLink', 'Click here to create slots')}
+                    </Link>
+                )}
             </div>
         );
     }
@@ -565,6 +574,11 @@ const RightPanelAll = ({
 
         if (!editingCustomer && !newCustomerForm.DOB?.trim()) {
             toast.error(t('customer:validation.dobRequired'));
+            return;
+        }
+
+        if (!editingCustomer && !isAtLeastAge(newCustomerForm.DOB, 18)) {
+            toast.error(t('customer:validation.minimumAge', 'Customer must be at least 18 years old'));
             return;
         }
 
@@ -2381,8 +2395,14 @@ const RightPanelAll = ({
                                         required={!editingCustomer}
                                         value={newCustomerForm.DOB}
                                         onChange={(e) => setNewCustomerForm(prev => ({ ...prev, DOB: e.target.value }))}
+                                        max={!editingCustomer ? getLatestDateOfBirth(18) : undefined}
                                         className="bg-gradient-light w-full border border-[#B388FF] focus:border-[#7C3AED] focus:outline-none rounded-xl px-3 py-2.5 text-sm text-gray-700 transition-colors"
                                     />
+                                    {!editingCustomer && (
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            {t('customer:form.minimumAge', 'Customer must be at least 18 years old')}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div>

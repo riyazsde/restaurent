@@ -23,6 +23,7 @@
         "dob": "Date of Birth",
         "dobRequired": "Date of Birth*",
         "dobOptional": "Date of Birth (optional)",
+        "minimumAge": "Customer must be at least 18 years old",
         "customerType": "Customer Type*",
         "address": "Address",
         "notes": "Notes",
@@ -67,6 +68,7 @@
     "validation": {
         "requiredFields": "Please fill in all required fields",
         "dobRequired": "Date of Birth is required",
+        "minimumAge": "Customer must be at least 18 years old",
         "invalidPhone": "Phone must be between 10 and 15 characters",
         "phoneRequired": "Phone number is required",
         "createSuccess": "Customer created successfully",

@@ -1,4 +1,9 @@
-import { filterPosTableGroups, getPosTableGroups, getPosTableFloorId } from './tablePickerUtils';
+import {
+    filterPosTableGroups,
+    getPosTableGroups,
+    getPosTableFloorId,
+    getPosTablesForOrder
+} from './tablePickerUtils';
 
 const translate = (key, values = {}) => {
     if (key === 'tableSeats') return `${values.count} seats`;
@@ -8,6 +13,19 @@ const translate = (key, values = {}) => {
 };
 
 describe('POS table picker options', () => {
+    it('prefers available tables but falls back to existing tables when none are marked available', () => {
+        const occupiedTable = {
+            table_id: { Table_id: 7, 'Table-name': 'Table 7', status: 'Occupied' }
+        };
+        const availableTable = {
+            table_id: { Table_id: 8, 'Table-name': 'Table 8', status: 'Available' }
+        };
+
+        expect(getPosTablesForOrder([occupiedTable])).toEqual([occupiedTable]);
+        expect(getPosTablesForOrder([occupiedTable, availableTable])).toEqual([availableTable]);
+        expect(getPosTablesForOrder([])).toEqual([]);
+    });
+
     it('resolves a mapped table floor ID', () => {
         expect(getPosTableFloorId({
             table_id: { Table_id: 7 },

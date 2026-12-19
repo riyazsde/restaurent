@@ -23,6 +23,7 @@
         "dob": "Date de naissance",
         "dobRequired": "Date de naissance*",
         "dobOptional": "Date de naissance (facultative)",
+        "minimumAge": "Le client doit avoir au moins 18 ans",
         "customerType": "Type de client*",
         "address": "Adresse",
         "notes": "Notes",
@@ -67,6 +68,7 @@
     "validation": {
         "requiredFields": "Veuillez remplir tous les champs obligatoires",
         "dobRequired": "La date de naissance est obligatoire",
+        "minimumAge": "Le client doit avoir au moins 18 ans",
         "invalidPhone": "Le numéro de téléphone doit comporter entre 10 et 15 caractères",
         "phoneRequired": "Le numéro de téléphone est obligatoire",
         "createSuccess": "Client créé avec succès",

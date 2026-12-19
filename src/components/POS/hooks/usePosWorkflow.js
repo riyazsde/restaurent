@@ -33,6 +33,7 @@ import {
     getPosTaxSetup,
     getPosTaxMappingIssues
 } from '../utils/posHelpers';
+import { getPosTablesForOrder } from '../utils/tablePickerUtils';
 import {
     clearPosDraft,
     clearPosOrderRequest,
@@ -217,27 +218,7 @@ export const usePosWorkflow = () => {
                 floor_id: table.Floor ?? table.floor ?? table.Floor_id ?? table.floor_id
             }));
 
-        return sourceMappings.filter((item) => {
-            const tableDetails =
-                item?.table_id && typeof item.table_id === 'object'
-                    ? item.table_id
-                    : item;
-            if (!tableDetails) return false;
-
-            const status =
-                tableDetails?.table_status ??
-                tableDetails?.['Table-Booking-Status_id']?.Name ??
-                tableDetails?.['Table-Booking-Status_id'] ??
-                tableDetails?.status;
-            const normalizedStatus = String(status ?? '').trim().toLowerCase();
-            const isAvailable =
-                normalizedStatus === '' ||
-                normalizedStatus === '1' ||
-                normalizedStatus === 'empty' ||
-                normalizedStatus === 'available';
-
-            return isAvailable;
-        });
+        return getPosTablesForOrder(sourceMappings);
     }, [rawTables, rawStoreTables]);
 
     // Formatted categories list (derived from both category API and active menu items)
