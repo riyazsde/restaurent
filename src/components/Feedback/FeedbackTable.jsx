@@ -93,13 +93,8 @@ const FeedbackTable = () => {
         to: filters.to
     });
 
-    // Mock data fallback if API fails
-    const mockFeedbacks = [
-        { feedback_id: 1, CreateAt: '2025-03-26T00:00:00', order_id: { client_mobile_no: '+27 72-123-4567', Quick_Order_id: 2029 }, feedback_Type_id: { feedback_type: 'Good' }, feedback: 'Could improve servings speed...' },
-    ];
-
     // Extract feedbacks and pagination from API response
-    let feedbacks = mockFeedbacks;
+    let feedbacks = [];
     let pagination = null;
 
     if (response?.data?.feedbacks) {

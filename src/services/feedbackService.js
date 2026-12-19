@@ -37,7 +37,7 @@ class FeedbackService {
       if (params.from) queryParams.from = params.from;
       if (params.to) queryParams.to = params.to;
 
-      const response = await api.get('/master/feedback/getall', {
+      const response = await api.get('/master/feedback/getbyauth', {
         params: queryParams
       });
       return response.data;

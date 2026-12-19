@@ -33,8 +33,11 @@ export const usePaymentGateways = (options = {}) => {
     queryFn: async () => {
         const response = await gatewayPaymentsApi.list();
         const body = response?.data?.data ?? response?.data ?? {};
+        const configs = Array.isArray(body)
+            ? body
+            : [body?.configs, body?.gateways, body?.items].find(Array.isArray) || [];
         return {
-            configs: Array.isArray(body?.configs) ? body.configs : [],
+            configs,
             providers: Array.isArray(body?.providers) ? body.providers : []
         };
     },

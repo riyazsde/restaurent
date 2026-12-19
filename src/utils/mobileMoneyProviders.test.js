@@ -65,6 +65,15 @@ describe('mobile money provider configuration', () => {
                 data: { authenticated: true, enabled: false }
             }
         })).toBe(true);
+        expect(isMobileMoneyCheckVerified({
+            data: {
+                success: false,
+                data: { authenticated: true }
+            }
+        })).toBe(false);
+        expect(isMobileMoneyCheckVerified({
+            data: { data: { authenticated: true } }
+        })).toBe(false);
         expect(isMobileMoneyGatewayEnabledResponse({
             data: {
                 success: true,

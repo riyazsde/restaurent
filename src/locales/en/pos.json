@@ -205,7 +205,7 @@
     },
     "orderRequired": "Order ID is missing",
     "invalidStripeAmount": "The order total must be a positive amount",
-    "invalidStripeWholeAmount": "The order total must be a positive whole {{currency}} amount.",
+    "invalidStripeWholeAmount": "The saved order total must be a positive whole {{currency}} amount. Correct or recreate the order before trying again.",
     "stripeCheckoutError": "Unable to start Stripe Checkout",
     "stripeMinimumAmount": "Stripe cannot process this order because its total is below the minimum charge. Use cash or mobile money, or correct item prices if the total is wrong.",
     "stripeError": "Failed to start Stripe Checkout",

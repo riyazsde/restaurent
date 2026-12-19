@@ -497,6 +497,12 @@ export const getVerifiedOrderTotal = (orderId, loadedOrderId, total) => {
     return Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : null;
 };
 
+export const normalizeSavedOrderTotal = (total, currency) => {
+    const amount = Number(total);
+    if (!Number.isFinite(amount) || getCurrencyFractionDigits(currency) === 0) return amount;
+    return roundCurrencyAmount(amount, currency);
+};
+
 export const isValidStripeOrderTotal = (total, currency) => {
     const amount = Number(total);
     if (!Number.isFinite(amount) || amount <= 0) return false;

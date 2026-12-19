@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import employeeService from '../../services/employeeService';
 
 export const EMPLOYEE_KEYS = {
+    AUTHENTICATED_USER: ['authenticatedUser'],
     STATISTICS: ['employeeStatistics'],
     ROLES: ['employeeRoles'],
     CATEGORIES: ['employeeCategories'],
@@ -9,6 +10,19 @@ export const EMPLOYEE_KEYS = {
     DETAILS: (id) => ['employeeDetails', id],
     PERFORMANCE: (id) => ['employeePerformance', id],
     RESPONSIBILITIES: ['employeeResponsibilities'],
+};
+
+export const useAuthenticatedUser = (options = {}) => {
+    return useQuery({
+        queryKey: EMPLOYEE_KEYS.AUTHENTICATED_USER,
+        queryFn: async () => {
+            const response = await employeeService.getUserByAuth();
+            const data = response?.data?.data ?? response?.data ?? response;
+            return data?.user ?? data;
+        },
+        retry: false,
+        ...options
+    });
 };
 
 const normalizeEmployeeCategories = (response) => {

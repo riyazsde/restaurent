@@ -70,15 +70,13 @@ export const getMobileMoneyGatewayKey = ({
 ].join('/');
 
 export const isMobileMoneyCheckVerified = (response) => {
-    const body = response?.data?.data ?? response?.data ?? response;
-    const success = body?.success === true
-        || (body?.success === undefined && response?.data?.success !== false);
-    return success === true && body?.authenticated === true;
+    const body = response?.data ?? response;
+    const data = body?.data ?? body;
+    return body?.success === true && data?.authenticated === true;
 };
 
 export const isMobileMoneyGatewayEnabledResponse = (response) => {
-    const body = response?.data?.data ?? response?.data ?? response;
-    const success = body?.success === true
-        || (body?.success === undefined && response?.data?.success !== false);
-    return success === true && body?.enabled === true;
+    const body = response?.data ?? response;
+    const data = body?.data ?? body;
+    return body?.success === true && data?.enabled === true;
 };

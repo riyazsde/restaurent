@@ -205,7 +205,7 @@
     },
     "orderRequired": "Identifiant de commande manquant",
     "invalidStripeAmount": "Le total de la commande doit être un montant positif",
-    "invalidStripeWholeAmount": "Le total de la commande doit être un montant entier positif en {{currency}}.",
+    "invalidStripeWholeAmount": "Le total enregistré doit être un montant entier positif en {{currency}}. Corrigez ou recréez la commande avant de réessayer.",
     "stripeCheckoutError": "Impossible de démarrer Stripe Checkout",
     "stripeMinimumAmount": "Stripe ne peut pas traiter cette commande car son total est inférieur au montant minimum. Utilisez les espèces ou Mobile Money, ou corrigez les prix des articles si le total est incorrect.",
     "stripeError": "Échec du démarrage de Stripe Checkout",

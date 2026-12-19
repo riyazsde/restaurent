@@ -11,6 +11,7 @@ import {
     getPosTaxSetup,
     getPosTaxMappingIssues,
     getVerifiedOrderTotal,
+    normalizeSavedOrderTotal,
     isValidStripeOrderTotal,
     shouldRequireDineInSlot,
     getVariantOptionId,
@@ -42,6 +43,20 @@ describe('POS bill and checkout amounts', () => {
         expect(isValidStripeOrderTotal(7277.5, 'XOF')).toBe(false);
         expect(isValidStripeOrderTotal(7277.5, 'USD')).toBe(true);
         expect(isValidStripeOrderTotal(0, 'XOF')).toBe(false);
+    });
+
+    test('does not make a fractional saved XOF total valid by rounding it for display', () => {
+        const savedTotal = normalizeSavedOrderTotal(
+            getVerifiedOrderTotal(547, '547', 11560.5),
+            'XOF'
+        );
+
+        expect(savedTotal).toBe(11560.5);
+        expect(isValidStripeOrderTotal(savedTotal, 'XOF')).toBe(false);
+    });
+
+    test('normalizes saved totals to the currency precision when fractions are supported', () => {
+        expect(normalizeSavedOrderTotal(11560.567, 'USD')).toBe(11560.57);
     });
 
     test('resolves variant and add-on names from either root or populated relation fields', () => {

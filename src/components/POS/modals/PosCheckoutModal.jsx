@@ -52,7 +52,11 @@ import {
     isSplitSettlementPaid,
     validateSplitSettlement
 } from '../../../utils/posSplitSettlement';
-import { getVerifiedOrderTotal, isValidStripeOrderTotal } from '../utils/posHelpers';
+import {
+    getVerifiedOrderTotal,
+    isValidStripeOrderTotal,
+    normalizeSavedOrderTotal
+} from '../utils/posHelpers';
 
 const getResponseData = (response) => response?.data?.data ?? response?.data ?? response;
 const normalizeGatewayProvider = (provider) => {
@@ -742,7 +746,7 @@ export default function PosCheckoutModal({
     const normalizedOrderTotal = roundCurrencyAmount(rawOrderTotal, currency);
     const invalidWholeStripeTotal = activeSavedOrderTotal !== null
         && getCurrencyFractionDigits(currency) === 0
-        && !isValidStripeOrderTotal(normalizedOrderTotal, currency);
+        && !isValidStripeOrderTotal(activeSavedOrderTotal, currency);
     const requireVerifiedOrderTotal = () => {
         if (activeSavedOrderTotal !== null) return true;
         toast.error(t(
@@ -809,7 +813,7 @@ export default function PosCheckoutModal({
             const orderData = getResponseData(orderResponse);
             const savedOrder = orderData?.order || orderData;
             const rawTotal = Number(savedOrder?.Total ?? savedOrder?.total);
-            const total = roundCurrencyAmount(rawTotal, currency);
+            const total = normalizeSavedOrderTotal(rawTotal, currency);
             if (!Number.isFinite(total) || total <= 0) {
                 throw new Error(t(
                     'checkoutModal.splitOrderTotalUnavailable',
@@ -904,7 +908,9 @@ export default function PosCheckoutModal({
         : selectedTab === 'cash' && cashMode === 'split'
             ? activeSavedOrderTotal
             : normalizedOrderTotal;
-    const amountDueDisplay = displayedOrderTotal === null
+    const amountDueDisplay = invalidWholeStripeTotal
+        ? `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(activeSavedOrderTotal)} ${currency}`
+        : displayedOrderTotal === null
         ? isLoadingSplitOrder
             ? t('checkoutModal.verifyingSavedOrderTotal', 'Verifying saved order total...')
             : t('checkoutModal.orderTotalUnavailable', 'Unavailable')
@@ -1229,7 +1235,10 @@ export default function PosCheckoutModal({
             return;
         }
         if (!requireVerifiedOrderTotal()) return;
-        if (!isValidStripeOrderTotal(normalizedOrderTotal, currency)) {
+        const stripeValidationTotal = getCurrencyFractionDigits(currency) === 0
+            ? activeSavedOrderTotal
+            : normalizedOrderTotal;
+        if (!isValidStripeOrderTotal(stripeValidationTotal, currency)) {
             const message = getCurrencyFractionDigits(currency) === 0
                 ? t(
                     'checkoutModal.invalidStripeWholeAmount',

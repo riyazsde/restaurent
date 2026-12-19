@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
@@ -32,7 +32,7 @@ function AuthQueryCacheBoundary({ children }) {
   const identity = getAccountIdentity(user, token);
   const previousIdentity = useRef(identity);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousIdentity.current !== identity) {
       queryClient.clear();
       previousIdentity.current = identity;

@@ -31,6 +31,11 @@ import {
     getReservationTableOptions
 } from '../../utils/reservationTableUtils';
 import {
+    buildReservationCreatePayload,
+    toReservationDateTimeISO
+} from '../../utils/reservationPayload';
+import { extractGeneratedReservationSlots } from '../../utils/reservationSlotUtils';
+import {
     getReservationDisplayDate,
     getReservationDisplayTime
 } from '../../utils/reservationDisplayUtils';
@@ -930,7 +935,10 @@ const Reservations = () => {
                     }
                 });
                 if (!slotsData.length && Array.isArray(responseData?.generated_slots)) {
-                    slotsData = responseData.generated_slots.flatMap((day) => day?.slots || []);
+                    slotsData = extractGeneratedReservationSlots(
+                        responseData.generated_slots,
+                        reservationDate
+                    );
                 }
                 if (!slotsData.length && Array.isArray(responseData?.data?.slots)) {
                     slotsData = responseData.data.slots;
@@ -939,8 +947,10 @@ const Reservations = () => {
                     .filter((slot) => slot !== null && typeof slot !== 'undefined')
                     .map((slot, idx) => {
                         const raw = typeof slot === 'string' ? { time: slot } : slot;
-                        const from = raw.from || raw.start_time || raw.time || (typeof slot === 'string' ? slot.split('-')[0]?.trim() : '');
-                        const to = raw.to || raw.end_time || (typeof slot === 'string' ? slot.split('-')[1]?.trim() : from);
+                        const slotTime = raw.slots_time || raw.time || '';
+                        const [rangeStart, rangeEnd] = slotTime.split(/\s*(?:-|–|—|\bto\b)\s*/i);
+                        const from = raw.from || raw.start_time || rangeStart || (typeof slot === 'string' ? slot.split('-')[0]?.trim() : '');
+                        const to = raw.to || raw.end_time || rangeEnd || from;
                         const category = normalizeSlotCategory(raw.period || raw.slots || categorizeTimeSlot(from));
                         const tableAvailability = Array.isArray(raw.tables)
                             ? raw.tables.find((table) => String(table?.table_id ?? table?.Table_id) === String(pickedTableOption.tableId ?? tableId))
@@ -1015,6 +1025,16 @@ const Reservations = () => {
             toast.error(t('validation.selectSlot'));
             return;
         }
+        const selectedSlotStart = selectedSlotData.from
+            || selectedSlotData.slots_time?.split(/\s*(?:-|–|—|\bto\b)\s*/i)[0].trim();
+        const dateTime = toReservationDateTimeISO(
+            reservationDate,
+            convertSlotTimeTo24Hour(selectedSlotStart)
+        );
+        if (!dateTime) {
+            toast.error(t('validation.invalidSlot'));
+            return;
+        }
         if (reservationDate < getTodayDateString()) {
             toast.error(t('validation.pastDateNotAllowed'));
             return;
@@ -1038,26 +1058,26 @@ const Reservations = () => {
             const customerObj = customers.find((c) => Number(c.Customer_id) === Number(selectedCustomer));
             const defaultTitle = reservationTitle.trim() || (customerObj?.Name ? `${customerObj.Name} Reservation` : 'Reservation');
 
-            const reservationData = {
-                Reservations_online: activeTab === 'online',
-                Customer_id: parseInt(selectedCustomer, 10),
-                slot_id: selectedSlotData.slot_id,
-                slots: selectedSlotData.slots,
-                slots_time: selectedSlotData.slots_time,
+            const secondTable = selectedTables[1]
+                ? allReservationTableOptions.find((option) => option.id === String(selectedTables[1]))
+                : null;
+            const reservationData = buildReservationCreatePayload({
+                reservationsOnline: activeTab === 'online',
+                customerId: parseInt(selectedCustomer, 10),
+                slot: selectedSlotData.slots,
+                slotsTime: selectedSlotData.slots_time,
                 title: defaultTitle,
-                Floor: floorId,
-                Capacity_count: getTotalCapacity() || parseInt(peopleCount, 10),
-                people_count: parseInt(peopleCount, 10),
-                PaymentStatus: paymentStatus,
-                Table_id: tableData?.tableId ?? selectedTables[0],
-                Date_time: reservationDate,
-                Notes: notes
-            };
-
-            if (selectedTables[1]) {
-                const secondTable = allReservationTableOptions.find((option) => option.id === String(selectedTables[1]));
-                reservationData.Addone_Table_id = secondTable?.tableId ?? selectedTables[1];
-            }
+                floor: floorId,
+                capacity: getTotalCapacity() || parseInt(peopleCount, 10),
+                peopleCount: parseInt(peopleCount, 10),
+                paymentStatus,
+                tableId: tableData?.tableId ?? selectedTables[0],
+                dateTime,
+                notes,
+                additionalTableId: selectedTables[1]
+                    ? secondTable?.tableId ?? selectedTables[1]
+                    : undefined
+            });
 
             const response = await createReservationMutation.mutateAsync(reservationData);
             if (response?.success === true) {

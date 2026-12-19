@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { FiEdit2, FiPlus, FiCheckCircle, FiShield, FiCreditCard, FiExternalLink, FiKey } from 'react-icons/fi';
 import { FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import useAuthStore from '../../store/authStore';
+import { useAuthenticatedUser } from '../../hooks/queries/useEmployee';
 import { gatewayPaymentsApi } from '../../api/gatewayPayments.api';
 import {
     useMerchantPaymentConfigs,
@@ -27,6 +28,10 @@ import {
     isMobileMoneyCheckVerified,
     isMobileMoneyGatewayEnabledResponse
 } from '../../utils/mobileMoneyProviders';
+import {
+    findMatchingGatewayConfig,
+    getPublicHttpsOrigin
+} from '../../utils/paymentConnector';
 import {
     getRestaurantBusinessCountryCode,
     getStripeConnectErrorDetails,
@@ -51,6 +56,15 @@ const DEFAULT_MOBILE_MONEY_SCOPES = [
     { country: 'TG', provider: 'moov' }
 ];
 const GATEWAY_ENVIRONMENTS = ['test', 'live'];
+const getAuthenticatedRestaurantId = (user) => {
+    const restaurant = user?.Restaurant_id ?? user?.restaurant_id;
+    const id = restaurant && typeof restaurant === 'object'
+        ? restaurant.Restaurant_id ?? restaurant.restaurant_id ?? restaurant.id ?? restaurant._id
+        : restaurant;
+    return (typeof id === 'string' || typeof id === 'number') && String(id).trim()
+        ? id
+        : '';
+};
 const getGatewayConfigKey = (restaurantId, gateway) =>
     getMobileMoneyGatewayKey({
         restaurantId,
@@ -80,13 +94,15 @@ const isTerminalBridgeConnected = (device) => isEnabled(
 export default function MerchantGatewaysSection() {
     const { t } = useTranslation('settings');
     const navigate = useNavigate();
+    const userRole = useAuthStore((state) => state.userRole);
+    const isPlatformAdmin = /admin/i.test(String(userRole || '')) && !/restaurant/i.test(String(userRole || ''));
     const { data: configs = [] } = useMerchantPaymentConfigs();
     const {
         data: gatewayData = { configs: [], providers: [] },
         isLoading: isLoadingGateways,
         isError: isGatewayListError,
         refetch: refetchGateways
-    } = usePaymentGateways();
+    } = usePaymentGateways({ enabled: !isPlatformAdmin });
     const {
         data: stripeConnectStatus = {},
         isLoading: isStripeConnectStatusLoading,
@@ -97,8 +113,7 @@ export default function MerchantGatewaysSection() {
     } = useStripeConnectStatus();
     const { data: restaurantData } = useRestaurant();
     const authUser = useAuthStore((state) => state.user);
-    const userRole = useAuthStore((state) => state.userRole);
-    const queryClient = useQueryClient();
+    const { data: authenticatedUser } = useAuthenticatedUser({ enabled: !isPlatformAdmin });
     const { data: allDevices = [] } = useDevices();
     const { data: paymentOptionsData = [], isLoading: isLoadingPaymentOptions } = usePaymentOptionsAuth();
     const { data: paymentTypes = [], isLoading: isLoadingPaymentTypes } = usePaymentTypes();
@@ -107,12 +122,7 @@ export default function MerchantGatewaysSection() {
     const createCardOptionMutation = useCreatePaymentOption();
     const updateCashOptionMutation = useUpdatePaymentOption();
     const updateCardOptionMutation = useUpdatePaymentOption();
-    const isPlatformAdmin = /admin/i.test(String(userRole || '')) && !/restaurant/i.test(String(userRole || ''));
-    const [provisionForm, setProvisionForm] = useState({
-        restaurantId: '',
-        country: 'CI',
-        provider: 'orange',
-        environment: 'test',
+    const [connectorForm, setConnectorForm] = useState({
         merchantAccountId: '',
         connectorUrl: '',
         connectorToken: ''
@@ -124,15 +134,17 @@ export default function MerchantGatewaysSection() {
     const [stripeOnboardingPending, setStripeOnboardingPending] = useState(false);
     const [stripeOnboardingError, setStripeOnboardingError] = useState('');
     const [gatewayChecks, setGatewayChecks] = useState({});
-    const [gatewayEnabledStates, setGatewayEnabledStates] = useState({});
     const [selectedMobileMoneyKey, setSelectedMobileMoneyKey] = useState(null);
-    const gatewayRestaurantId = authUser?.Restaurant_id
-        ?? authUser?.restaurant_id
-        ?? authUser?.Employee_id
-        ?? authUser?.employee_id
-        ?? authUser?.id
-        ?? authUser?.email
-        ?? 'authenticated-session';
+    const [adminRestaurantId, setAdminRestaurantId] = useState('');
+    const authenticatedRestaurantId = [
+        getAuthenticatedRestaurantId(authenticatedUser),
+        getAuthenticatedRestaurantId(restaurantData),
+        getAuthenticatedRestaurantId(authUser)
+    ].find((id) => id !== '') ?? '';
+    const gatewayRestaurantId = isPlatformAdmin
+        ? adminRestaurantId.trim()
+        : authenticatedRestaurantId;
+    const gatewayUiScope = isPlatformAdmin ? 'platform-admin' : 'restaurant';
     const restaurantCountryCode = getRestaurantBusinessCountryCode(restaurantData);
     const stripeConnectState = getStripeConnectState(stripeConnectStatus);
     const stripeConnected = stripeConnectState === 'connected';
@@ -146,28 +158,36 @@ export default function MerchantGatewaysSection() {
         if (restaurantCountryCode) setStripeCountry(restaurantCountryCode);
     }, [restaurantCountryCode]);
 
-    const refreshGatewayQueries = () => {
-        queryClient.invalidateQueries({ queryKey: ['payment_gateways'] });
+    const getGatewayErrorMessage = (error, fallback) => {
+        const status = Number(error?.response?.status || error?.status);
+        const token = connectorForm.connectorToken;
+        const serverMessage = error?.response?.data?.message || error?.data?.message || error?.message;
+        if (typeof serverMessage === 'string' && token && serverMessage.includes(token)) return fallback;
+        if (status === 403) return t('gatewayConnect.restaurantConnectorForbidden');
+        if (status === 404) return t('gatewayConnect.connectorNotFound');
+        if (status === 409) return t('gatewayConnect.connectorConflict');
+        if (status === 502) return t('gatewayConnect.connectorUnavailable');
+        if (status === 503) return t('gatewayConnect.connectorCredentialsUnavailable');
+        return serverMessage || fallback;
     };
     const checkGatewayMutation = useMutation({
         mutationFn: ({ country, provider, environment }) =>
             gatewayPaymentsApi.check(country, provider, environment),
         onSuccess: (response, variables) => {
-            const result = response?.data?.data ?? response?.data ?? {};
-            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
+            const key = getGatewayConfigKey(gatewayUiScope, variables);
             const verified = isMobileMoneyCheckVerified(response);
             if (!verified) {
                 setGatewayChecks((current) => ({ ...current, [key]: false }));
-                toast.error(result.message || t('gatewayConnect.checkNotReady'));
+                toast.error(t('gatewayConnect.checkNotReady'));
             } else {
                 setGatewayChecks((current) => ({ ...current, [key]: true }));
                 toast.success(t('gatewayConnect.connectionVerified'));
             }
         },
         onError: (error, variables) => {
-            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
+            const key = getGatewayConfigKey(gatewayUiScope, variables);
             setGatewayChecks((current) => ({ ...current, [key]: false }));
-            toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.checkError'));
+            toast.error(getGatewayErrorMessage(error, t('gatewayConnect.checkError')));
         }
     });
     const updateGatewayMutation = useMutation({
@@ -176,65 +196,73 @@ export default function MerchantGatewaysSection() {
                 ...(enabled ? { credential_source: 'connector' } : {}),
                 enabled
             }),
-        onSuccess: (response, variables) => {
-            const key = getGatewayConfigKey(gatewayRestaurantId, variables);
-            const enabled = isMobileMoneyGatewayEnabledResponse(response);
-            if (variables.enabled && enabled) {
-                setGatewayEnabledStates((current) => ({ ...current, [key]: true }));
-                toast.success(t('gatewayConnect.enabled'));
-            } else if (!variables.enabled) {
-                setGatewayEnabledStates((current) => ({ ...current, [key]: false }));
-                toast.success(t('gatewayConnect.disabled'));
+        onSuccess: async (response, variables) => {
+            const refreshed = await refetchGateways();
+            const savedConfig = findMatchingGatewayConfig(refreshed.data?.configs, variables);
+            const enabled = isEnabled(savedConfig?.enabled);
+            if (enabled === variables.enabled && (!variables.enabled || isMobileMoneyGatewayEnabledResponse(response))) {
+                toast.success(variables.enabled
+                    ? t('gatewayConnect.enabled')
+                    : t('gatewayConnect.disabled'));
             } else {
                 toast.error(t(
                     'gatewayConnect.enableNotConfirmed',
                     'The gateway was not confirmed enabled. Recheck and try again.'
                 ));
             }
-            refreshGatewayQueries();
         },
-        onError: (error) => {
-            refreshGatewayQueries();
-            toast.error(error?.response?.data?.message || error?.message || t('gatewayConnect.updateError'));
+        onError: async (error) => {
+            await refetchGateways();
+            toast.error(getGatewayErrorMessage(error, t('gatewayConnect.updateError')));
         }
     });
     const provisionGatewayMutation = useMutation({
         mutationFn: () => {
-            const connectorUrl = new URL(provisionForm.connectorUrl.trim());
-            if (
-                connectorUrl.protocol !== 'https:'
-                || connectorUrl.pathname !== '/'
-                || connectorUrl.search
-                || connectorUrl.hash
-                || connectorUrl.port
-                || connectorUrl.username
-                || connectorUrl.password
-            ) {
+            const connectorOrigin = getPublicHttpsOrigin(connectorForm.connectorUrl);
+            if (!connectorOrigin) {
                 throw new Error(t('gatewayConnect.connectorHttpsRequired'));
             }
-            if (!provisionForm.merchantAccountId.trim() || !provisionForm.connectorToken.trim()) {
+            if (!gatewayRestaurantId) {
+                throw new Error(t(isPlatformAdmin
+                    ? 'gatewayConnect.adminRestaurantIdRequired'
+                    : 'gatewayConnect.restaurantIdUnavailable'));
+            }
+            if (!connectorForm.merchantAccountId.trim() || !connectorForm.connectorToken.trim()) {
                 throw new Error(t('gatewayConnect.connectorCredentialsRequired'));
             }
             return gatewayPaymentsApi.provisionConnector(
-                provisionForm.restaurantId.trim(),
-                provisionForm.country,
-                provisionForm.provider,
-                provisionForm.environment,
+                gatewayRestaurantId,
+                selectedMobileMoneyGateway.country,
+                selectedMobileMoneyGateway.provider,
+                selectedMobileMoneyGateway.environment,
                 {
-                    merchant_account_id: provisionForm.merchantAccountId.trim(),
-                    connector_url: connectorUrl.origin,
-                    connector_token: provisionForm.connectorToken
+                    merchant_account_id: connectorForm.merchantAccountId.trim(),
+                    connector_url: connectorOrigin,
+                    connector_token: connectorForm.connectorToken
                 }
             );
         },
-        onSuccess: () => {
-            toast.success(t('gatewayConnect.provisioned'));
-            setProvisionForm((current) => ({ ...current, connectorToken: '' }));
-            refreshGatewayQueries();
+        onSuccess: async () => {
+            const selectedGateway = selectedMobileMoneyGateway;
+            const key = selectedGateway?.key;
+            setConnectorForm({ merchantAccountId: '', connectorUrl: '', connectorToken: '' });
+            setGatewayChecks((current) => ({ ...current, [key]: false }));
+            if (isPlatformAdmin) {
+                setAdminRestaurantId('');
+                setSelectedMobileMoneyKey(null);
+                toast.success(t('gatewayConnect.connectorSavedDisabled'));
+                return;
+            }
+            const refreshed = await refetchGateways();
+            const savedConfig = findMatchingGatewayConfig(refreshed.data?.configs, selectedGateway || {});
+            if (!savedConfig) {
+                toast.error(t('gatewayConnect.gatewayRefreshError'));
+                return;
+            }
+            setSelectedMobileMoneyKey(null);
+            toast.success(t('gatewayConnect.connectorSavedDisabled'));
         },
-        onError: (error) => toast.error(
-            error?.response?.data?.message || error?.message || t('gatewayConnect.provisionError')
-        )
+        onError: (error) => toast.error(getGatewayErrorMessage(error, t('gatewayConnect.provisionError')))
     });
 
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -284,76 +312,30 @@ export default function MerchantGatewaysSection() {
     );
 
     const mobileMoneyRows = useMemo(() => {
-        const scopes = new Map();
-        const addScope = (country, provider) => {
-            const normalizedCountry = String(country || '').trim().toUpperCase();
-            const normalizedProvider = String(provider || '').trim().toLowerCase();
-            if (!normalizedCountry || !normalizedProvider) return;
-            scopes.set(`${normalizedCountry}-${normalizedProvider}`, {
-                country: normalizedCountry,
-                provider: normalizedProvider
+        return DEFAULT_MOBILE_MONEY_SCOPES.flatMap((scope) => GATEWAY_ENVIRONMENTS.map((environment) => {
+            const config = findMatchingGatewayConfig(gatewayData.configs, {
+                ...scope,
+                environment
             });
-        };
-        DEFAULT_MOBILE_MONEY_SCOPES.forEach(({ country, provider }) => addScope(country, provider));
-
-        (Array.isArray(gatewayData.providers) ? gatewayData.providers : []).forEach((entry) => {
-            if (!entry || typeof entry !== 'object') return;
-            const country = entry.country || entry.country_code || entry.countryCode;
-            const provider = entry.provider || entry.code || entry.id;
-            if (provider) addScope(country, provider);
-            const listedProviders = entry.providers || entry.methods;
-            if (Array.isArray(listedProviders)) {
-                listedProviders.forEach((listedProvider) => addScope(
-                    country,
-                    typeof listedProvider === 'string'
-                        ? listedProvider
-                        : listedProvider?.provider || listedProvider?.code || listedProvider?.id
-                ));
-            }
-        });
-
-        (Array.isArray(gatewayData.configs) ? gatewayData.configs : []).forEach((config) =>
-            addScope(config.country || config.country_code, config.provider)
-        );
-
-        return [...scopes.values()].flatMap((scope) => GATEWAY_ENVIRONMENTS.map((environment) => {
-            const config = gatewayData.configs.find((item) => (
-                String(item.country || item.country_code || '').toUpperCase() === scope.country
-                && String(item.provider || '').toLowerCase() === scope.provider
-                && String(item.environment || '').toLowerCase() === environment
-            ));
             return {
                 ...scope,
                 environment,
                 config,
                 enabled: config ? isEnabled(config.enabled) : false,
-                key: getGatewayConfigKey(gatewayRestaurantId, {
+                key: getGatewayConfigKey(gatewayUiScope, {
                     country: scope.country,
                     provider: scope.provider,
                     environment
                 })
             };
         }));
-    }, [gatewayData.configs, gatewayData.providers, gatewayRestaurantId]);
+    }, [gatewayData.configs, gatewayUiScope]);
 
-    useEffect(() => {
-        setGatewayEnabledStates((current) => {
-            const next = { ...current };
-            let changed = false;
-            mobileMoneyRows.forEach((gateway) => {
-                if (next[gateway.key] === undefined) {
-                    next[gateway.key] = gateway.enabled;
-                    changed = true;
-                }
-            });
-            return changed ? next : current;
-        });
-    }, [mobileMoneyRows]);
     const selectedMobileMoneyGateway = mobileMoneyRows.find(
         (gateway) => gateway.key === selectedMobileMoneyKey
     ) || null;
     const selectedMobileMoneyEffectiveEnabled = selectedMobileMoneyGateway
-        ? gatewayEnabledStates[selectedMobileMoneyGateway.key] ?? selectedMobileMoneyGateway.enabled
+        ? selectedMobileMoneyGateway.enabled
         : false;
 
     const activeCardConfig = useMemo(() => {
@@ -673,120 +655,9 @@ export default function MerchantGatewaysSection() {
                     )}
                 </div>
 
-                {isPlatformAdmin && (
-                    <form
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            provisionGatewayMutation.mutate();
-                        }}
-                        className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/50 p-4"
-                    >
-                        <div>
-                            <h4 className="font-semibold text-gray-900">{t('gatewayConnect.adminProvisionTitle')}</h4>
-                            <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                                {t('gatewayConnect.adminProvisionDescription')}
-                            </p>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.restaurantId')}
-                                <input
-                                    required
-                                    value={provisionForm.restaurantId}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, restaurantId: event.target.value })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                />
-                            </label>
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.country')}
-                                <select
-                                    value={provisionForm.country}
-                                    onChange={(event) => setProvisionForm({
-                                        ...provisionForm,
-                                        country: event.target.value,
-                                        provider: event.target.value === 'TG' ? 'moov' : 'orange'
-                                    })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                >
-                                    <option value="CI">CI</option>
-                                    <option value="TG">TG</option>
-                                </select>
-                            </label>
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.provider')}
-                                <select
-                                    value={provisionForm.provider}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, provider: event.target.value })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                >
-                                    {provisionForm.country === 'TG'
-                                        ? <option value="moov">Moov Flooz</option>
-                                        : <>
-                                            <option value="mtn">MTN</option>
-                                            <option value="wave">Wave</option>
-                                            <option value="orange">Orange</option>
-                                        </>}
-                                </select>
-                            </label>
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.environment')}
-                                <select
-                                    value={provisionForm.environment}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, environment: event.target.value })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                >
-                                    <option value="test">{t('gatewayConnect.test')}</option>
-                                    <option value="live">{t('gatewayConnect.live')}</option>
-                                </select>
-                            </label>
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.merchantWallet')}
-                                <input
-                                    required
-                                    value={provisionForm.merchantAccountId}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, merchantAccountId: event.target.value })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                />
-                            </label>
-                            <label className="text-xs font-medium text-gray-700">
-                                {t('gatewayConnect.connectorUrl')}
-                                <input
-                                    required
-                                    type="url"
-                                    value={provisionForm.connectorUrl}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, connectorUrl: event.target.value })}
-                                    placeholder="https://connector.example"
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                />
-                            </label>
-                            <label className="text-xs font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
-                                {t('gatewayConnect.connectorToken')}
-                                <input
-                                    required
-                                    type="password"
-                                    autoComplete="new-password"
-                                    value={provisionForm.connectorToken}
-                                    onChange={(event) => setProvisionForm({ ...provisionForm, connectorToken: event.target.value })}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                                />
-                            </label>
-                        </div>
-                        <button
-                            type="submit"
-                            disabled={provisionGatewayMutation.isPending}
-                            className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60"
-                        >
-                            {provisionGatewayMutation.isPending
-                                ? t('gatewayConnect.provisioning')
-                                : t('gatewayConnect.provision')}
-                        </button>
-                    </form>
-                )}
-
                 <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-semibold text-gray-900">{t('gatewayConnect.mobileMoneyTitle')}</h4>
-                        <span className="text-xs text-gray-500">{t('gatewayConnect.adminOnlyNotice')}</span>
                     </div>
                     {isLoadingGateways ? (
                         <p className="rounded-lg bg-gray-50 px-3 py-4 text-sm text-gray-600" role="status">
@@ -804,32 +675,31 @@ export default function MerchantGatewaysSection() {
                             {mobileMoneyRows.map(({ country, provider, environment, config, enabled, key }) => {
                                 const isProvisioned = Boolean(config);
                                 const checked = gatewayChecks[key] === true;
-                                const effectiveEnabled = gatewayEnabledStates[key] ?? enabled;
+                                const effectiveEnabled = enabled;
                                 return (
                                     <li key={key} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div>
-                                                <h5 className="font-semibold capitalize text-gray-900">
-                                                    {String(config?.label || provider).replace(/_/g, ' ')} · {country}
+                                                <h5 className="font-semibold text-gray-900">
+                                                    {t(`gatewayConnect.providers.${provider}`, provider)} · {country}
                                                 </h5>
                                                 <p className="mt-1 text-xs text-gray-600">
                                                     {t('gatewayConnect.environment')}: <span className="font-semibold uppercase">{environment}</span>
-                                                    {config?.merchant_account_id && (
-                                                        <> · {t('gatewayConnect.wallet')}: <span className="font-mono">{config.merchant_account_id}</span></>
-                                                    )}
                                                 </p>
                                             </div>
                                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                                                 effectiveEnabled
                                                     ? 'bg-emerald-100 text-emerald-800'
-                                                    : isProvisioned
-                                                        ? 'bg-amber-100 text-amber-800'
+                                                    : checked
+                                                        ? 'bg-blue-100 text-blue-800'
                                                         : 'bg-gray-200 text-gray-700'
                                             }`}>
                                                 {effectiveEnabled
                                                     ? t('gatewayConnect.enabledStatus')
                                                     : isProvisioned
-                                                        ? t('gatewayConnect.disabledStatus')
+                                                        ? checked
+                                                            ? t('gatewayConnect.connectionVerified')
+                                                            : t('gatewayConnect.disabledStatus')
                                                         : t('gatewayConnect.notConnected')}
                                             </span>
                                         </div>
@@ -847,7 +717,11 @@ export default function MerchantGatewaysSection() {
                                             {!isProvisioned ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => setSelectedMobileMoneyKey(key)}
+                                                    onClick={() => {
+                                                        setConnectorForm({ merchantAccountId: '', connectorUrl: '', connectorToken: '' });
+                                                        setAdminRestaurantId('');
+                                                        setSelectedMobileMoneyKey(key);
+                                                    }}
                                                     className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
                                                 >
                                                     {t('gatewayConnect.connect')}
@@ -894,8 +768,10 @@ export default function MerchantGatewaysSection() {
                             <div>
                                 <h3 id="mobile-money-connect-title" className="text-lg font-bold text-gray-900">
                                     {t('gatewayConnect.connectProvider', {
-                                        provider: String(selectedMobileMoneyGateway.config?.label || selectedMobileMoneyGateway.provider)
-                                            .replace(/_/g, ' ')
+                                        provider: t(
+                                            `gatewayConnect.providers.${selectedMobileMoneyGateway.provider}`,
+                                            selectedMobileMoneyGateway.provider
+                                        )
                                     })}
                                 </h3>
                                 <p className="mt-1 text-sm text-gray-600">
@@ -904,7 +780,11 @@ export default function MerchantGatewaysSection() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setSelectedMobileMoneyKey(null)}
+                                onClick={() => {
+                                    setSelectedMobileMoneyKey(null);
+                                    setConnectorForm({ merchantAccountId: '', connectorUrl: '', connectorToken: '' });
+                                    setAdminRestaurantId('');
+                                }}
                                 aria-label={t('gatewayConnect.closeConnectDetails')}
                                 className="rounded-lg px-2 py-1 text-gray-600 hover:bg-gray-100"
                             >
@@ -951,32 +831,118 @@ export default function MerchantGatewaysSection() {
                                 </div>
                             </>
                         ) : (
-                            <>
-                                <p className="mt-4 text-sm leading-relaxed text-gray-700">
-                                    {t('gatewayConnect.connectDetailsInstructions', {
-                                        provider: String(selectedMobileMoneyGateway.provider).replace(/_/g, ' '),
-                                        country: selectedMobileMoneyGateway.country,
-                                        environment: selectedMobileMoneyGateway.environment.toUpperCase()
-                                    })}
-                                </p>
-                                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-3 text-xs leading-relaxed text-amber-900">
-                                    {t('gatewayConnect.connectorSecretNotice')}
-                                </p>
+                            <form
+                                className="mt-4 space-y-4"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    provisionGatewayMutation.mutate();
+                                }}
+                            >
+                                {isPlatformAdmin && (
+                                    <label className="block text-sm font-medium text-gray-700">
+                                        {t('gatewayConnect.adminRestaurantId')}
+                                        <input
+                                            required
+                                            autoComplete="off"
+                                            value={adminRestaurantId}
+                                            onChange={(event) => setAdminRestaurantId(event.target.value)}
+                                            placeholder={t('gatewayConnect.adminRestaurantIdPlaceholder')}
+                                            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                        />
+                                    </label>
+                                )}
+                                <label className="block text-sm font-medium text-gray-700">
+                                    {t('gatewayConnect.environment')}
+                                    <select
+                                        value={selectedMobileMoneyGateway.environment}
+                                        onChange={(event) => {
+                                            const target = mobileMoneyRows.find((gateway) => (
+                                                gateway.country === selectedMobileMoneyGateway.country
+                                                && gateway.provider === selectedMobileMoneyGateway.provider
+                                                && gateway.environment === event.target.value
+                                            ));
+                                            if (target) setSelectedMobileMoneyKey(target.key);
+                                        }}
+                                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                    >
+                                        {GATEWAY_ENVIRONMENTS.map((environment) => (
+                                            <option key={environment} value={environment}>
+                                                {t(`gatewayConnect.${environment}`)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block text-sm font-medium text-gray-700">
+                                    {t('gatewayConnect.merchantWallet')}
+                                    <input
+                                        required
+                                        autoComplete="off"
+                                        value={connectorForm.merchantAccountId}
+                                        onChange={(event) => setConnectorForm({
+                                            ...connectorForm,
+                                            merchantAccountId: event.target.value
+                                        })}
+                                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                </label>
+                                <label className="block text-sm font-medium text-gray-700">
+                                    {t('gatewayConnect.connectorUrl')}
+                                    <input
+                                        required
+                                        type="url"
+                                        autoComplete="url"
+                                        value={connectorForm.connectorUrl}
+                                        onChange={(event) => setConnectorForm({
+                                            ...connectorForm,
+                                            connectorUrl: event.target.value
+                                        })}
+                                        placeholder="https://connector.example.com"
+                                        aria-describedby="mobile-money-connector-origin-help"
+                                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                    <span id="mobile-money-connector-origin-help" className="mt-1 block text-xs text-gray-500">
+                                        {t('gatewayConnect.connectorOriginHelp')}
+                                    </span>
+                                </label>
+                                <label className="block text-sm font-medium text-gray-700">
+                                    {t('gatewayConnect.connectorToken')}
+                                    <input
+                                        required
+                                        type="password"
+                                        autoComplete="new-password"
+                                        value={connectorForm.connectorToken}
+                                        onChange={(event) => setConnectorForm({
+                                            ...connectorForm,
+                                            connectorToken: event.target.value
+                                        })}
+                                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                </label>
                                 <button
-                                    type="button"
-                                    onClick={() => refetchGateways()}
-                                    disabled={isLoadingGateways}
-                                    className="mt-4 rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
+                                    type="submit"
+                                    disabled={provisionGatewayMutation.isPending || !gatewayRestaurantId}
+                                    className="w-full rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    {isLoadingGateways
-                                        ? t('gatewayConnect.loading')
-                                        : t('gatewayConnect.refreshGatewayStatus')}
+                                    {provisionGatewayMutation.isPending
+                                        ? t('gatewayConnect.provisioning')
+                                        : t('gatewayConnect.saveConnector')}
                                 </button>
-                            </>
+                                {!gatewayRestaurantId && (
+                                    <p className="text-sm text-red-700" role="alert">
+                                        {t(isPlatformAdmin
+                                            ? 'gatewayConnect.adminRestaurantIdRequired'
+                                            : 'gatewayConnect.restaurantIdUnavailable')}
+                                    </p>
+                                )}
+                            </form>
                         )}
                         <button
                             type="button"
-                            onClick={() => setSelectedMobileMoneyKey(null)}
+                            onClick={() => {
+                                setSelectedMobileMoneyKey(null);
+                                setConnectorForm({ merchantAccountId: '', connectorUrl: '', connectorToken: '' });
+                                setAdminRestaurantId('');
+                            }}
                             className="ml-2 mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
                         >
                             {t('gatewayConnect.backToGateways')}

@@ -16,7 +16,7 @@ const LABEL_ORDER = ['Loved it', 'Good', 'Average', 'Bad', 'Worst'];
 const emojiFor = (label) => LABEL_TO_EMOJI[label] ?? '😐';
 
 // ---------------------------------------------------------------------------
-// Fetch every page of /master/feedback/getall
+// Fetch every page of the authenticated restaurant's feedback.
 // ---------------------------------------------------------------------------
 async function fetchAllFeedbacks(params = {}) {
     const perPage = 100;
@@ -30,8 +30,8 @@ async function fetchAllFeedbacks(params = {}) {
             page,
             limit: perPage,
         });
-        const payload = res?.data ?? {};
-        const list = payload.feedbacks ?? [];
+        const payload = res?.data ?? res ?? {};
+        const list = payload.feedbacks ?? (Array.isArray(payload) ? payload : []);
         all = all.concat(list);
         totalPages = payload?.pagination?.total_pages ?? 1;
         page += 1;
