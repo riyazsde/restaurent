@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import InvoiceViewModal from './InvoiceViewModal';
 
 jest.mock('../../hooks/queries/useMenuItems', () => ({
@@ -22,6 +22,32 @@ jest.mock('react-i18next', () => ({
 }));
 
 describe('InvoiceViewModal unpaid walk-in preview', () => {
+    it('offers payment for an unpaid invoice and starts the supplied payment action', () => {
+        const onTakePayment = jest.fn();
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                onTakePayment={onTakePayment}
+                invoice={{
+                    invoiceId: 88,
+                    rawItem: {
+                        POS_Order_id: 429,
+                        items: [{ item_id: 1, item_name: 'Tea', line_total: 500 }],
+                        Total: 500
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Take Payment' }));
+
+        expect(onTakePayment).toHaveBeenCalledTimes(1);
+    });
+
     it('does not present a missing payment status as paid', () => {
         render(
             <InvoiceViewModal

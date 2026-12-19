@@ -64,7 +64,9 @@
     "print": "Print",
     "printing": "Printing...",
     "preparingPrint": "Preparing receipt for print...",
-    "close": "Close"
+    "close": "Close",
+    "takePayment": "Take Payment",
+    "startingPayment": "Starting payment..."
   },
   "modal": {
     "title": "Invoice Details",

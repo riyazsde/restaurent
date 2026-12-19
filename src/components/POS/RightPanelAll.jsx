@@ -303,6 +303,7 @@ const RightPanelAll = ({
     const [showBillModal, setShowBillModal] = useState(false);
     const [invoicePreview, setInvoicePreview] = useState(null);
     const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false);
+    const [isStartingPayment, setIsStartingPayment] = useState(false);
     const scrollRef = useRef(null);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteItemIndex, setDeleteItemIndex] = useState(null);
@@ -1107,11 +1108,22 @@ const RightPanelAll = ({
     };
 
     const handleTakePayment = async () => {
-        if (!validateOrderPrerequisites()) return;
-        await loadPaymentOptions();
-        const orderCreated = await ensurePosOrderCreated();
-        if (orderCreated) {
-            setShowPaymentModal(true);
+        if (!validateOrderPrerequisites()) return false;
+        setIsStartingPayment(true);
+        try {
+            await loadPaymentOptions();
+            const orderCreated = await ensurePosOrderCreated();
+            if (orderCreated) {
+                setShowPaymentModal(true);
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.error('Failed to prepare POS payment:', error);
+            toast.error(error.message || t('paymentError', 'Unable to start payment.'));
+            return false;
+        } finally {
+            setIsStartingPayment(false);
         }
     };
 
@@ -1147,6 +1159,7 @@ const RightPanelAll = ({
         setShowPaymentModal(false);
         const customer = useNewProps ? selectedCustomerProp : selectedCustomer;
         const receiptData = {
+            Order_id: createdOrderId,
             orderTotal: paymentResult.orderTotal ?? orderTotal,
             subTotal: createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal()),
             tax: createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax()),
@@ -1202,6 +1215,7 @@ const RightPanelAll = ({
 
                 const receiptData = {
                     ...response.data,
+                    Order_id: response.data?.Order_id || createdOrderId,
                     orderTotal: orderTotal,
                     subTotal: createdOrderTotals?.subTotal ?? (useNewProps ? subTotalProp : calculateSubtotal()),
                     tax: createdOrderTotals?.taxAmount ?? (useNewProps ? taxAmountProp : calculateTax()),
@@ -2027,20 +2041,6 @@ const RightPanelAll = ({
                                 </>
                             )}
                         </button>
-                        <button
-                            type="button"
-                            onClick={handleTakePayment}
-                            disabled={
-                                isCreatingOrder ||
-                                (useNewProps ? isSubmittingProp : false) ||
-                                cartItems.length === 0
-                            }
-                            className="mt-2 w-full border border-brand-primary text-brand-primary bg-white py-3 rounded-lg text-[15px] font-manrope font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-purple-50 transition-colors"
-                        >
-                            {isCreatingOrder
-                                ? t('creatingOrder', 'Creating order...')
-                                : t('takePayment', 'Take payment')}
-                        </button>
                     </div>
                 </div>
             </div>
@@ -2066,6 +2066,11 @@ const RightPanelAll = ({
                     currency={currency}
                     restaurantData={restaurantObj}
                     onPrint={() => window.print()}
+                    onTakePayment={async () => {
+                        const paymentReady = await handleTakePayment();
+                        if (paymentReady) setInvoicePreview(null);
+                    }}
+                    isTakingPayment={isStartingPayment || isCreatingOrder}
                 />
             )}
 

@@ -64,7 +64,9 @@
     "print": "Imprimer",
     "printing": "Impression...",
     "preparingPrint": "Préparation du reçu pour l'impression...",
-    "close": "Fermer"
+    "close": "Fermer",
+    "takePayment": "Encaisser le paiement",
+    "startingPayment": "Préparation du paiement..."
   },
   "modal": {
     "title": "Détails de la facture",

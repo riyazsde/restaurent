@@ -1278,6 +1278,7 @@ export default function PosCheckoutModal({
                         ));
                     }
 
+
                     const verifiedResponse = await posService.getOrderById(orderId);
                     const verifiedData = getResponseData(verifiedResponse);
                     const verifiedOrder = verifiedData?.order || verifiedData;

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiX, FiPrinter, FiDownload } from 'react-icons/fi';
+import { FiX, FiPrinter, FiCreditCard } from 'react-icons/fi';
 import { formatCurrency, getCurrencyFractionDigits } from '../../utils/currencyUtils';
 import { useMenuItems } from '../../hooks/queries/useMenuItems';
 import {
@@ -25,7 +25,9 @@ const InvoiceViewModal = ({
     currency,
     restaurantData,
     onPrint,
-    isPrinting = false
+    isPrinting = false,
+    onTakePayment,
+    isTakingPayment = false
 }) => {
     const { t, i18n } = useTranslation('invoice');
     const receiptRef = useRef(null);
@@ -384,19 +386,32 @@ const InvoiceViewModal = ({
                 </div>
 
                 {/* Modal Action Buttons - hidden in print */}
-                <div className="p-4 bg-gray-50 border-t border-gray-200 flex gap-3 print:hidden">
+                <div className="p-4 bg-gray-50 border-t border-gray-200 flex flex-wrap gap-3 print:hidden">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 py-2.5 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
+                        className="min-w-[96px] flex-1 py-2.5 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
                     >
                         {t('actions.close', 'Close')}
                     </button>
+                    {!isPaid && onTakePayment && (
+                        <button
+                            type="button"
+                            onClick={onTakePayment}
+                            disabled={isTakingPayment}
+                            className="min-w-[130px] flex-[1.4] py-2.5 bg-[#701A75] text-white rounded-xl text-xs font-semibold hover:bg-[#5f1763] transition-colors flex items-center justify-center gap-1.5 shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <FiCreditCard className="w-4 h-4" />
+                            <span>{isTakingPayment
+                                ? t('actions.startingPayment', 'Starting payment...')
+                                : t('actions.takePayment', 'Take Payment')}</span>
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => onPrint(invoice)}
                         disabled={isPrinting}
-                        className="flex-1 py-2.5 bg-gradient-to-r from-[#701A75] via-[#8E1C58] to-[#BD1B2F] text-white rounded-xl text-xs font-semibold hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                        className="min-w-[110px] flex-1 py-2.5 bg-gradient-to-r from-[#701A75] via-[#8E1C58] to-[#BD1B2F] text-white rounded-xl text-xs font-semibold hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                     >
                         <FiPrinter className="w-4 h-4" />
                         <span>{isPrinting ? t('actions.printing', 'Printing...') : t('actions.print', 'Print Receipt')}</span>
