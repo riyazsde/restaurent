@@ -378,7 +378,7 @@ const DashboardSection = () => {
             {isLoading ? (
                 <Shimmer className="h-8 w-20 rounded-md" />
             ) : (
-                <p className="text-2xl font-bold text-gray-900">{dashboardData?.ActiveOrders || 99}</p>
+                <p className="text-2xl font-bold text-gray-900">{dashboardData?.ActiveOrders ?? 0}</p>
             )}
         </div>
     </div>
@@ -389,7 +389,7 @@ const DashboardSection = () => {
             {isLoading ? (
                 <Shimmer className="h-8 w-20 rounded-md" />
             ) : (
-                <p className="text-2xl font-bold text-gray-900">{dashboardData?.OpenTables || 12}</p>
+                <p className="text-2xl font-bold text-gray-900">{dashboardData?.OpenTables ?? 0}</p>
             )}
         </div>
     </div>
@@ -400,7 +400,7 @@ const DashboardSection = () => {
             {isLoading ? (
                 <Shimmer className="h-8 w-20 rounded-md" />
             ) : (
-                <p className="text-2xl font-bold text-gray-900">{dashboardData?.StaffClockedIn || 8}</p>
+                <p className="text-2xl font-bold text-gray-900">{dashboardData?.StaffClockedIn ?? 0}</p>
             )}
         </div>
     </div>
@@ -411,7 +411,7 @@ const DashboardSection = () => {
             {isLoading ? (
                 <Shimmer className="h-8 w-20 rounded-md" />
             ) : (
-                <p className="text-2xl font-bold text-gray-900">{dashboardData?.PendingReservations || 5}</p>
+                <p className="text-2xl font-bold text-gray-900">{dashboardData?.PendingReservations ?? 0}</p>
             )}
         </div>
     </div>
