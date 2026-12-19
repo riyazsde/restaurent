@@ -358,7 +358,31 @@ const POS = () => {
 
                         {/* Dish Cards Display Area */}
                         <div className="overflow-y-auto max-h-[640px] xl:max-h-[720px] pr-1">
-                            {pos.registerLoadError && pos.filteredItems.length === 0 ? (
+                            {!pos.isStoreConfigured ? (
+                                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
+                                        <AlertCircle className="h-7 w-7 text-amber-700" aria-hidden="true" />
+                                    </div>
+                                    <h2 className="text-xl font-semibold text-gray-900">
+                                        {t('storeSetupTitle', 'Set up your store')}
+                                    </h2>
+                                    <p className="mt-2 max-w-lg text-sm text-gray-600">
+                                        {t('storeSetupMessage', 'Complete your store details before opening the POS. Add the store name, contact details, address, currency, and logo in Settings.')}
+                                    </p>
+                                    <ol className="mt-4 max-w-md space-y-2 text-left text-sm text-gray-700">
+                                        <li>{t('storeSetupStepDetails', '1. Open Settings and complete Store Details.')}</li>
+                                        <li>{t('storeSetupStepMenu', '2. Add your menu items and kitchen stations.')}</li>
+                                        <li>{t('storeSetupStepTables', '3. Create floors and tables for dine-in orders.')}</li>
+                                    </ol>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/dashboard/settings')}
+                                        className="mt-5 rounded-lg bg-purple-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-900"
+                                    >
+                                        {t('openStoreSettings', 'Set up store')}
+                                    </button>
+                                </div>
+                            ) : pos.registerLoadError && pos.filteredItems.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                                     <AlertCircle className="w-10 h-10 text-amber-600 mb-3" aria-hidden="true" />
                                     <h2 className="text-lg font-semibold text-gray-900">
@@ -381,30 +405,6 @@ const POS = () => {
                                         {pos.isRetryingRegisterLoad
                                             ? t('retrying', 'Retrying...')
                                             : t('retry', 'Try again')}
-                                    </button>
-                                </div>
-                            ) : !pos.isStoreConfigured ? (
-                                <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
-                                        <AlertCircle className="h-7 w-7 text-amber-700" aria-hidden="true" />
-                                    </div>
-                                    <h2 className="text-xl font-semibold text-gray-900">
-                                        {t('storeSetupTitle', 'Set up your store')}
-                                    </h2>
-                                    <p className="mt-2 max-w-lg text-sm text-gray-600">
-                                        {t('storeSetupMessage', 'Complete your store details before opening the POS. Add the store name, contact details, address, currency, and logo in Settings.')}
-                                    </p>
-                                    <ol className="mt-4 max-w-md space-y-2 text-left text-sm text-gray-700">
-                                        <li>{t('storeSetupStepDetails', '1. Open Settings and complete Store Details.')}</li>
-                                        <li>{t('storeSetupStepMenu', '2. Add your menu items and kitchen stations.')}</li>
-                                        <li>{t('storeSetupStepTables', '3. Create floors and tables for dine-in orders.')}</li>
-                                    </ol>
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/dashboard/settings')}
-                                        className="mt-5 rounded-lg bg-purple-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-900"
-                                    >
-                                        {t('openStoreSettings', 'Set up store')}
                                     </button>
                                 </div>
                             ) : !pos.hasMenuItems ? (

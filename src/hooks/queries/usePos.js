@@ -14,12 +14,22 @@ export const useRestaurant = () => {
     return useQuery({
         queryKey: [POS_KEYS.RESTAURANT],
         queryFn: async () => {
-            const res = await restaurantService.getRestaurantByAuth();
-            if (!res || res.success === false) return null;
-            if (Object.prototype.hasOwnProperty.call(res, 'data')) {
-                return res.data ?? null;
+            try {
+                const res = await restaurantService.getRestaurantByAuth();
+                if (!res || res.success === false) return null;
+                if (Object.prototype.hasOwnProperty.call(res, 'data')) {
+                    return res.data ?? null;
+                }
+                return res;
+            } catch (error) {
+                const message =
+                    error?.message ||
+                    error?.data?.message ||
+                    error?.response?.data?.message ||
+                    '';
+                if (/store details not found/i.test(message)) return null;
+                throw error;
             }
-            return res;
         },
         staleTime: 30 * 60 * 1000, // 30 minutes
     });
