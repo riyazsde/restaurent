@@ -117,7 +117,7 @@ export const useSlots = (options = {}) => {
             if (!res || res.success === false) {
                 throw new Error(res?.message || 'Failed to load restaurant slots');
             }
-            return Array.isArray(res.data) ? res.data : [];
+            return res.data ?? res;
         },
         ...options
     });
@@ -210,8 +210,7 @@ export const useGetGeneratedSlotsMutation = () => {
     return useMutation({
         mutationFn: (payload) => {
             if (payload && typeof payload === 'object') {
-                return slotsService.getAvailableSlots(payload.tableId, payload.date)
-                    .catch(() => slotsService.getGeneratedSlots(payload.tableId));
+                return slotsService.getAvailableSlots(payload.tableId, payload.date);
             }
             return slotsService.getGeneratedSlots(payload);
         }

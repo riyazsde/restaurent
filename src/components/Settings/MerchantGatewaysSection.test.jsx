@@ -174,6 +174,41 @@ describe('MerchantGatewaysSection mobile money setup', () => {
         expect(screen.queryByDisplayValue('secret-token')).not.toBeInTheDocument();
     });
 
+    test('resolves the restaurant ID from the store profile', async () => {
+        useRestaurant.mockReturnValue({ data: { Store_id: 68 } });
+        usePaymentGateways.mockReturnValue({
+            data: { configs: [], providers: [] },
+            isLoading: false,
+            isError: false,
+            refetch: jest.fn().mockResolvedValue({ data: { configs: [] } })
+        });
+        render(<MerchantGatewaysSection />);
+
+        fireEvent.click(screen.getAllByRole('button', { name: 'gatewayConnect.connect' })[0]);
+        fireEvent.change(screen.getByLabelText('gatewayConnect.merchantWallet'), {
+            target: { value: 'demo-ci-mtn' }
+        });
+        fireEvent.change(screen.getByLabelText(/gatewayConnect\.connectorUrl/), {
+            target: { value: 'https://connector.example.com/' }
+        });
+        fireEvent.change(screen.getByLabelText('gatewayConnect.connectorToken'), {
+            target: { value: 'secret-token' }
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'gatewayConnect.saveConnector' }));
+
+        await waitFor(() => expect(gatewayPaymentsApi.provisionConnector).toHaveBeenCalledWith(
+            68,
+            'CI',
+            'mtn',
+            'test',
+            {
+                merchant_account_id: 'demo-ci-mtn',
+                connector_url: 'https://connector.example.com',
+                connector_token: 'secret-token'
+            }
+        ));
+    });
+
     test('allows platform admins to provision for the manually selected restaurant', async () => {
         mockAuthStoreState.userRole = 'Platform Admin';
         render(<MerchantGatewaysSection />);

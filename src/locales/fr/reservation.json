@@ -101,7 +101,7 @@
         "date": "Date*",
         "people": "Nombre de personnes*",
         "paymentStatus": "Statut",
-        "noTableSlots": "Aucun créneau disponible trouvé pour la table sélectionnée.",
+        "noTableSlots": "Aucun créneau de réservation n'est disponible à cette date. Configurez des créneaux ou choisissez une autre date.",
         "notes": "Notes",
         "seats": "Places",
         "save": "Enregistrer",

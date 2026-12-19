@@ -29,15 +29,14 @@ const buildPromotionPayload = (data, includeId = false) => ({
 class PromotionService {
     async getAll(params = { page: 1, limit: 10, search: '' }) {
         try {
-            const queryParams = new URLSearchParams();
-            if (params.page) queryParams.append('page', params.page);
-            if (params.limit) queryParams.append('limit', params.limit);
-            if (params.search) queryParams.append('search', params.search);
-            if (params.status !== undefined && params.status !== '') {
-                queryParams.append('Status', params.status);
-            }
+            const queryParams = {};
+            if (params.page !== undefined && params.page !== '') queryParams.page = params.page;
+            if (params.limit !== undefined && params.limit !== '') queryParams.limit = params.limit;
+            if (params.search) queryParams.search = params.search;
+            const status = params.Status ?? params.status;
+            if (status !== undefined && status !== '') queryParams.Status = status;
 
-            const response = await api.get(`/restaurant/promotions/getall?${queryParams.toString()}`);
+            const response = await api.get('/promotions/getall', { params: queryParams });
             return response.data;
         } catch (error) {
             throw error.response?.data || error;
@@ -47,7 +46,7 @@ class PromotionService {
     async getById(id) {
         try {
             const targetId = typeof id === 'object' ? (id.Promotion_id || id._id || id.id) : id;
-            const response = await api.get(`/restaurant/promotions/getbyid/${targetId}`);
+            const response = await api.get(`/promotions/getbyid/${targetId}`);
             return response.data;
         } catch (error) {
             throw error.response?.data || error;
@@ -57,7 +56,7 @@ class PromotionService {
     async create(data) {
         try {
             const payload = buildPromotionPayload(data);
-            const response = await api.post('/restaurant/promotions/create', payload);
+            const response = await api.post('/promotions/create', payload);
             return response.data;
         } catch (error) {
             throw error.response?.data || error;
@@ -67,7 +66,7 @@ class PromotionService {
     async update(data) {
         try {
             const payload = buildPromotionPayload(data, true);
-            const response = await api.put('/restaurant/promotions/update', payload);
+            const response = await api.put('/promotions/update', payload);
             return response.data;
         } catch (error) {
             throw error.response?.data || error;
@@ -77,23 +76,17 @@ class PromotionService {
     async toggleStatus(id, status) {
         try {
             const targetId = typeof id === 'object' ? (id.Promotion_id ?? id._id ?? id.id) : id;
-            const response = await api.patch(`/restaurant/promotions/status/${targetId}`, { Status: Boolean(status) });
+            const response = await api.patch(`/promotions/status/${targetId}`, { Status: Boolean(status) });
             return response.data;
         } catch (error) {
-            try {
-                const targetId = typeof id === 'object' ? (id.Promotion_id ?? id._id ?? id.id) : id;
-                const fallback = await api.put(`/restaurant/promotions/status/${targetId}`, { Status: Boolean(status) });
-                return fallback.data;
-            } catch (fallbackError) {
-                throw error.response?.data || error;
-            }
+            throw error.response?.data || error;
         }
     }
 
     async delete(id) {
         try {
             const targetId = typeof id === 'object' ? (id.Promotion_id ?? id._id ?? id.id) : id;
-            const response = await api.delete(`/restaurant/promotions/delete/${targetId}`);
+            const response = await api.delete(`/promotions/delete/${targetId}`);
             return response.data;
         } catch (error) {
             throw error.response?.data || error;

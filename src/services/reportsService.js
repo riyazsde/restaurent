@@ -1,80 +1,44 @@
 import api from '../api/api';
+import { API_ENDPOINTS } from '../utils/constants';
 
 class ReportsService {
   /**
-   * Get report based on period and optional dashboard filter.
-   * Accepts an optional custom date range (start_date / end_date) which is
-   * forwarded to the endpoint as query params.
-   * Normalizes both camelCase and PascalCase keys returned by the backend.
+   * Get a period report with optional URL filters and normalize top-seller casing.
    */
   async getReportByPeriod(period, customFilter = null, startDate = null, endDate = null) {
-    let endpoint = '/restaurant/reports/reports_today';
-    let dashFilter = customFilter || 'week';
+    const endpoints = {
+      Today: API_ENDPOINTS.REPORTS_TODAY,
+      'This Month': API_ENDPOINTS.REPORTS_MONTH,
+      'Six Month': API_ENDPOINTS.REPORTS_SIX_MONTHS,
+      'One Year': API_ENDPOINTS.REPORTS_ONE_YEAR
+    };
+    const endpoint = endpoints[period] || API_ENDPOINTS.REPORTS_TODAY;
 
-    switch (period) {
-      case 'Today':
-        endpoint = '/restaurant/reports/reports_today';
-        dashFilter = customFilter || 'week';
-        break;
-      case 'This Month':
-        endpoint = '/restaurant/reports/reports_month';
-        dashFilter = customFilter || 'month';
-        break;
-      case 'Six Month':
-        endpoint = '/restaurant/reports/reports_six_month';
-        dashFilter = customFilter || 'year';
-        break;
-      case 'One Year':
-        endpoint = '/restaurant/reports/reports_one_year';
-        dashFilter = customFilter || 'year';
-        break;
-      default:
-        endpoint = '/restaurant/reports/reports_today';
-        dashFilter = customFilter || 'week';
-    }
-
-    // Forward custom date range only when both ends are provided
     const params = {};
+    if (customFilter) params.filter = customFilter;
     if (startDate && endDate) {
       params.start_date = startDate;
       params.end_date = endDate;
     }
 
     try {
-      const [periodRes, dashRes] = await Promise.allSettled([
-        api.get(endpoint, { params }),
-        api.get('/restaurant/reports/dashboard', { params: { filter: dashFilter } })
-      ]);
-
-      const unwrap = (res) => {
-        if (res.status !== 'fulfilled') return {};
-        const body = res.value?.data;
-        if (body && typeof body === 'object') {
-          return body.data && typeof body.data === 'object' ? body.data : body;
-        }
-        return {};
-      };
-
-      const periodData = unwrap(periodRes);
-      const dashData = unwrap(dashRes);
-
-      const pickArray = (...candidates) => {
-        for (const c of candidates) {
-          if (Array.isArray(c) && c.length > 0) return c;
-        }
-        return [];
-      };
-
-      const topSellers = pickArray(
-        periodData.TopSellers,
-        periodData.topSellers
-      );
+      const response = await api.get(endpoint, { params });
+      const body = response?.data;
+      const periodData = body?.data && typeof body.data === 'object'
+        ? body.data
+        : body;
+      if (!periodData || typeof periodData !== 'object') {
+        throw new Error('The reports endpoint returned an invalid response.');
+      }
+      const topSellers = Array.isArray(periodData.TopSellers)
+        ? periodData.TopSellers
+        : Array.isArray(periodData.topSellers)
+          ? periodData.topSellers
+          : [];
 
       return {
-        ...dashData,
         ...periodData,
-        TopSellers: topSellers,
-        dashboardData: dashData
+        TopSellers: topSellers
       };
     } catch (error) {
       throw this.handleError(error);

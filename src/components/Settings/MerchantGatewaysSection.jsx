@@ -57,9 +57,21 @@ const DEFAULT_MOBILE_MONEY_SCOPES = [
 ];
 const GATEWAY_ENVIRONMENTS = ['test', 'live'];
 const getAuthenticatedRestaurantId = (user) => {
-    const restaurant = user?.Restaurant_id ?? user?.restaurant_id;
+    const restaurant = user?.Restaurant_id
+        ?? user?.restaurant_id
+        ?? user?.Store_id
+        ?? user?.store_id
+        ?? user?.restaurantId
+        ?? user?.storeId
+        ?? user?.restaurant
+        ?? user?.store;
     const id = restaurant && typeof restaurant === 'object'
-        ? restaurant.Restaurant_id ?? restaurant.restaurant_id ?? restaurant.id ?? restaurant._id
+        ? restaurant.Restaurant_id
+            ?? restaurant.restaurant_id
+            ?? restaurant.Store_id
+            ?? restaurant.store_id
+            ?? restaurant.id
+            ?? restaurant._id
         : restaurant;
     return (typeof id === 'string' || typeof id === 'number') && String(id).trim()
         ? id

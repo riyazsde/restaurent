@@ -1,6 +1,9 @@
 jest.mock('../api/api', () => ({
+    get: jest.fn(),
     post: jest.fn(),
-    put: jest.fn()
+    put: jest.fn(),
+    patch: jest.fn(),
+    delete: jest.fn()
 }));
 
 import api from '../api/api';
@@ -10,6 +13,9 @@ describe('promotionService structured POS coupons', () => {
     beforeEach(() => {
         api.post.mockReset();
         api.put.mockReset();
+        api.get.mockReset();
+        api.patch.mockReset();
+        api.delete.mockReset();
     });
 
     it('sends the structured eligibility and discount fields when creating a coupon', async () => {
@@ -32,7 +38,7 @@ describe('promotionService structured POS coupons', () => {
         await promotionService.create(coupon);
 
         expect(api.post).toHaveBeenCalledWith(
-            '/restaurant/promotions/create',
+            '/promotions/create',
             coupon
         );
     });
@@ -48,9 +54,51 @@ describe('promotionService structured POS coupons', () => {
 
         await promotionService.create(promotion);
 
-        expect(api.post).toHaveBeenCalledWith('/restaurant/promotions/create', {
+        expect(api.post).toHaveBeenCalledWith('/promotions/create', {
             ...promotion,
             Status: true
         });
+    });
+
+    it('loads restaurant promotions using the new route and documented query names', async () => {
+        api.get.mockResolvedValue({ data: { success: true, data: [] } });
+
+        await promotionService.getAll({
+            page: 2,
+            limit: 10,
+            search: 'happy',
+            status: true
+        });
+
+        expect(api.get).toHaveBeenCalledWith('/promotions/getall', {
+            params: { page: 2, limit: 10, search: 'happy', Status: true }
+        });
+    });
+
+    it('uses the promotion detail, update, status, and delete routes', async () => {
+        api.get.mockResolvedValue({ data: { success: true } });
+        api.put.mockResolvedValue({ data: { success: true } });
+        api.patch.mockResolvedValue({ data: { success: true } });
+        api.delete.mockResolvedValue({ data: { success: true } });
+
+        await promotionService.getById(12);
+        await promotionService.update({
+            Promotion_id: 12,
+            coupon_name: 'Happy Hour',
+            coupon_code: 'HAPPY40',
+            category: 'Happy hour',
+            offer: '2000 XOF off orders over 5000 XOF',
+            Status: true
+        });
+        await promotionService.toggleStatus(12, false);
+        await promotionService.delete(12);
+
+        expect(api.get).toHaveBeenCalledWith('/promotions/getbyid/12');
+        expect(api.put).toHaveBeenCalledWith('/promotions/update', expect.objectContaining({
+            Promotion_id: 12,
+            coupon_name: 'Happy Hour'
+        }));
+        expect(api.patch).toHaveBeenCalledWith('/promotions/status/12', { Status: false });
+        expect(api.delete).toHaveBeenCalledWith('/promotions/delete/12');
     });
 });

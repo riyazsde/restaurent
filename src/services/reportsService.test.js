@@ -8,38 +8,56 @@ jest.mock('../api/api', () => ({
     }
 }));
 
-describe('reportsService period-scoped top sellers', () => {
+describe('reportsService period routes', () => {
     beforeEach(() => {
         jest.clearAllMocks();
     });
 
-    it('uses top sellers from the selected period response, not the dashboard response', async () => {
+    it('uses the selected period response without making a dashboard request', async () => {
         const todaySellers = [{ item_name: 'Today item', total_quantity_sold: 6 }];
         const monthSellers = [{ item_name: 'Monthly item', total_quantity_sold: 173 }];
-        const dashboardSellers = [{ item_name: 'Unscoped dashboard item', total_quantity_sold: 999 }];
 
         api.get
             .mockResolvedValueOnce({ data: { data: { TopSellers: todaySellers } } })
-            .mockResolvedValueOnce({ data: { data: { TopSellers: dashboardSellers } } })
-            .mockResolvedValueOnce({ data: { data: { topSellers: monthSellers } } })
-            .mockResolvedValueOnce({ data: { data: { TopSellers: dashboardSellers } } });
+            .mockResolvedValueOnce({ data: { data: { topSellers: monthSellers } } });
 
         const today = await reportsService.getReportByPeriod('Today');
         const month = await reportsService.getReportByPeriod('This Month');
 
         expect(today.TopSellers).toEqual(todaySellers);
         expect(month.TopSellers).toEqual(monthSellers);
-        expect(api.get).toHaveBeenNthCalledWith(1, '/restaurant/reports/reports_today', { params: {} });
-        expect(api.get).toHaveBeenNthCalledWith(3, '/restaurant/reports/reports_month', { params: {} });
+        expect(api.get).toHaveBeenNthCalledWith(1, '/restaurant/reports_today', { params: {} });
+        expect(api.get).toHaveBeenNthCalledWith(2, '/restaurant/reports_month', { params: {} });
+        expect(api.get).toHaveBeenCalledTimes(2);
     });
 
-    it('does not use dashboard sellers when the selected period has none', async () => {
-        api.get
-            .mockResolvedValueOnce({ data: { data: { totalOrders: 6 } } })
-            .mockResolvedValueOnce({ data: { data: { TopSellers: [{ item_name: 'Dashboard', total_quantity_sold: 3 }] } } });
+    it('uses the documented report filters and date range as query parameters', async () => {
+        api.get.mockResolvedValue({ data: { data: { totalOrders: 6 } } });
 
-        const report = await reportsService.getReportByPeriod('Today');
+        const report = await reportsService.getReportByPeriod(
+            'Today',
+            'six_month',
+            '2026-06-01',
+            '2026-12-01'
+        );
 
         expect(report.TopSellers).toEqual([]);
+        expect(api.get).toHaveBeenCalledWith('/restaurant/reports_today', {
+            params: {
+                filter: 'six_month',
+                start_date: '2026-06-01',
+                end_date: '2026-12-01'
+            }
+        });
+    });
+
+    it('uses the six-month and one-year report routes', async () => {
+        api.get.mockResolvedValue({ data: { data: {} } });
+
+        await reportsService.getReportByPeriod('Six Month');
+        await reportsService.getReportByPeriod('One Year');
+
+        expect(api.get).toHaveBeenNthCalledWith(1, '/restaurant/reports_six_month', { params: {} });
+        expect(api.get).toHaveBeenNthCalledWith(2, '/restaurant/reports_one_year', { params: {} });
     });
 });

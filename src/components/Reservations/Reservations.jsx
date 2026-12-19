@@ -34,7 +34,10 @@ import {
     buildReservationCreatePayload,
     toReservationDateTimeISO
 } from '../../utils/reservationPayload';
-import { extractGeneratedReservationSlots } from '../../utils/reservationSlotUtils';
+import {
+    extractGeneratedReservationSlots,
+    getAvailableReservationSlotOptions
+} from '../../utils/reservationSlotUtils';
 import {
     getReservationDisplayDate,
     getReservationDisplayTime
@@ -400,6 +403,15 @@ const Reservations = () => {
         () => getReservationTableOptions(allTables, floors, t),
         [allTables, floors, t]
     );
+    const reservationSlotOptions = useMemo(
+        () => getAvailableReservationSlotOptions(
+            tableSpecificSlots,
+            slots,
+            selectedTables,
+            reservationDate
+        ),
+        [reservationDate, selectedTables, slots, tableSpecificSlots]
+    );
 
     // Form Data - New Customer
     const [newPhone, setNewPhone] = useState('');
@@ -507,6 +519,44 @@ const Reservations = () => {
     // Synchronize and transform slots from both useSlots and useGeneratedSlots
     useEffect(() => {
         const transformedSlots = [];
+        const appendGeneratedSlots = (generated, source) => {
+            generated.forEach((slot, index) => {
+                if (!slot || (typeof slot !== 'string' && typeof slot !== 'object')) return;
+                const raw = typeof slot === 'string' ? { time: slot } : slot;
+                const timeValue = raw.slots_time || raw.time || '';
+                const [rangeStart, rangeEnd] = String(timeValue)
+                    .split(/\s*(?:-|–|—|\bto\b)\s*/i);
+                const from = raw.from || raw.start_time || rangeStart;
+                if (!from) return;
+                const to = raw.to || raw.end_time || rangeEnd || from;
+                const slotsTime = raw.slots_time
+                    || (rangeEnd ? `${from} - ${to}` : getSlotTimeRange(from));
+                const category = normalizeSlotCategory(raw.period || raw.slots)
+                    || categorizeTimeSlot(from);
+                const persistedId = raw.slot_id || raw._id || raw.id;
+
+                transformedSlots.push({
+                    slot_id: persistedId || `${source}-${raw.date || raw.day || 'slot'}-${index}`,
+                    day: raw.day || 'All',
+                    date: raw.date,
+                    slots: category,
+                    slots_time: slotsTime,
+                    from,
+                    to,
+                    label: raw.label || from,
+                    isFull: Boolean(
+                        raw.isFull
+                        || raw.full
+                        || raw.is_booked
+                        || raw.booked
+                        || raw.available === false
+                        || raw.is_available === false
+                    ),
+                    isGenerated: true,
+                    isPersisted: Boolean(persistedId)
+                });
+            });
+        };
 
         if (rawSlotsDataApi) {
             const apiSlots = Array.isArray(rawSlotsDataApi)
@@ -560,60 +610,42 @@ const Reservations = () => {
                 });
             }
 
-            // 2. Generated availability slots from backend (e.g. generated_slots: [{ date, day, slots }])
+            // 2. Generated availability slots from backend
             if (apiData && apiData.generated_slots && Array.isArray(apiData.generated_slots)) {
-                const todaySlotGroup = apiData.generated_slots[0];
-                if (todaySlotGroup && Array.isArray(todaySlotGroup.slots)) {
-                    todaySlotGroup.slots.forEach((s, idx) => {
-                        const fromStr = s.from || '09:00 AM';
-                        const toStr = s.to || '10:00 AM';
-                        const category = categorizeTimeSlot(fromStr);
-                        transformedSlots.push({
-                            slot_id: s._id || `gen-${todaySlotGroup.date}-${idx}`,
-                            day: todaySlotGroup.day,
-                            date: todaySlotGroup.date,
-                            slots: category,
-                            slots_time: s.slots_time || `${fromStr} - ${toStr}`,
-                            from: fromStr,
-                            to: toStr,
-                            label: fromStr,
-                            isFull: Boolean(s.full || s.booked || s.available === false),
-                            isGenerated: true
-                        });
-                    });
-                }
+                appendGeneratedSlots(
+                    extractGeneratedReservationSlots(apiData.generated_slots, reservationDate),
+                    'config'
+                );
             }
         }
 
         // Also incorporate generated slots from GET /restaurant/restaurant_slot/generated
-        const genList = Array.isArray(generatedSlotsApi)
-            ? generatedSlotsApi
-            : Array.isArray(generatedSlotsApi?.slots)
-            ? generatedSlotsApi.slots
-            : Array.isArray(generatedSlotsApi?.data)
-            ? generatedSlotsApi.data
-            : [];
-
-        if (genList.length > 0) {
-            genList.forEach((g, idx) => {
-                const fromStr = typeof g === 'string' ? g.split('-')[0]?.trim() : g.from || g.start_time || g.time || '09:00 am';
-                const toStr = typeof g === 'string' ? g.split('-')[1]?.trim() || fromStr : g.to || g.end_time || fromStr;
-                const cat = g.slots || g.period || categorizeTimeSlot(fromStr);
-                transformedSlots.push({
-                    slot_id: g.slot_id || `gen-${idx}`,
-                    day: g.day || 'All',
-                    slots: cat,
-                    slots_time: g.slots_time || `${fromStr} - ${toStr}`,
-                    from: fromStr,
-                    to: toStr,
-                    label: fromStr,
-                    isFull: Boolean(g.isFull || g.is_booked || g.booked)
-                });
-            });
-        }
+        const generatedData = generatedSlotsApi?.data?.data
+            ?? generatedSlotsApi?.data
+            ?? generatedSlotsApi;
+        const generatedSlotSource = Array.isArray(generatedData)
+            ? generatedData
+            : Array.isArray(generatedData?.generated_slots)
+                ? generatedData.generated_slots
+                : Array.isArray(generatedData?.slots)
+                    ? generatedData.slots
+                    : (
+                        generatedData?.grouped_slots
+                        || (!Array.isArray(generatedData?.slots)
+                            && generatedData?.slots
+                            && typeof generatedData.slots === 'object')
+                        || ['morning', 'noon', 'lunch', 'evening', 'dinner']
+                            .some((period) => Array.isArray(generatedData?.[period]))
+                    )
+                        ? [generatedData]
+                        : [];
+        appendGeneratedSlots(
+            extractGeneratedReservationSlots(generatedSlotSource, reservationDate),
+            'generated'
+        );
 
         setSlots(transformedSlots);
-    }, [rawSlotsDataApi, generatedSlotsApi]);
+    }, [rawSlotsDataApi, generatedSlotsApi, reservationDate]);
 
     // Compute grouped slots for the Figma Slots tab (Morning Slots, Lunch Slots, Dinner Slots)
     const groupedDisplaySlots = useMemo(() => {
@@ -922,7 +954,19 @@ const Reservations = () => {
                     responseData?.slots,
                     responseData?.grouped_slots
                 ];
-                let slotsData = Array.isArray(responseData)
+                const generatedDays = Array.isArray(responseData)
+                    ? responseData
+                    : Array.isArray(responseData?.generated_slots)
+                        ? responseData.generated_slots
+                        : Array.isArray(responseData?.data?.generated_slots)
+                            ? responseData.data.generated_slots
+                            : [];
+                const hasGeneratedDayGroups = generatedDays.some((day) => (
+                    day
+                    && typeof day === 'object'
+                    && (day.grouped_slots || (day.date && Array.isArray(day.slots)))
+                ));
+                let slotsData = Array.isArray(responseData) && !hasGeneratedDayGroups
                     ? responseData
                     : [];
                 groupedSlots.forEach((group) => {
@@ -934,11 +978,10 @@ const Reservations = () => {
                         });
                     }
                 });
-                if (!slotsData.length && Array.isArray(responseData?.generated_slots)) {
-                    slotsData = extractGeneratedReservationSlots(
-                        responseData.generated_slots,
-                        reservationDate
-                    );
+                if (!slotsData.length && generatedDays.length > 0) {
+                    slotsData = hasGeneratedDayGroups
+                        ? extractGeneratedReservationSlots(generatedDays, reservationDate)
+                        : generatedDays;
                 }
                 if (!slotsData.length && Array.isArray(responseData?.data?.slots)) {
                     slotsData = responseData.data.slots;
@@ -1018,8 +1061,8 @@ const Reservations = () => {
             toast.error(t('validation.selectDate'));
             return;
         }
-        const selectedSlotData = [...slots, ...tableSpecificSlots].find(
-            (slot) => (slot.isPersisted || slot.isTableSpecific) && String(slot.slot_id) === String(selectedSlot)
+        const selectedSlotData = reservationSlotOptions.find(
+            (slot) => String(slot.slot_id) === String(selectedSlot)
         );
         if (!selectedSlotData) {
             toast.error(t('validation.selectSlot'));
@@ -1207,7 +1250,8 @@ const Reservations = () => {
             }
 
             const selectedSlotData = [...slots, ...tableSpecificSlots].find(
-                (s) => (s.isPersisted || s.isTableSpecific) && String(s.slot_id) === String(selectedSlot)
+                (s) => (s.isPersisted || s.isCustom || s.isGenerated || s.isTableSpecific)
+                    && String(s.slot_id) === String(selectedSlot)
             );
 
             const dateObj = reservationDate ? new Date(reservationDate) : new Date(selectedReservation.Date_time || Date.now());
@@ -1684,6 +1728,8 @@ const Reservations = () => {
                                             }
                                             setReservationDate(val);
                                             setSelectedSlot('');
+                                            setTableSpecificSlots([]);
+                                            setTableSpecificSlots([]);
                                         }}
                                         className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
                                     />
@@ -1756,12 +1802,7 @@ const Reservations = () => {
                                         required
                                     >
                                         <option value="">{t('form.options.selectSlot')}</option>
-                                        {(selectedTables.length > 0
-                                            ? tableSpecificSlots.filter((slot) =>
-                                                selectedTables.some((tableId) => String(tableId) === String(slot.table_id))
-                                            )
-                                            : slots.filter((slot) => slot.isPersisted)
-                                        ).map((slot) => (
+                                        {reservationSlotOptions.map((slot) => (
                                             <option key={`${slot.table_id || 'global'}-${slot.slot_id}`} value={slot.slot_id}>
                                                 {t(`slots.${String(slot.slots || '').toLowerCase()}`)} - {slot.slots_time}
                                             </option>
@@ -1769,11 +1810,9 @@ const Reservations = () => {
                                     </select>
                                     <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
                                 </div>
-                                {selectedTables.length > 0 && tableSpecificSlots.filter((slot) =>
-                                    selectedTables.some((tableId) => String(tableId) === String(slot.table_id))
-                                ).length === 0 && (
+                                {reservationSlotOptions.length === 0 && (
                                     <p className="mt-1.5 text-xs text-amber-700">
-                                        {t('form.noTableSlots', 'No available slots found for the selected table.')}
+                                        {t('form.noTableSlots', 'No reservation slots are available for this date. Configure slots or choose another date.')}
                                     </p>
                                 )}
                             </div>

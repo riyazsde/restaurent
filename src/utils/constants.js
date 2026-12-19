@@ -19,10 +19,10 @@ export const API_ENDPOINTS = {
   REFRESH_TOKEN: '/auth/refresh-token',
 
   // Reports endpoints
-  REPORTS_TODAY: '/restaurant/reports/reports_today',
-  REPORTS_MONTH: '/restaurant/reports/reports_month',
-  REPORTS_SIX_MONTHS: '/restaurant/reports/reports_six_month',
-  REPORTS_ONE_YEAR: '/restaurant/reports/reports_one_year',
+  REPORTS_TODAY: '/restaurant/reports_today',
+  REPORTS_MONTH: '/restaurant/reports_month',
+  REPORTS_SIX_MONTHS: '/restaurant/reports_six_month',
+  REPORTS_ONE_YEAR: '/restaurant/reports_one_year',
 
   // Customer endpoints
   CUSTOMERS_GET_ALL: '/restaurant/customer/getall',

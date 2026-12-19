@@ -51,7 +51,7 @@ const slotsService = {
             const params = {};
             if (tableId) params.table_id = tableId;
             if (date) params.date = date;
-            const response = await api.get('/employee/reservations/slots', { params });
+            const response = await api.get('/restaurant/restaurant_slot/generated', { params });
             return response.data;
         } catch (error) {
             console.error('Error fetching available reservation slots:', error);

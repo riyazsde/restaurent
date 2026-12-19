@@ -101,7 +101,7 @@
         "date": "Date*",
         "people": "People Count*",
         "paymentStatus": "Status",
-        "noTableSlots": "No available slots found for the selected table.",
+        "noTableSlots": "No reservation slots are available for this date. Configure slots or choose another date.",
         "notes": "Notes",
         "seats": "Seats",
         "save": "Save",
