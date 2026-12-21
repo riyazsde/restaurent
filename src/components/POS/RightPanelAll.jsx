@@ -158,13 +158,14 @@ const SlotPicker = ({
     if (error) {
         return (
             <div className="mb-3 text-[11px] text-red-600 px-2 py-2 bg-red-50 rounded-lg">
-                <p>{t('slotsError', 'Unable to load slots. Please try again.')}</p>
+                <p>{t('slotsError', 'Unable to load slots. If this is a new restaurant, set up working hours and booking slots in Reservations, then try again.')}</p>
                 {!hasConfiguredSlots && (
                     <Link
                         to="/dashboard/reservations"
+                        state={{ reservationsTab: 'availability' }}
                         className="inline-block mt-1 text-purple-700 underline hover:text-purple-900"
                     >
-                        {t('createSlotsLink', 'Click here to create slots')}
+                        {t('createSlotsLink', 'Create working hours and slots')}
                     </Link>
                 )}
             </div>
@@ -180,12 +181,13 @@ const SlotPicker = ({
         }
         return (
             <div className="mb-3 text-[11px] text-gray-600 px-2 py-2 bg-gray-50 rounded-lg">
-                <p>{t('noSlotsConfigured', 'No time slots are configured for this restaurant. You can still send this dine-in order without a slot.')}</p>
+                <p>{t('noSlotsConfigured', 'Working hours and booking slots are not set up yet. Create working hours in Reservations to show available dine-in times. You can still send this order without a slot.')}</p>
                 <Link
                     to="/dashboard/reservations"
+                    state={{ reservationsTab: 'availability' }}
                     className="inline-block mt-1 text-purple-700 underline hover:text-purple-900"
                 >
-                    {t('manageSlots', 'Manage slots in Reservations')}
+                    {t('manageSlots', 'Set up working hours and slots')}
                 </Link>
             </div>
         );

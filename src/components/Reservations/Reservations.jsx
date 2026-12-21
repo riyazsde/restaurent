@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { FiFilter, FiChevronDown } from 'react-icons/fi';
 import { BiExport } from 'react-icons/bi';
 import { FaUsers, FaPen, FaRegCalendarTimes, FaTrash } from 'react-icons/fa';
@@ -293,7 +294,10 @@ const SlotSkeleton = () => (
 
 const Reservations = () => {
     const { t } = useTranslation('reservation');
-    const [activeTab, setActiveTab] = useState('offline');
+    const location = useLocation();
+    const [activeTab, setActiveTab] = useState(
+        location.state?.reservationsTab === 'availability' ? 'availability' : 'offline'
+    );
 
     // Modal States
     const [showAddReservation, setShowAddReservation] = useState(false);
