@@ -50,15 +50,84 @@ describe('POS generated slot availability', () => {
         expect(flattenAvailablePosSlots({ data: { generated_slots: null } })).toEqual([]);
     });
 
+    test('hides a slot already booked for the selected table and date', () => {
+        const response = {
+            data: {
+                generated_slots: [{
+                    date: '2026-12-25',
+                    day: 'Friday',
+                    slots: [
+                        { _id: 'slot-1', slots_time: '12:00 PM - 01:00 PM', available: true },
+                        { _id: 'slot-2', slots_time: '01:00 PM - 02:00 PM', available: true },
+                        { _id: 'slot-3', slots_time: '02:00 PM - 03:00 PM', available: true, is_full: true }
+                    ]
+                }]
+            }
+        };
+        const bookings = [{
+            Reservations_id: 100,
+            Table_id: 5,
+            Date_time: '2026-12-25T12:00:00.000Z',
+            slots_time: '12:00 PM - 01:00 PM',
+            Status: true
+        }];
+
+        expect(flattenAvailablePosSlots(response, bookings, 5).map((slot) => slot._id))
+            .toEqual(['slot-2']);
+
+        expect(flattenAvailablePosSlots(response, [
+            { ...bookings[0], Date_time: '2026-12-26T12:00:00.000Z' },
+            { ...bookings[0], Table_id: 6 },
+            { ...bookings[0], Status: 'Cancelled' }
+        ], 5)).toHaveLength(2);
+        expect(flattenAvailablePosSlots(response, [{
+            POS_Order_id: 101,
+            Table_id: 5,
+            Restaurant_slot_id: 'slot-1',
+            Slot_Date: '2026-12-25',
+            Slot_Time: '12:00 PM - 01:00 PM',
+            Order_Status: 'Preparing'
+        }], 5).map((slot) => slot._id)).toEqual(['slot-2']);
+    });
+
+    test('uses the canonical slot identifier and date in the POS order payload', () => {
+        const payload = buildPosOrderPayload({
+            cartItems: [{ item_id: 1, item_Quentry: 1 }],
+            diningOption: 'Dine in',
+            selectedTable: { Table_id: 5 },
+            slot: {
+                slot_id: 'slot-1',
+                slot_type: 'lunch',
+                slots_time: '12:00 PM - 01:00 PM',
+                date: '2026-12-25'
+            },
+            kitchenId: 1
+        });
+
+        expect(payload).toMatchObject({
+            Restaurant_slot_id: 'slot-1',
+            Slot_Type: 'lunch',
+            Slot_Time: '12:00 PM - 01:00 PM',
+            Slot_Date: '2026-12-25'
+        });
+    });
+
     test('recognizes the saved order after its now-booked slot is cleared from selection', () => {
         expect(hasSamePosOrderExceptSlot(
-            { items: [{ item_id: 7 }], Table_id: 2, client_order_id: 'retry' },
+            {
+                items: [{ item_id: 7 }],
+                Table_id: 2,
+                Restaurant_slot_id: 'slot-2',
+                Slot_Date: '2026-12-26',
+                client_order_id: 'retry'
+            },
             {
                 items: [{ item_id: 7 }],
                 Table_id: 2,
                 Restaurant_slot_id: 'slot-1',
                 Slot_Type: 'lunch',
                 Slot_Time: '12:00 - 13:00',
+                Slot_Date: '2026-12-25',
                 client_order_id: 'original'
             }
         )).toBe(true);

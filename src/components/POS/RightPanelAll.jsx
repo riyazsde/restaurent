@@ -16,6 +16,8 @@ import useAuthStore from '../../store/authStore';
 import { useCustomers, useCreateCustomer, useUpdateCustomer, useSearchCustomersMutation } from '../../hooks/queries/useCustomers';
 import { useTables } from '../../hooks/queries/useTables';
 import { useKitchenStations, useSendToKitchen } from '../../hooks/queries/useKitchen';
+import { useOrders } from '../../hooks/queries/useOrders';
+import { useReservations } from '../../hooks/queries/useReservations';
 import posService from '../../services/posService';
 import { clearPosOrderRequest, preparePosOrderRequest } from './utils/posDraftStorage';
 import Dropdown from '../common/Dropdown';
@@ -496,10 +498,43 @@ const RightPanelAll = ({
         data: slotsResponse,
         isLoading: slotsLoading,
         isError: slotsError,
-    } = useGeneratedSlots(activeTableId, { includeFull: true });
+    } = useGeneratedSlots(activeTableId, {
+        includeFull: true,
+        staleTime: 0,
+        refetchInterval: 30 * 1000,
+        refetchOnWindowFocus: true
+    });
+    const {
+        data: slotOrders = [],
+        isLoading: isLoadingSlotOrders,
+        isError: isSlotOrdersError
+    } = useOrders({
+        staleTime: 0,
+        refetchInterval: 30 * 1000,
+        refetchOnWindowFocus: true
+    });
+    const {
+        data: slotReservations = [],
+        isLoading: isLoadingSlotReservations,
+        isError: isSlotReservationsError
+    } = useReservations({
+        staleTime: 0,
+        refetchInterval: 30 * 1000,
+        refetchOnWindowFocus: true
+    });
+    const isSlotAvailabilityLoading = slotsLoading || isLoadingSlotOrders || isLoadingSlotReservations;
+    const isSlotAvailabilityError = slotsError || isSlotOrdersError || isSlotReservationsError;
+    const slotBookings = useMemo(() => [
+        ...(Array.isArray(slotOrders) ? slotOrders : []),
+        ...(Array.isArray(slotReservations) ? slotReservations : [])
+    ], [slotOrders, slotReservations]);
     const availableSlotOptions = useMemo(
-        () => flattenAvailablePosSlots(slotsResponse),
-        [slotsResponse]
+        () => flattenAvailablePosSlots(
+            slotsResponse,
+            slotBookings,
+            activeTableId
+        ),
+        [activeTableId, slotBookings, slotsResponse]
     );
     const hasConfiguredSlots = useMemo(() => {
         const generatedDays = slotsResponse?.data?.generated_slots || slotsResponse?.generated_slots;
@@ -509,7 +544,7 @@ const RightPanelAll = ({
     }, [slotsResponse]);
 
     useEffect(() => {
-        if (!selectedSlot || !activeTableId || slotsLoading || slotsError) return;
+        if (!selectedSlot || !activeTableId || isSlotAvailabilityLoading || isSlotAvailabilityError) return;
 
         const selectedTime = selectedSlot.slots_time || selectedSlot.time;
         const isStillAvailable = availableSlotOptions.some((slot) => (
@@ -521,8 +556,8 @@ const RightPanelAll = ({
         availableSlotOptions,
         selectedSlot,
         setSelectedSlot,
-        slotsError,
-        slotsLoading
+        isSlotAvailabilityError,
+        isSlotAvailabilityLoading
     ]);
 
     /* ---------------------------------------------------- */
@@ -1066,12 +1101,12 @@ const RightPanelAll = ({
             !selectedSlot &&
             shouldRequireDineInSlot({
                 slots: availableSlotOptions,
-                loading: slotsLoading,
-                error: slotsError
+                loading: isSlotAvailabilityLoading,
+                error: isSlotAvailabilityError
             })
         ) {
             toast.warn(
-                slotsError
+                isSlotAvailabilityError
                     ? t('slotsError', 'Unable to load slots. Please try again.')
                     : t('pleaseSelectSlot', 'Please select a time slot for Dine in')
             );
@@ -1681,8 +1716,8 @@ const RightPanelAll = ({
                                 <SlotPicker
                                     availableSlots={availableSlotOptions}
                                     hasConfiguredSlots={hasConfiguredSlots}
-                                    loading={slotsLoading}
-                                    error={slotsError}
+                                    loading={isSlotAvailabilityLoading}
+                                    error={isSlotAvailabilityError}
                                     tableId={activeTableId}
                                     selectedSlot={selectedSlot}
                                     onSelectSlot={setSelectedSlot}

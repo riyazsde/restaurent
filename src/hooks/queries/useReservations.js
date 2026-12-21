@@ -70,6 +70,7 @@ export const useCreateReservation = (options = {}) => {
         mutationFn: (data) => reservationService.createReservation(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: RESERVATION_KEYS.ALL });
+            queryClient.invalidateQueries({ queryKey: ['restaurant-slots'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         },
         ...options

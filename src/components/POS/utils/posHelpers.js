@@ -7,13 +7,103 @@ export const shouldRequireDineInSlot = ({ slots, loading, error }) => (
     loading || error || (Array.isArray(slots) && slots.length > 0)
 );
 
-export const flattenAvailablePosSlots = (response) => {
+const normalizePosSlotId = (value) => {
+    if (value && typeof value === 'object') {
+        return value._id ?? value.slot_id ?? value.id ?? value.Table_id ?? null;
+    }
+    return value ?? null;
+};
+
+const normalizePosSlotDate = (value) => {
+    const date = String(value ?? '').trim();
+    const match = date.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : '';
+};
+
+const normalizePosSlotTime = (value) => String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, '')
+    .replace(/(^|-)0(?=\d:)/g, '$1');
+
+const isActiveSlotBooking = (booking) => {
+    if (booking?.Status === false || booking?.status === false) return false;
+    const status = String(
+        booking?.Order_Status
+            ?? booking?.order_status
+            ?? booking?.status
+            ?? booking?.Status
+            ?? ''
+    )
+        .trim()
+        .toLowerCase();
+    return status !== 'cancelled' && status !== 'canceled';
+};
+
+const isPosSlotBooked = (slot, bookings, tableId) => {
+    const slotId = normalizePosSlotId(slot.slot_id ?? slot._id ?? slot.id);
+    const slotDate = normalizePosSlotDate(slot.date);
+    const slotTime = normalizePosSlotTime(slot.slots_time ?? slot.time);
+    return bookings.some((booking) => {
+        if (!isActiveSlotBooking(booking)) return false;
+
+        const bookingSlotId = normalizePosSlotId(
+            booking.Restaurant_slot_id
+                ?? booking.restaurant_slot_id
+                ?? booking.slot_id
+                ?? booking.Slot_id
+        );
+        const bookingDate = normalizePosSlotDate(
+            booking.Slot_Date
+                ?? booking.slot_date
+                ?? booking.Reservation_Date
+                ?? booking.reservation_date
+                ?? (booking.Reservations_id || booking.Reservations_online !== undefined
+                    ? booking.Date_time
+                    : '')
+        );
+        const bookingTableId = normalizePosSlotId(
+            booking.Table_id ?? booking.table_id ?? booking.Table?.Table_id
+        );
+        if (
+            tableId != null
+            && (bookingTableId == null || String(bookingTableId) !== String(tableId))
+        ) return false;
+        if (!bookingDate || !slotDate || bookingDate !== slotDate) return false;
+        if (slotId != null && bookingSlotId != null && String(slotId) === String(bookingSlotId)) {
+            return true;
+        }
+
+        const bookingTime = normalizePosSlotTime(
+            booking.Slot_Time ?? booking.slot_time ?? booking.slots_time
+        );
+        return String(bookingTableId ?? '') === String(tableId ?? '')
+            && bookingTime !== ''
+            && bookingTime === slotTime;
+    });
+};
+
+export const flattenAvailablePosSlots = (response, bookings = [], tableId = null) => {
     const generatedDays = response?.data?.generated_slots || response?.generated_slots;
     if (!Array.isArray(generatedDays)) return [];
+    const activeBookings = Array.isArray(bookings) ? bookings : [];
 
     return generatedDays.flatMap((day) => (
         (Array.isArray(day?.slots) ? day.slots : [])
-            .filter((slot) => slot.available === true)
+            .map((slot) => ({
+                ...slot,
+                date: slot.date || day.date,
+                day: slot.day || day.day
+            }))
+            .filter((slot) => (
+                slot.available === true
+                && slot.is_available !== false
+                && slot.isFull !== true
+                && slot.is_full !== true
+                && slot.full !== true
+                && !isPosSlotBooked(slot, activeBookings, tableId)
+            ))
             .map((slot) => {
                 const slotsTime = slot.slots_time
                     || slot.time
@@ -32,7 +122,7 @@ export const flattenAvailablePosSlots = (response) => {
 export const hasSamePosOrderExceptSlot = (currentOrder, savedOrder) => {
     const omitSlotFields = (payload) => Object.fromEntries(
         Object.entries(payload || {}).filter(([key]) => (
-            !['Restaurant_slot_id', 'Slot_Type', 'Slot_Time', 'client_order_id'].includes(key)
+            !['Restaurant_slot_id', 'Slot_Type', 'Slot_Time', 'Slot_Date', 'client_order_id'].includes(key)
         ))
     );
 
@@ -698,9 +788,10 @@ export const buildPosOrderPayload = ({
     }
 
     if (isDineIn && slot) {
-        payload.Restaurant_slot_id = slot._id;
-        payload.Slot_Type = slot.slot_type;
-        payload.Slot_Time = slot.time;
+        payload.Restaurant_slot_id = slot.slot_id || slot._id || slot.id;
+        payload.Slot_Type = slot.slot_type || slot.slots;
+        payload.Slot_Time = slot.slots_time || slot.time;
+        if (slot.date) payload.Slot_Date = slot.date;
     }
 
     return payload;

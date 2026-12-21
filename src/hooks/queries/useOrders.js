@@ -6,7 +6,7 @@ import { QUERY_KEYS } from '../../utils/queryKeys';
 /**
  * Hook to fetch restaurant orders
  */
-export const useOrders = () => {
+export const useOrders = (options = {}) => {
     return useQuery({
         queryKey: [QUERY_KEYS.ORDERS],
         queryFn: async () => {
@@ -18,6 +18,7 @@ export const useOrders = () => {
         },
         staleTime: 30 * 1000,
         refetchInterval: 60 * 1000,
+        ...options
     });
 };
 
