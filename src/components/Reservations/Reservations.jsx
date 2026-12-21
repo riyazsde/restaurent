@@ -48,6 +48,8 @@ import SearchBar from '../common/SearchBar';
 import GradientOutlineButton from '../common/GradientOutlineButton';
 import useSearchStore from '../../store/searchStore';
 import SlotModal from './SlotModal';
+import ReservationDropdown from './ReservationDropdown';
+import ReservationSlotPickerModal from './ReservationSlotPickerModal';
 import RestaurantAvailabilityTab from './RestaurantAvailabilityTab';
 
 const normalizeSlotCategory = (category) => {
@@ -307,6 +309,7 @@ const Reservations = () => {
     const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
     const [showUpdateSuccess, setShowUpdateSuccess] = useState(false);
     const [showFilterModal, setShowFilterModal] = useState(false);
+    const [showReservationSlotPicker, setShowReservationSlotPicker] = useState(false);
 
     // Slot Modal States matching Figma 196-57529
     const [showSlotModal, setShowSlotModal] = useState(false);
@@ -432,6 +435,12 @@ const Reservations = () => {
         () => getReservationTableOptions(allTables, floors, t),
         [allTables, floors, t]
     );
+    const reservationCalendarOptions = useMemo(
+        () => selectedTables.length > 0
+            ? getAvailableReservationSlotOptions(tableSpecificSlots, slots, selectedTables)
+            : [],
+        [selectedTables, slots, tableSpecificSlots]
+    );
     const reservationSlotOptions = useMemo(
         () => getAvailableReservationSlotOptions(
             tableSpecificSlots,
@@ -441,6 +450,34 @@ const Reservations = () => {
         ),
         [reservationDate, selectedTables, slots, tableSpecificSlots]
     );
+    const selectedReservationSlot = [...reservationCalendarOptions, ...tableSpecificSlots, ...slots].find(
+        (slot) => String(slot.slot_id) === String(selectedSlot)
+    );
+    const customerDropdownOptions = useMemo(() => [
+        ...customers.map((customer) => ({
+            value: String(customer.Customer_id),
+            label: customer.Name,
+            description: customer.phone || ''
+        })),
+        { value: 'New Customer', label: t('form.newCustomer') }
+    ], [customers, t]);
+    const tableDropdownOptions = useMemo(
+        () => reservationTableOptions
+            .filter((option) => !selectedTables.includes(option.id))
+            .map((option) => ({ value: option.id, label: option.label })),
+        [reservationTableOptions, selectedTables]
+    );
+    const floorDropdownOptions = useMemo(
+        () => floors.map((floor) => ({
+            value: String(floor.Floor_id),
+            label: floor.Floor_Name
+        })),
+        [floors]
+    );
+    const paymentStatusOptions = useMemo(() => [
+        { value: 'UnPaid', label: t('form.options.unpaid') },
+        { value: 'Paid', label: t('form.options.paid') }
+    ], [t]);
 
     useEffect(() => {
         const requestId = tableSlotsRequestRef.current + 1;
@@ -461,7 +498,7 @@ const Reservations = () => {
             const slotGroups = await Promise.all(selectedTables.map(async (tableId) => {
                 const response = await getGeneratedSlotsRef.current({
                     tableId,
-                    date: reservationDate || null
+                    date: null
                 });
                 if (response?.success === false) {
                     throw new Error(response.message || 'Failed to load table availability');
@@ -473,7 +510,7 @@ const Reservations = () => {
                     : Array.isArray(responseData?.data?.generated_slots)
                         ? responseData.data.generated_slots
                         : [];
-                const rawSlots = extractGeneratedReservationSlots(generatedDays, reservationDate);
+                const rawSlots = extractGeneratedReservationSlots(generatedDays, '');
                 return rawSlots.map((raw, index) => {
                     const tableAvailability = Array.isArray(raw.tables)
                         ? raw.tables.find((table) => String(table?.table_id ?? table?.Table_id) === String(tableId))
@@ -505,9 +542,8 @@ const Reservations = () => {
                     slot.from
                     && slot.slots_time
                     && slot.available
-                    && (!reservationDate || (
-                        slot.date && getGeneratedDateKey(slot.date) === reservationDate
-                    ))
+                    && slot.date
+                    && getGeneratedDateKey(slot.date)
                 ));
             }));
 
@@ -536,7 +572,7 @@ const Reservations = () => {
                 tableSlotsRequestRef.current += 1;
             }
         };
-    }, [reservationDate, selectedTables]);
+    }, [selectedTables]);
 
     // Form Data - New Customer
     const [newPhone, setNewPhone] = useState('');
@@ -977,12 +1013,12 @@ const Reservations = () => {
         fetchReservations();
     };
 
-    const handleCustomerSelect = (e) => {
-        if (e.target.value === 'New Customer') {
+    const handleCustomerSelect = (customerId) => {
+        if (customerId === 'New Customer') {
             setShowAddReservation(false);
             setShowNewCustomer(true);
         } else {
-            setSelectedCustomer(e.target.value);
+            setSelectedCustomer(customerId);
         }
     };
 
@@ -1039,8 +1075,7 @@ const Reservations = () => {
         setShowAddReservation(true);
     };
 
-    const handleTableSelect = (e) => {
-        const tableId = e.target.value;
+    const handleTableSelect = (tableId) => {
         if (tableId && !selectedTables.includes(tableId)) {
             const pickedTableOption = allReservationTableOptions.find((option) => option.id === tableId);
             if (!pickedTableOption) {
@@ -1110,7 +1145,8 @@ const Reservations = () => {
         const availableTableIdsForSlot = new Set(
             tableSpecificSlots
                 .filter((slot) => (
-                    slot.slots_time === selectedSlotData.slots_time
+                    String(slot.slots_time || '').trim().toLowerCase()
+                    === String(selectedSlotData.slots_time || '').trim().toLowerCase()
                     && slot.date
                     && getGeneratedDateKey(slot.date) === reservationDate
                 ))
@@ -1333,6 +1369,15 @@ const Reservations = () => {
                 (s) => (s.isPersisted || s.isCustom || s.isGenerated || s.isTableSpecific)
                     && String(s.slot_id) === String(selectedSlot)
             );
+            if (
+                selectedTables.length > 0
+                && getReservationDateValue(reservationDate) !== getReservationDateValue(selectedReservation.Date_time)
+                && !selectedSlot
+            ) {
+                toast.error(t('validation.selectSlot'));
+                setIsLoading(false);
+                return;
+            }
 
             const dateObj = reservationDate ? new Date(reservationDate) : new Date(selectedReservation.Date_time || Date.now());
             const hours = dateObj.getHours();
@@ -1765,46 +1810,52 @@ const Reservations = () => {
                 </div>
             )}
 
-            {/* Add Reservation Modal matching Figma node 196-66260 target 1 */}
+            {/* Add Reservation Modal */}
             {showAddReservation && (
-                <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white w-full max-w-[480px] rounded-[24px] p-7 sm:p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="add-reservation-title"
+                        className="relative max-h-[94vh] w-full max-w-[620px] overflow-y-auto rounded-[26px] bg-white shadow-2xl"
+                    >
+                        <div className="h-1.5 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-rose-500" />
+                        <div className="p-5 sm:p-8">
                         <button
                             type="button"
-                            onClick={() => setShowAddReservation(false)}
-                            className="absolute top-6 right-6 text-2xl text-gray-700 hover:text-black leading-none"
+                            onClick={() => {
+                                setShowAddReservation(false);
+                                setShowReservationSlotPicker(false);
+                            }}
+                            aria-label={t('form.close')}
+                            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 sm:right-6 sm:top-6"
                         >
-                            ×
+                            <IoClose />
                         </button>
-                        <h2 style={{ fontFamily: 'Manrope' }} className="text-2xl font-bold mb-6 text-[#1E1E1E]">
-                            {t('form.addTitle')}
-                        </h2>
-                        <form style={{ fontFamily: 'Poppins' }} className="space-y-4" onSubmit={handleSubmitReservation}>
+                        <div className="mb-6 pr-12">
+                            <h2 id="add-reservation-title" className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                                {t('form.addTitle')}
+                            </h2>
+                            <p className="mt-1 text-sm text-slate-500">{t('form.addDescription')}</p>
+                        </div>
+                        <form className="space-y-5" onSubmit={handleSubmitReservation}>
                             <div>
-                                <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">
                                     {t('form.selectCustomer')}
                                 </label>
-                                <div className="relative">
-                                    <select
-                                        value={selectedCustomer}
-                                        onChange={handleCustomerSelect}
-                                        className="w-full border border-[#C2185B] rounded-xl px-4 py-2.5 text-sm bg-white text-gray-700 focus:outline-none appearance-none cursor-pointer pr-10"
-                                    >
-                                        <option value="">{t('form.options.select')}</option>
-                                        {customers.map((customer) => (
-                                            <option key={customer.Customer_id} value={customer.Customer_id}>
-                                                {customer.Name} - {customer.phone}
-                                            </option>
-                                        ))}
-                                        <option value="New Customer">{t('form.newCustomer')}</option>
-                                    </select>
-                                    <FiChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-600 text-lg pointer-events-none" />
-                                </div>
+                                <ReservationDropdown
+                                    value={selectedCustomer}
+                                    options={customerDropdownOptions}
+                                    onChange={handleCustomerSelect}
+                                    placeholder={t('form.options.select')}
+                                    searchPlaceholder={t('form.searchCustomers')}
+                                    emptyMessage={t('form.noCustomers')}
+                                />
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.date')}
                                     </label>
                                     <input
@@ -1819,57 +1870,46 @@ const Reservations = () => {
                                             }
                                             setReservationDate(val);
                                             setSelectedSlot('');
-                                            setTableSpecificSlots([]);
-                                            setTableSlotsError(false);
-                                            setIsLoadingTableSlots(selectedTables.length > 0);
                                         }}
-                                        className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
+                                        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.selectTable')}
                                     </label>
-                                    <div className="relative">
-                                        <select
-                                            onChange={handleTableSelect}
-                                            value=""
-                                            className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
-                                        >
-                                            <option value="">{t('form.options.selectTable')}</option>
-                                            {reservationTableOptions
-                                                .filter((option) => !selectedTables.includes(option.id))
-                                                .map((option) => (
-                                                    <option key={option.id} value={option.id}>
-                                                        {option.label}
-                                                    </option>
-                                                ))}
-                                        </select>
-                                        <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
-                                    </div>
+                                    <ReservationDropdown
+                                        value=""
+                                        options={tableDropdownOptions}
+                                        onChange={handleTableSelect}
+                                        placeholder={t('form.options.selectTable')}
+                                        searchPlaceholder={t('form.searchTables')}
+                                        emptyMessage={t('form.noTables')}
+                                    />
                                     {selectedTables.length > 0 && (
-                                        <div className="mt-2 space-y-2">
+                                        <div className="mt-3 space-y-2">
                                             <div className="flex flex-wrap gap-2">
                                             {selectedTables.map((tableId) => {
                                                 const tableOption = allReservationTableOptions.find((option) => option.id === String(tableId));
                                                 return tableOption ? (
                                                     <div
                                                         key={tableId}
-                                                        className="bg-purple-100 px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5"
+                                                        className="flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 py-1 pl-3 pr-1 text-xs font-semibold text-violet-900"
                                                     >
                                                         <span>{tableOption.label}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => removeTable(tableId)}
-                                                            className="text-red-500 font-bold hover:text-red-700"
+                                                            aria-label={t('form.removeTable', { table: tableOption.tableName })}
+                                                            className="flex h-6 w-6 items-center justify-center rounded-full text-violet-700 transition hover:bg-violet-200 hover:text-violet-950"
                                                         >
-                                                            ×
+                                                            <IoClose />
                                                         </button>
                                                     </div>
                                                 ) : null;
                                             })}
                                             </div>
-                                            <div className="rounded-lg border border-purple-100 bg-purple-50 px-3 py-2 text-xs text-gray-700">
+                                            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
                                                 {selectedTables.map((tableId) => {
                                                     const option = allReservationTableOptions.find((item) => item.id === String(tableId));
                                                     return option
@@ -1883,28 +1923,27 @@ const Reservations = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">
                                     {t('form.slot')}*
                                 </label>
-                                <div className="relative">
-                                    <select
-                                        value={selectedSlot}
-                                        onChange={(e) => setSelectedSlot(e.target.value)}
-                                        disabled={isLoadingTableSlots || tableSlotsError || selectedTables.length === 0}
-                                        className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
-                                        required
-                                    >
-                                        <option value="">{t('form.options.selectSlot')}</option>
-                                        {reservationSlotOptions.map((slot) => (
-                                            <option key={`${slot.table_id || 'global'}-${slot.slot_id}`} value={slot.slot_id}>
-                                                {t(`slots.${String(slot.slots || '').toLowerCase()}`)} - {slot.slots_time}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowReservationSlotPicker(true)}
+                                    disabled={selectedTables.length === 0 || isLoadingTableSlots || tableSlotsError}
+                                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                                >
+                                    <span className={selectedSlot ? 'min-w-0' : 'min-w-0 text-slate-400'}>
+                                        {selectedReservationSlot
+                                            ? `${t(`slots.${String(selectedReservationSlot.slots || '').toLowerCase()}`)} · ${selectedReservationSlot.slots_time}`
+                                            : t('form.options.selectSlot')}
+                                    </span>
+                                    <FaRegCalendarTimes className="shrink-0 text-lg text-violet-700" />
+                                </button>
+                                {!selectedTables.length && (
+                                    <p className="mt-1.5 text-xs text-slate-500">{t('form.selectTableBeforeSlots')}</p>
+                                )}
                                 {isLoadingTableSlots && (
-                                    <p className="mt-1.5 text-xs text-gray-500">
+                                    <p className="mt-1.5 text-xs text-slate-500">
                                         {t('form.checkingAvailability')}
                                     </p>
                                 )}
@@ -1913,16 +1952,16 @@ const Reservations = () => {
                                         {t('validation.capacityCheckFailed')}
                                     </p>
                                 )}
-                                {!isLoadingTableSlots && reservationSlotOptions.length === 0 && (
+                                {!isLoadingTableSlots && selectedTables.length > 0 && reservationSlotOptions.length === 0 && (
                                     <p className="mt-1.5 text-xs text-amber-700">
-                                        {t('form.noTableSlots', 'No reservation slots are available for this date. Configure slots or choose another date.')}
+                                        {t('form.noTableSlots')}
                                     </p>
                                 )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.people')}
                                     </label>
                                     <input
@@ -1930,30 +1969,27 @@ const Reservations = () => {
                                         min="1"
                                         value={peopleCount}
                                         onChange={(e) => setPeopleCount(e.target.value)}
-                                        placeholder="People Count"
-                                        className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
+                                        placeholder={t('form.placeholders.people')}
+                                        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.paymentStatus')}
                                     </label>
-                                    <div className="relative">
-                                        <select
-                                            value={paymentStatus}
-                                            onChange={(e) => setPaymentStatus(e.target.value)}
-                                            className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
-                                        >
-                                            <option value="UnPaid">{t('form.options.unpaid')}</option>
-                                            <option value="Paid">{t('form.options.paid')}</option>
-                                        </select>
-                                        <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
-                                    </div>
+                                    <ReservationDropdown
+                                        value={paymentStatus}
+                                        options={paymentStatusOptions}
+                                        onChange={setPaymentStatus}
+                                        placeholder={t('form.paymentStatus')}
+                                        searchPlaceholder={t('form.searchOptions')}
+                                        emptyMessage={t('form.noOptions')}
+                                    />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">
                                     {t('form.notes')}
                                 </label>
                                 <textarea
@@ -1961,23 +1997,43 @@ const Reservations = () => {
                                     value={notes}
                                     onChange={(e) => setNotes(e.target.value)}
                                     placeholder={t('form.placeholders.notes')}
-                                    className="w-full border border-[#C2185B] rounded-xl p-3 text-sm text-gray-700 focus:outline-none resize-none h-28"
+                                    className="w-full resize-none rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                 />
                             </div>
 
-                            <div className="pt-2 flex justify-center w-full">
+                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAddReservation(false)}
+                                    className="min-h-12 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                >
+                                    {t('form.cancel')}
+                                </button>
                                 <button
                                     type="submit"
                                     disabled={isLoading || isLoadingTableSlots || tableSlotsError}
-                                    className="bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] min-w-[170px] py-2.5 rounded-xl text-white font-medium text-sm shadow-md hover:opacity-90 transition-opacity disabled:opacity-50"
+                                    className="min-h-12 rounded-xl bg-gradient-to-r from-violet-700 to-rose-600 px-7 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {isLoading ? t('form.creating') : t('form.save')}
                                 </button>
                             </div>
                         </form>
+                        </div>
                     </div>
                 </div>
             )}
+
+            <ReservationSlotPickerModal
+                isOpen={(showAddReservation || showEditModal) && showReservationSlotPicker}
+                onClose={() => setShowReservationSlotPicker(false)}
+                availableSlots={reservationCalendarOptions}
+                selectedDate={reservationDate}
+                onDateChange={setReservationDate}
+                selectedSlot={selectedSlot}
+                onSelectSlot={setSelectedSlot}
+                isLoading={isLoadingTableSlots}
+                hasError={tableSlotsError}
+            />
 
             {/* New Customer Modal */}
             {showNewCustomer && (
@@ -2075,26 +2131,38 @@ const Reservations = () => {
                 </div>
             )}
 
-            {/* Update Reservation Modal matching Figma styling */}
+            {/* Update Reservation Modal */}
             {showEditModal && (
-                <div className="fixed inset-0 z-50 bg-black bg-opacity-40 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[24px] w-full max-w-[480px] p-7 sm:p-8 relative shadow-2xl max-h-[92vh] overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-reservation-title"
+                        className="relative max-h-[94vh] w-full max-w-[620px] overflow-y-auto rounded-[26px] bg-white shadow-2xl"
+                    >
+                        <div className="h-1.5 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-rose-500" />
+                        <div className="p-5 sm:p-8">
                         <button
                             type="button"
                             onClick={() => {
                                 setShowEditModal(false);
+                                setShowReservationSlotPicker(false);
                                 resetReservationForm();
                             }}
-                            className="absolute top-6 right-6 text-2xl text-gray-700 hover:text-black leading-none"
+                            aria-label={t('form.close')}
+                            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 sm:right-6 sm:top-6"
                         >
-                            ×
+                            <IoClose />
                         </button>
-                        <h2 style={{ fontFamily: 'Manrope' }} className="text-2xl font-bold mb-6 text-[#1E1E1E]">
-                            {t('form.editTitle')}
-                        </h2>
-                        <form style={{ fontFamily: 'Poppins' }} onSubmit={handleUpdateReservation} className="space-y-4">
+                        <div className="mb-6 pr-12">
+                            <h2 id="edit-reservation-title" className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                                {t('form.editTitle')}
+                            </h2>
+                            <p className="mt-1 text-sm text-slate-500">{t('form.editDescription')}</p>
+                        </div>
+                        <form onSubmit={handleUpdateReservation} className="space-y-5">
                             <div>
-                                <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">
                                     {t('form.title')}*
                                 </label>
                                 <input
@@ -2102,12 +2170,12 @@ const Reservations = () => {
                                     value={reservationTitle}
                                     onChange={(e) => setReservationTitle(e.target.value)}
                                     placeholder={t('form.placeholders.title')}
-                                    className="w-full border border-[#C2185B] rounded-xl px-4 py-2.5 text-sm bg-white text-gray-700 focus:outline-none"
+                                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                 />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.date')}
                                     </label>
                                     <input
@@ -2130,33 +2198,44 @@ const Reservations = () => {
                                             }
                                             setReservationDate(val);
                                         }}
-                                        className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
+                                        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.selectFloor')}*
                                     </label>
-                                    <div className="relative">
-                                        <select
-                                            value={selectedFloor}
-                                            onChange={(e) => setSelectedFloor(e.target.value)}
-                                            className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
-                                        >
-                                            <option value="">{t('form.options.selectFloor')}</option>
-                                            {floors.map((floor) => (
-                                                <option key={floor.Floor_id} value={floor.Floor_id}>
-                                                    {floor.Floor_Name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
-                                    </div>
+                                    <ReservationDropdown
+                                        value={selectedFloor}
+                                        options={floorDropdownOptions}
+                                        onChange={setSelectedFloor}
+                                        placeholder={t('form.options.selectFloor')}
+                                        searchPlaceholder={t('form.searchFloors')}
+                                        emptyMessage={t('form.noFloors')}
+                                    />
                                 </div>
+                            </div>
+                            <div>
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">{t('form.slot')}*</label>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowReservationSlotPicker(true)}
+                                    disabled={selectedTables.length === 0 || isLoadingTableSlots || tableSlotsError}
+                                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                                >
+                                    <span className={selectedSlot ? 'min-w-0' : 'min-w-0 text-slate-400'}>
+                                        {selectedReservationSlot
+                                            ? `${t(`slots.${String(selectedReservationSlot.slots || '').toLowerCase()}`)} · ${selectedReservationSlot.slots_time}`
+                                            : t('form.options.selectSlot')}
+                                    </span>
+                                    <FaRegCalendarTimes className="shrink-0 text-lg text-violet-700" />
+                                </button>
+                                {isLoadingTableSlots && <p className="mt-1.5 text-xs text-slate-500">{t('form.checkingAvailability')}</p>}
+                                {tableSlotsError && <p role="alert" className="mt-1.5 text-xs text-red-700">{t('validation.capacityCheckFailed')}</p>}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.people')}
                                     </label>
                                     <input
@@ -2164,28 +2243,26 @@ const Reservations = () => {
                                         min="1"
                                         value={peopleCount}
                                         onChange={(e) => setPeopleCount(e.target.value)}
-                                        className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none"
+                                        placeholder={t('form.placeholders.people')}
+                                        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                    <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         {t('form.paymentStatus')}
                                     </label>
-                                    <div className="relative">
-                                        <select
-                                            value={paymentStatus}
-                                            onChange={(e) => setPaymentStatus(e.target.value)}
-                                            className="bg-[#FAF5F8] w-full border border-[#C2185B] rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none appearance-none cursor-pointer pr-9"
-                                        >
-                                            <option value="UnPaid">{t('form.options.unpaid')}</option>
-                                            <option value="Paid">{t('form.options.paid')}</option>
-                                        </select>
-                                        <FiChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
-                                    </div>
+                                    <ReservationDropdown
+                                        value={paymentStatus}
+                                        options={paymentStatusOptions}
+                                        onChange={setPaymentStatus}
+                                        placeholder={t('form.paymentStatus')}
+                                        searchPlaceholder={t('form.searchOptions')}
+                                        emptyMessage={t('form.noOptions')}
+                                    />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium mb-1.5 text-[#1E1E1E]">
+                                <label className="mb-2 block text-sm font-semibold text-slate-700">
                                     {t('form.notes')}
                                 </label>
                                 <textarea
@@ -2193,19 +2270,30 @@ const Reservations = () => {
                                     value={notes}
                                     onChange={(e) => setNotes(e.target.value)}
                                     placeholder={t('form.placeholders.notes')}
-                                    className="w-full border border-[#C2185B] rounded-xl p-3 text-sm text-gray-700 focus:outline-none resize-none h-28"
+                                    className="w-full resize-none rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                                 />
                             </div>
-                            <div className="pt-2 flex justify-center w-full">
+                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowEditModal(false);
+                                        resetReservationForm();
+                                    }}
+                                    className="min-h-12 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                >
+                                    {t('form.cancel')}
+                                </button>
                                 <button
                                     type="submit"
                                     disabled={isLoading}
-                                    className="bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] min-w-[170px] py-2.5 rounded-xl text-white font-medium text-sm shadow-md hover:opacity-90 transition-opacity disabled:opacity-50"
+                                    className="min-h-12 rounded-xl bg-gradient-to-r from-violet-700 to-rose-600 px-7 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {isLoading ? t('form.updating') : t('form.update')}
                                 </button>
                             </div>
                         </form>
+                        </div>
                     </div>
                 </div>
             )}

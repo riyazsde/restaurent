@@ -151,7 +151,10 @@
     "noReservations": "Aucune réservation trouvée",
     "form": {
         "addTitle": "Ajouter une réservation",
+        "addDescription": "Ajoutez les informations du client et choisissez un créneau disponible.",
         "editTitle": "Mettre à jour la réservation",
+        "editDescription": "Mettez à jour les détails de la réservation.",
+        "close": "Fermer",
         "selectCustomer": "Sélectionner un client",
         "newCustomer": "+ Nouveau client",
         "selectFloor": "Sélectionner un étage",
@@ -166,6 +169,16 @@
         "paymentStatus": "Statut",
         "noTableSlots": "Aucun créneau de réservation n'est disponible à cette date. Configurez des créneaux ou choisissez une autre date.",
         "checkingAvailability": "Vérification de la disponibilité de la table...",
+        "selectTableBeforeSlots": "Choisissez une table pour voir les dates et heures disponibles.",
+        "searchCustomers": "Rechercher des clients",
+        "noCustomers": "Aucun client trouvé",
+        "searchTables": "Rechercher des tables",
+        "noTables": "Aucune table disponible",
+        "searchFloors": "Rechercher des étages",
+        "noFloors": "Aucun étage trouvé",
+        "searchOptions": "Rechercher des options",
+        "noOptions": "Aucune option trouvée",
+        "removeTable": "Retirer {{table}}",
         "notes": "Notes",
         "seats": "Places",
         "save": "Enregistrer",
@@ -186,6 +199,19 @@
             "people": "Entrez le nombre de personnes",
             "notes": "Entrez des notes ici......."
         }
+    },
+    "slotPicker": {
+        "back": "Retour à la réservation",
+        "title": "Réserver un créneau",
+        "subtitle": "Choisissez une date et un créneau horaire",
+        "previousDates": "Dates précédentes",
+        "nextDates": "Dates suivantes",
+        "chooseMonth": "Choisir un mois",
+        "availableForDate": "Créneaux disponibles le {{date}}",
+        "noSlotsForDate": "Aucun créneau disponible à cette date",
+        "slotsSuffix": "Créneaux",
+        "selectedTime": "Sélectionné : {{time}}",
+        "confirm": "Utiliser ce créneau"
     },
     "customerForm": {
         "title": "Nouveau client",

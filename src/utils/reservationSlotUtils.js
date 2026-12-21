@@ -25,7 +25,30 @@ export const getAvailableReservationSlotOptions = (
         selectedTableIds.some((tableId) => String(tableId) === String(slot.table_id))
         && isAvailableForDate(slot)
     ));
-    if (selectedTableIds.length > 0) return availableTableSlots;
+    if (selectedTableIds.length > 0) {
+        const selectedTableIdSet = new Set(selectedTableIds.map(String));
+        const slotsByDateAndTime = new Map();
+        availableTableSlots.forEach((slot) => {
+            const key = `${getDateKey(slot.date)}|${String(slot.slots_time || '').trim().toLowerCase()}`;
+            const tableIds = slotsByDateAndTime.get(key) || new Set();
+            tableIds.add(String(slot.table_id));
+            slotsByDateAndTime.set(key, tableIds);
+        });
+
+        const uniqueOptions = new Map();
+        availableTableSlots.forEach((slot) => {
+            const key = `${getDateKey(slot.date)}|${String(slot.slots_time || '').trim().toLowerCase()}`;
+            const availableTableIds = slotsByDateAndTime.get(key);
+            if (
+                availableTableIds?.size === selectedTableIdSet.size
+                && [...selectedTableIdSet].every((tableId) => availableTableIds.has(tableId))
+                && !uniqueOptions.has(key)
+            ) {
+                uniqueOptions.set(key, slot);
+            }
+        });
+        return Array.from(uniqueOptions.values());
+    }
 
     return globalSlots.filter((slot) => (
         (slot.isPersisted || slot.isCustom || slot.isGenerated)

@@ -61,6 +61,18 @@ describe('extractGeneratedReservationSlots', () => {
                 ['602']
             )).toEqual([tableSlot]);
         });
+
+        it('offers one time only when it is available for every selected table', () => {
+            const slots = [
+                { slot_id: 't1-morning', table_id: '101', date: '2026-12-22', slots_time: '09:00 AM - 10:00 AM' },
+                { slot_id: 't2-morning', table_id: '102', date: '2026-12-22', slots_time: '09:00 AM - 10:00 AM' },
+                { slot_id: 't1-lunch', table_id: '101', date: '2026-12-22', slots_time: '12:00 PM - 01:00 PM' }
+            ];
+
+            expect(getAvailableReservationSlotOptions(slots, [], ['101', '102'], '2026-12-22')).toEqual([
+                slots[0]
+            ]);
+        });
     });
 
     it('supports generated day groups that return a flat slots array', () => {

@@ -77,7 +77,7 @@ const BarAddItemModal = ({ isOpen, onClose, categories = [], currency = '' }) =>
         setIsCreatingCategory(true);
         try {
             const response = await itemTypesService.createItemType({
-                emozi: '',
+                emozi: '🍸',
                 Name: name,
                 details: categoryDetails.trim(),
                 category_type: 'Drink',

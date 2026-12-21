@@ -151,7 +151,10 @@
     "noReservations": "No reservations found",
     "form": {
         "addTitle": "Add Reservations",
+        "addDescription": "Add guest details and choose an available table time.",
         "editTitle": "Update Reservation",
+        "editDescription": "Update reservation details.",
+        "close": "Close",
         "selectCustomer": "Select Customer's",
         "newCustomer": "+ New Customer",
         "selectFloor": "Select Floor",
@@ -166,6 +169,16 @@
         "paymentStatus": "Status",
         "noTableSlots": "No reservation slots are available for this date. Configure slots or choose another date.",
         "checkingAvailability": "Checking table availability...",
+        "selectTableBeforeSlots": "Choose a table to see available dates and times.",
+        "searchCustomers": "Search customers",
+        "noCustomers": "No customers found",
+        "searchTables": "Search tables",
+        "noTables": "No available tables found",
+        "searchFloors": "Search floors",
+        "noFloors": "No floors found",
+        "searchOptions": "Search options",
+        "noOptions": "No options found",
+        "removeTable": "Remove {{table}}",
         "notes": "Notes",
         "seats": "Seats",
         "save": "Save",
@@ -186,6 +199,19 @@
             "people": "Enter number of people",
             "notes": "Enter Notes Here......."
         }
+    },
+    "slotPicker": {
+        "back": "Back to reservation",
+        "title": "Book a Slot",
+        "subtitle": "Choose a date and preferred time slot",
+        "previousDates": "Previous dates",
+        "nextDates": "Next dates",
+        "chooseMonth": "Choose month",
+        "availableForDate": "Available slots for {{date}}",
+        "noSlotsForDate": "No slots available for this date",
+        "slotsSuffix": "Slots",
+        "selectedTime": "Selected: {{time}}",
+        "confirm": "Use selected time"
     },
     "customerForm": {
         "title": "New Customer",
