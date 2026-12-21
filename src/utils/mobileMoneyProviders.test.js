@@ -4,6 +4,7 @@ import {
     getMobileMoneyAccountId,
     getMobileMoneyGatewayConfigsForCountry,
     getMobileMoneyGatewayCountries,
+    getMobileMoneyCountryOptions,
     getMobileMoneyProviderConfig,
     getMobileMoneyProviderStatus,
     isMobileMoneyGatewayEnabled,
@@ -48,6 +49,16 @@ describe('mobile money provider configuration', () => {
         expect(getMobileMoneyGatewayCountries(liveConfigs)).toEqual(['CI', 'TG']);
         expect(getMobileMoneyGatewayConfigsForCountry(liveConfigs, 'ci')).toEqual([configs[0]]);
         expect(isMobileMoneyGatewayEnabled(configs[1])).toBe(false);
+    });
+
+    it('includes active Country Management entries when no gateway is enabled for the environment', () => {
+        expect(getMobileMoneyCountryOptions([
+            { Country_name: 'USA', code: 'us', Status: true },
+            { Country_name: 'Inactive Country', code: 'XX', Status: false },
+            { Country_name: 'Missing Code', Status: true }
+        ], [])).toEqual([
+            { code: 'US', label: 'USA' }
+        ]);
     });
 
     it('keeps gateway verification separate from enabled state', () => {

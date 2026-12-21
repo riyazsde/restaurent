@@ -8,9 +8,15 @@ export const useTables = () => {
     const getTables = useQuery({
         queryKey: ['TABLES'],
         queryFn: async () => {
-            const res = await tableService.getAllTables();
-            if (res.success) return res.data;
-            throw new Error(res.message || 'Failed to fetch tables');
+            const response = await tableService.getTablesByAuth();
+            if (response?.success === false) {
+                throw new Error(response.message || 'Failed to fetch tables');
+            }
+            const tables = response?.success !== undefined ? response.data : response;
+            if (!Array.isArray(tables)) {
+                throw new Error('Unexpected authenticated tables response');
+            }
+            return tables;
         }
     });
 

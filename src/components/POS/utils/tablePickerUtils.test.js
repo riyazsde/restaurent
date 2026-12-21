@@ -9,6 +9,7 @@ const translate = (key, values = {}) => {
     if (key === 'tableSeats') return `${values.count} seats`;
     if (key === 'floorFallback') return `Floor ${values.id}`;
     if (key === 'unassignedFloor') return 'No floor assigned';
+    if (key === 'tableNameUnavailable') return 'Unnamed table';
     return key;
 };
 
@@ -46,10 +47,10 @@ describe('POS table picker options', () => {
 
         expect(groups).toHaveLength(1);
         expect(groups[0].floorName).toBe('Floor 01');
-        expect(groups[0].options[0].label).toBe('Table 7 · #7');
+        expect(groups[0].options[0].label).toBe('Table 7');
     });
 
-    it('groups tables by floor and includes distinguishing ID and capacity in labels', () => {
+    it('groups tables by floor and uses table names and capacity without exposing IDs as names', () => {
         const groups = getPosTableGroups([
             {
                 table_id: { Table_id: 7, 'Table-name': 'Table 1', Capacity: 2 },
@@ -70,21 +71,28 @@ describe('POS table picker options', () => {
 
         expect(groups.map((group) => group.floorName)).toEqual(['Main Floor', 'Patio']);
         expect(groups[0].options.map((option) => option.label)).toEqual([
-            'Table 1 · #7 · 2 seats',
-            'Table 1 · #8 · 4 seats'
+            'Table 1 · 2 seats',
+            'Table 1 · 4 seats'
         ]);
-        expect(groups[1].options[0].label).toBe('Table 1 · #9 · 4 seats');
+        expect(groups[1].options[0].label).toBe('Table 1 · 4 seats');
     });
 
-    it('searches by table ID, table label, and floor name', () => {
+    it('searches by table ID, table label, and floor name without including the ID in the label', () => {
         const groups = getPosTableGroups([
             { Table_id: 10, 'Table-name': 'Window Table', Floor_Name: 'Patio', Capacity: 2 },
             { Table_id: 12, 'Table-name': 'Center Table', Floor_Name: 'Main Floor', Capacity: 4 }
         ], [], translate);
 
         expect(filterPosTableGroups(groups, '10').flatMap((group) => group.options).map((option) => option.label))
-            .toEqual(['Window Table · #10 · 2 seats']);
+            .toEqual(['Window Table · 2 seats']);
         expect(filterPosTableGroups(groups, 'patio').map((group) => group.floorName))
             .toEqual(['Patio']);
+    });
+
+    it('does not treat a generic global id as a table ID or display label', () => {
+        const groups = getPosTableGroups([{ id: 56 }], [], translate);
+
+        expect(groups[0].options[0].label).toBe('Unnamed table');
+        expect(groups[0].options[0].key).toBe('table-0');
     });
 });

@@ -33,7 +33,7 @@ import {
     getPosTaxSetup,
     getPosTaxMappingIssues
 } from '../utils/posHelpers';
-import { getPosTablesForOrder } from '../utils/tablePickerUtils';
+import { getPosTableId, getPosTablesForOrder } from '../utils/tablePickerUtils';
 import {
     clearPosDraft,
     clearPosOrderRequest,
@@ -612,7 +612,7 @@ export const usePosWorkflow = () => {
 
         // Sync customer table update in API if customer is selected
         if (selectedCustomer && (selectedCustomer.Customer_id || selectedCustomer.id)) {
-            const targetTableId = table?.table_id?.Table_id || table?.Table_id || table?.id;
+            const targetTableId = getPosTableId(table);
             if (targetTableId) {
                 updateCustomerMutation.mutateAsync({
                     id: selectedCustomer.Customer_id || selectedCustomer.id,

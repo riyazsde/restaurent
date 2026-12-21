@@ -3,11 +3,11 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import bill from '../assets/bill.svg'
 import { FaSearch, FaPrint, FaUtensils, FaEdit } from 'react-icons/fa';
 import { FaMinus, FaPlus, FaTrashAlt } from "react-icons/fa";
+import { FaCalendarAlt, FaChevronLeft, FaChevronRight, FaCheck, FaMoon, FaSun } from 'react-icons/fa';
 import { MdNotes } from 'react-icons/md';
 import { IoMdClose } from 'react-icons/io';
 import { MdKeyboardArrowDown } from 'react-icons/md';
 import { IoCheckmarkCircle } from 'react-icons/io5';
-import { FaClock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { Link } from 'react-router-dom';
 import { usePaymentOptions, useCreatePayment, useCreatePosOrder, useTaxSetup, useRestaurant } from '../../hooks/queries/usePos';
@@ -51,14 +51,24 @@ import {
     getDefaultDiningOption
 } from './utils/posBilling';
 import { getLatestDateOfBirth, isAtLeastAge } from '../../utils/customerPayload';
+import { getPosTableId } from './utils/tablePickerUtils';
 
 /* ------------------------------------------------------------------ */
 /* Inline component: SlotPicker                                       */
 /* ------------------------------------------------------------------ */
 const SLOT_TYPE_LABELS = {
-    morning: 'Morning',
-    lunch: 'Lunch',
-    dinner: 'Dinner',
+    morning: { icon: FaSun, color: 'bg-green-50 text-green-800 border-green-100', accent: 'text-green-700' },
+    lunch: { icon: FaUtensils, color: 'bg-amber-50 text-amber-800 border-amber-100', accent: 'text-amber-700' },
+    dinner: { icon: FaMoon, color: 'bg-violet-50 text-violet-800 border-violet-100', accent: 'text-violet-700' },
+};
+const normalizeSlotType = (value) => String(value || 'other')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]*slots?$/, '');
+const getCalendarDate = (value) => {
+    const dateText = String(value || '');
+    const dateOnly = dateText.match(/^(\d{4}-\d{2}-\d{2})/);
+    return new Date(dateOnly ? `${dateOnly[1]}T12:00:00` : dateText);
 };
 
 const TaxBreakdownDisplay = ({ breakdown, amount, rate, currency, t }) => {
@@ -102,16 +112,18 @@ const SlotChip = ({ slot, selected, onSelect }) => {
     return (
         <button
             type="button"
-            onClick={() => onSelect(slot)}
+            onClick={() => onSelect(selected ? null : slot)}
             title={slot.slots_time}
+            aria-pressed={selected}
             className={[
-                'px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-all',
+                'relative min-h-[46px] rounded-xl border-2 px-2 py-2 text-xs sm:text-sm font-semibold transition-all',
                 selected
-                    ? 'bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] text-white border-transparent shadow-sm'
-                    : 'bg-white text-gray-800 border-purple-200 hover:border-purple-500 hover:bg-purple-50',
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-white text-slate-900 border-slate-200 hover:border-blue-400 hover:bg-blue-50',
             ].join(' ')}
         >
-            {slot.slots_time}
+            <span>{slot.slots_time}</span>
+            {selected && <FaCheck className="absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true" />}
         </button>
     );
 };
@@ -125,7 +137,10 @@ const SlotPicker = ({
     selectedSlot,
     onSelectSlot,
 }) => {
-    const { t } = useTranslation(['pos', 'common']);
+    const { t, i18n } = useTranslation(['pos', 'common']);
+    const [selectedDate, setSelectedDate] = useState(selectedSlot?.date || '');
+    const [visibleStart, setVisibleStart] = useState(0);
+    const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
     const slotsByDate = useMemo(() => {
         const groupedSlots = new Map();
@@ -140,6 +155,34 @@ const SlotPicker = ({
         });
         return Array.from(groupedSlots.values());
     }, [availableSlots]);
+
+    useEffect(() => {
+        if (selectedSlot?.date && slotsByDate.some((group) => group.date === selectedSlot.date)) {
+            setSelectedDate(selectedSlot.date);
+        } else if (!slotsByDate.some((group) => group.date === selectedDate)) {
+            setSelectedDate(slotsByDate[0]?.date || '');
+        }
+    }, [selectedDate, selectedSlot?.date, slotsByDate]);
+
+    useEffect(() => {
+        const selectedIndex = slotsByDate.findIndex((group) => group.date === selectedSlot?.date);
+        if (selectedIndex >= 0 && (selectedIndex < visibleStart || selectedIndex >= visibleStart + 7)) {
+            setVisibleStart(Math.floor(selectedIndex / 7) * 7);
+        }
+    }, [selectedSlot?.date, slotsByDate, visibleStart]);
+
+    useEffect(() => {
+        setIsCalendarOpen(false);
+    }, [tableId]);
+
+    useEffect(() => {
+        if (!isCalendarOpen) return undefined;
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape') setIsCalendarOpen(false);
+        };
+        window.addEventListener('keydown', closeOnEscape);
+        return () => window.removeEventListener('keydown', closeOnEscape);
+    }, [isCalendarOpen]);
 
     if (!tableId) {
         return (
@@ -193,76 +236,244 @@ const SlotPicker = ({
         );
     }
 
+    const visibleDays = slotsByDate.slice(visibleStart, visibleStart + 7);
+    const selectedDateGroup = slotsByDate.find((group) => group.date === selectedDate);
+    const selectedDateValue = selectedDate
+        ? getCalendarDate(selectedDate)
+        : null;
+    const locale = String(i18n.resolvedLanguage || i18n.language || 'en').startsWith('en')
+        ? 'en-GB'
+        : i18n.resolvedLanguage || i18n.language || 'fr-FR';
+    const monthLabel = selectedDateValue && !Number.isNaN(selectedDateValue.getTime())
+        ? new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(selectedDateValue)
+        : '';
+    const dateLabel = selectedDateValue && !Number.isNaN(selectedDateValue.getTime())
+        ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(selectedDateValue)
+        : selectedDate;
+    const availableMonths = Array.from(new Set(slotsByDate.map((group) => String(group.date).slice(0, 7))));
+    const selectedMonth = String(selectedDate || '').slice(0, 7);
+    const maxVisibleStart = Math.max(0, slotsByDate.length - 7);
+
     return (
-        <div className="mb-3 border border-purple-200 rounded-xl bg-white overflow-hidden">
-            <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-purple-50 to-pink-50 border-b border-purple-100">
-                <div className="flex items-center gap-1.5">
-                    <FaClock className="text-purple-700 text-xs" />
-                    <span className="text-[12px] font-semibold text-gray-800">
-                        {t('selectSlot', 'Select Time Slot')}
+        <>
+            <button
+                type="button"
+                onClick={() => setIsCalendarOpen(true)}
+                className="mb-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
+            >
+                <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                        <FaCalendarAlt />
                     </span>
-                </div>
-            </div>
-
-            <div className="px-2 py-2 space-y-2 max-h-[220px] overflow-y-auto hide-scrollbar">
-                {slotsByDate.map((dateGroup) => (
-                    <div key={dateGroup.date}>
-                        <div className="mb-1.5 text-[10px] font-semibold text-gray-600">
-                            {dateGroup.day || dateGroup.date}
-                            {dateGroup.day && dateGroup.date ? ` · ${dateGroup.date}` : ''}
-                        </div>
-                        {[...new Set(dateGroup.slots.map((slot) => (
-                            String(slot.slot_type || 'other').toLowerCase()
-                        )))].map((type) => {
-                            const list = dateGroup.slots.filter(
-                                (slot) => String(slot.slot_type || 'other').toLowerCase() === type
-                            );
-                            if (list.length === 0) return null;
-                            return (
-                                <div key={type} className="mb-2">
-                                    <div className="flex items-center gap-1.5 mb-1.5">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
-                                            {t(`slotTypes.${type}`, SLOT_TYPE_LABELS[type] || type)}
-                                        </span>
-                                        <span className="text-[9px] text-gray-400">
-                                            ({list.length})
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {list.map((slot) => (
-                                            <SlotChip
-                                                key={`${slot.date}-${slot.slots_time}`}
-                                                slot={slot}
-                                                selected={
-                                                    selectedSlot?.date === slot.date
-                                                    && (selectedSlot?.slots_time || selectedSlot?.time) === slot.slots_time
-                                                }
-                                                onSelect={onSelectSlot}
-                                            />
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                ))}
-            </div>
-
-            {selectedSlot && (
-                <div className="px-3 py-1.5 bg-purple-50 border-t border-purple-100 flex items-center justify-between">
-                    <span className="text-[10px] text-purple-700 font-medium">
-                        ✓ {selectedSlot.day || selectedSlot.date}, {selectedSlot.date} · {selectedSlot.slots_time}
+                    <span className="min-w-0">
+                        <span className="block text-sm font-bold text-slate-900">
+                            {selectedSlot
+                                ? `${t('bookSlotTitle', 'Book a Slot')} · ${selectedSlot.slots_time || selectedSlot.time}`
+                                : t('bookSlotTitle', 'Book a Slot')}
+                        </span>
+                        <span className="block truncate text-xs text-slate-500">
+                            {selectedSlot
+                                ? `${selectedSlot.day || selectedSlot.date}, ${selectedSlot.date}`
+                                : t('bookSlotSubtitle', 'Choose a date and preferred time slot')}
+                        </span>
                     </span>
-                    <button
-                        type="button"
-                        onClick={() => onSelectSlot(null)}
-                        className="text-[10px] text-red-500 hover:underline"
+                </span>
+                <FaChevronRight className="ml-2 shrink-0 text-sm text-slate-500" aria-hidden="true" />
+            </button>
+
+            {isCalendarOpen && (
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 sm:p-6"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setIsCalendarOpen(false);
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="pos-book-slot-title"
+                        className="max-h-[94vh] w-full max-w-[900px] overflow-y-auto rounded-[24px] bg-[#f6f8fd] px-4 py-4 shadow-2xl sm:px-8 sm:py-6"
                     >
-                        {t('clear', 'Clear')}
-                    </button>
+                        <div className="w-full max-w-[850px]">
+                            <header className="mb-5 flex items-center gap-4">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCalendarOpen(false)}
+                                    aria-label={t('backToOrder', 'Back to order')}
+                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm transition hover:bg-slate-100"
+                                >
+                                    <FaChevronLeft className="text-lg" />
+                                </button>
+                                <div>
+                                    <h2 id="pos-book-slot-title" className="text-2xl font-extrabold leading-tight text-slate-950 sm:text-3xl">
+                                        {t('bookSlotTitle', 'Book a Slot')}
+                                    </h2>
+                                    <p className="text-sm font-medium text-slate-700 sm:text-base">
+                                        {t('bookSlotSubtitle', 'Choose a date and preferred time slot')}
+                                    </p>
+                                </div>
+                            </header>
+
+                            <section className="mb-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const nextStart = Math.max(0, visibleStart - 7);
+                                            setVisibleStart(nextStart);
+                                            const nextDate = slotsByDate[nextStart]?.date;
+                                            if (nextDate) {
+                                                setSelectedDate(nextDate);
+                                                if (selectedSlot?.date !== nextDate) onSelectSlot(null);
+                                            }
+                                        }}
+                                        disabled={visibleStart === 0}
+                                        aria-label={t('previousSlotDates', 'Previous dates')}
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-900 transition hover:bg-slate-100 disabled:opacity-40"
+                                    >
+                                        <FaChevronLeft />
+                                    </button>
+                                    <div className="relative flex h-12 min-w-0 items-center rounded-full border border-slate-100 bg-slate-50 px-4">
+                                        <FaCalendarAlt className="mr-3 shrink-0 text-lg text-slate-800" />
+                                        <select
+                                            value={selectedMonth}
+                                            aria-label={t('chooseSlotMonth', 'Choose month')}
+                                            onChange={(event) => {
+                                                const monthIndex = slotsByDate.findIndex(
+                                                    (group) => String(group.date).slice(0, 7) === event.target.value
+                                                );
+                                                if (monthIndex < 0) return;
+                                                const monthDate = slotsByDate[monthIndex].date;
+                                                setVisibleStart(monthIndex);
+                                                setSelectedDate(monthDate);
+                                                if (selectedSlot?.date !== monthDate) onSelectSlot(null);
+                                            }}
+                                            className="max-w-[210px] appearance-none truncate bg-transparent pr-6 text-base font-bold text-slate-950 outline-none sm:text-lg"
+                                        >
+                                            {availableMonths.map((month) => {
+                                                const monthDate = getCalendarDate(`${month}-01`);
+                                                const label = Number.isNaN(monthDate.getTime())
+                                                    ? month
+                                                    : new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(monthDate);
+                                                return <option key={month} value={month}>{label}</option>;
+                                            })}
+                                        </select>
+                                        <MdKeyboardArrowDown className="pointer-events-none absolute right-3 text-xl text-slate-900" />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const nextStart = Math.min(maxVisibleStart, visibleStart + 7);
+                                            setVisibleStart(nextStart);
+                                            const nextDate = slotsByDate[nextStart]?.date;
+                                            if (nextDate) {
+                                                setSelectedDate(nextDate);
+                                                if (selectedSlot?.date !== nextDate) onSelectSlot(null);
+                                            }
+                                        }}
+                                        disabled={visibleStart >= maxVisibleStart}
+                                        aria-label={t('nextSlotDates', 'Next dates')}
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-900 transition hover:bg-slate-100 disabled:opacity-40"
+                                    >
+                                        <FaChevronRight />
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                                    {visibleDays.map((dateGroup) => {
+                                        const date = getCalendarDate(dateGroup.date);
+                                        const isValidDate = !Number.isNaN(date.getTime());
+                                        const weekday = isValidDate
+                                            ? new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(date)
+                                            : dateGroup.day || dateGroup.date;
+                                        const dayNumber = isValidDate
+                                            ? new Intl.DateTimeFormat(locale, { day: 'numeric' }).format(date)
+                                            : dateGroup.date;
+                                        const isSelected = selectedDate === dateGroup.date;
+                                        return (
+                                            <button
+                                                key={dateGroup.date}
+                                                type="button"
+                                                aria-pressed={isSelected}
+                                                onClick={() => {
+                                                    setSelectedDate(dateGroup.date);
+                                                    if (selectedSlot?.date !== dateGroup.date) onSelectSlot(null);
+                                                }}
+                                                className={[
+                                                    'flex min-h-[72px] min-w-0 flex-col items-center justify-center rounded-2xl px-1 py-2 transition-colors sm:min-h-[80px]',
+                                                    isSelected
+                                                        ? 'bg-blue-600 font-semibold text-white shadow-sm'
+                                                        : 'bg-slate-50 text-slate-800 hover:bg-blue-50'
+                                                ].join(' ')}
+                                            >
+                                                <span className="text-[10px] sm:text-sm">{weekday}</span>
+                                                <span className="mt-1 text-lg font-bold sm:text-2xl">{dayNumber}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+
+                            <section className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                                <h3 className="mb-4 text-lg font-extrabold text-slate-950 sm:text-xl">
+                                    {selectedDateGroup
+                                        ? t('availableSlotsForDate', 'Available slots for {{date}}', { date: dateLabel })
+                                        : t('noSlotsForDate', 'No slots available for this date')}
+                                </h3>
+                                <div className="space-y-5">
+                                    {selectedDateGroup && [...new Set(selectedDateGroup.slots.map((slot) => (
+                                        normalizeSlotType(slot.slot_type)
+                                    )))].map((type) => {
+                                        const list = selectedDateGroup.slots.filter(
+                                            (slot) => normalizeSlotType(slot.slot_type) === type
+                                        );
+                                        const style = SLOT_TYPE_LABELS[type] || {
+                                            icon: FaCalendarAlt,
+                                            color: 'bg-slate-50 text-slate-800',
+                                            accent: 'text-slate-700'
+                                        };
+                                        const TypeIcon = style.icon;
+                                        const firstParts = String(list[0]?.slots_time || '').split(/\s*[-–—]\s*/);
+                                        const lastParts = String(list[list.length - 1]?.slots_time || '').split(/\s*[-–—]\s*/);
+                                        const timeRange = firstParts[0] && lastParts.length > 1
+                                            ? `${firstParts[0]} – ${lastParts[lastParts.length - 1]}`
+                                            : '';
+                                        return (
+                                            <section key={type}>
+                                                <div className={`mb-2 flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-2 ${style.color}`}>
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <TypeIcon className={`shrink-0 text-lg ${style.accent}`} />
+                                                        <span className="truncate text-sm font-bold sm:text-base">
+                                                            {t(
+                                                                `slotGroupLabels.${type}`,
+                                                                `${t(`slotTypes.${type}`, type)} ${t('slotsLabel', 'Slots')}`
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    {timeRange && <span className="shrink-0 text-xs font-medium sm:text-sm">{timeRange}</span>}
+                                                </div>
+                                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+                                                    {list.map((slot, index) => (
+                                                        <SlotChip
+                                                            key={slot.slot_id || `${slot.date}-${slot.slots_time}-${index}`}
+                                                            slot={slot}
+                                                            selected={
+                                                                selectedSlot?.date === slot.date
+                                                                && (selectedSlot?.slots_time || selectedSlot?.time) === slot.slots_time
+                                                            }
+                                                            onSelect={onSelectSlot}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </section>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        </div>
+                    </div>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 
@@ -1274,6 +1485,7 @@ const RightPanelAll = ({
             customerName: customer?.Name || 'Guest',
             paymentMethod: paymentResult.paymentMethod || 'Paid',
             orderId: createdOrderId,
+            CreateAt: new Date().toISOString(),
             date: new Date().toISOString(),
             maskedPan: paymentResult.maskedPan,
             authCode: paymentResult.authCode,
@@ -1694,7 +1906,7 @@ const RightPanelAll = ({
                                             }
 
                                             const currentCust = useNewProps ? selectedCustomerProp : selectedCustomer;
-                                            const newTableId = table?.table_id?.Table_id || table?.Table_id || table?.id;
+                                            const newTableId = getPosTableId(table);
                                             if (currentCust && (currentCust.Customer_id || currentCust.id) && newTableId) {
                                                 updateCustomerMutation.mutateAsync({
                                                     id: currentCust.Customer_id || currentCust.id,
@@ -2225,7 +2437,7 @@ const RightPanelAll = ({
                                     </div>
                                     <div className="bg-gray-50 p-2.5 rounded-lg">
                                         <p className="text-xs text-gray-500 mb-1">Date & Time</p>
-                                        <p className="font-semibold text-xs">{formatReceiptDate(paymentReceipt.CreateAt)}</p>
+                                        <p className="font-semibold text-xs">{formatReceiptDate(paymentReceipt.CreateAt || paymentReceipt.date)}</p>
                                     </div>
                                     <div className="bg-gray-50 p-2.5 rounded-lg">
                                         <p className="text-xs text-gray-500 mb-1">Payment Type</p>

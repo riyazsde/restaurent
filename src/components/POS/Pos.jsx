@@ -23,6 +23,7 @@ import GradientOutlineButton from '../common/GradientOutlineButton';
 import ConfirmDialog from '../common/ConfirmDialog';
 import QRMenuOrdersModal from './modals/QRMenuOrdersModal';
 import NotesListModal from './modals/NotesListModal';
+import { getPosTableId } from './utils/tablePickerUtils';
 
 const POS = () => {
     const navigate = useNavigate();
@@ -705,26 +706,14 @@ const POS = () => {
                         pos.setSelectedCustomer(original.Customer);
                     }
                     if (original.Table) {
-                        const rawTableId = original.Table.table_id?.Table_id || original.Table.Table_id || original.Table.table_id || original.Table.id;
+                        const rawTableId = getPosTableId(original.Table);
                         const matchedTable = Array.isArray(pos.tables)
-                            ? pos.tables.find((t) => {
-                                const tId = t?.table_id?.Table_id || t?.Table_id || t?.table_id || t?.id;
-                                return tId && rawTableId && String(tId) === String(rawTableId);
+                            ? pos.tables.find((table) => {
+                                const tableId = getPosTableId(table);
+                                return tableId != null && rawTableId != null && String(tableId) === String(rawTableId);
                             })
                             : null;
-                        pos.setSelectedTable(
-                            matchedTable || {
-                                ...original.Table,
-                                Table_id: rawTableId,
-                                table_id: typeof original.Table.table_id === 'object' && original.Table.table_id !== null
-                                    ? original.Table.table_id
-                                    : {
-                                        Table_id: rawTableId,
-                                        'Table-code': original.Table.table_name || original.Table['Table-code'] || `Table ${original.Table.Table_No || rawTableId || ''}`.trim(),
-                                        'Table-name': original.Table.table_name || original.Table['Table-name'] || `Table ${original.Table.Table_No || rawTableId || ''}`.trim()
-                                    }
-                            }
-                        );
+                        pos.setSelectedTable(matchedTable || null);
                     }
                     if (original.Dining_Option) {
                         pos.setDiningOption(original.Dining_Option);

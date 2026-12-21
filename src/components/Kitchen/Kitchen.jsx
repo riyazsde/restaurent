@@ -9,8 +9,8 @@ import {
     useUpdateOrderStatus,
     useUpdateItemStatus
 } from '../../hooks/queries/useKitchen';
-import { useTables } from '../../hooks/queries/useTables';
 import { canMarkOrderReady, getOrderStatusKey } from '../../utils/orderStatus';
+import { getOrderTitle } from '../../utils/orderTitle';
 
 export default function Kitchen() {
     const { t } = useTranslation('kitchen');
@@ -62,21 +62,6 @@ export default function Kitchen() {
     const updateOrderStatusMutation = useUpdateOrderStatus();
     const updateItemStatusMutation = useUpdateItemStatus();
 
-    // Fetch tables to resolve Table_id when order.Table is null in my-orders payload
-    const { getTables } = useTables();
-    const tableNameMap = useMemo(() => {
-        const list = Array.isArray(getTables?.data) ? getTables.data : [];
-        const map = {};
-        list.forEach((tbl) => {
-            const id = tbl.Table_id ?? tbl.table_id ?? tbl.id;
-            const name = tbl['Table-name'] || tbl.Table_name || tbl.table_name || tbl.name || tbl['Table-code'];
-            if (id != null && name) {
-                map[id] = String(name);
-            }
-        });
-        return map;
-    }, [getTables?.data]);
-
     const handleRefresh = async () => {
         try {
             await refetchKitchen();
@@ -88,60 +73,6 @@ export default function Kitchen() {
             console.warn('Error refetching kitchen orders:', err);
         }
     };
-
-    // Format human-readable card title from my-orders object matching Figma
-    const getOrderTitle = useCallback((order) => {
-        const diningOption = String(order.Dining_Option || '').trim();
-        const normalizedDining = diningOption.toLowerCase().replace(/\s+/g, '');
-
-        // 1. Bar Tab
-        if (normalizedDining === 'bar' || order.order_type === 'Bar' || order.bar_tab_name) {
-            const name = order.bar_tab_name || order.Customer?.Name || order.Customer_name || `#${order.POS_Order_id ?? ''}`;
-            return `Bar Tab - ${name}`;
-        }
-
-        // 2. Table (handles order.Table object OR order.Table_id when order.Table is null)
-        const rawTableId = order.Table_id ?? order.table_id ?? order.Table?.Table_id;
-        const rawTableName =
-            order.Table?.['Table-name'] ||
-            order.Table?.Table_name ||
-            order.Table?.name ||
-            (rawTableId != null ? tableNameMap[rawTableId] : null) ||
-            order.table_number ||
-            order.Table_number ||
-            (rawTableId != null ? String(rawTableId) : null);
-
-        if (rawTableName) {
-            const cleanName = String(rawTableName).trim();
-            if (/^table\b/i.test(cleanName)) {
-                return cleanName;
-            }
-            return `${t('card.table', 'Table')} ${cleanName}`;
-        }
-
-        // 3. Takeaway
-        if (normalizedDining === 'takeaway') {
-            const code = order.takeaway_code || (order.POS_Order_id ? `T${order.POS_Order_id}` : 'T24');
-            return `${t('card.takeaway', 'Takeaway')} #${code}`;
-        }
-
-        // 4. Delivery
-        if (normalizedDining === 'delivery') {
-            const customerName = order.Customer?.Name || order.Customer_name;
-            return customerName
-                ? `Delivery - ${customerName}`
-                : `Delivery #${order.POS_Order_id ?? ''}`;
-        }
-
-        // 5. Fallback for Dine-in without Table_id
-        if (order.Customer?.Name || order.Customer_name) {
-            return `${diningOption || 'Dine in'} - ${order.Customer?.Name || order.Customer_name}`;
-        }
-
-        return order.POS_Order_id
-            ? `${diningOption || 'Dine in'} #${order.POS_Order_id}`
-            : (diningOption || 'Dine in');
-    }, [t, tableNameMap]);
 
     // Extract item list with quantity, size, variants, addons, and notes from my-orders item schema
     const getItems = useCallback((order) => {

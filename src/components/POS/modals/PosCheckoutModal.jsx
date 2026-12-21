@@ -42,10 +42,11 @@ import {
 import {
     getEnabledMobileMoneyGatewayConfigs,
     getMobileMoneyGatewayConfigsForCountry,
-    getMobileMoneyGatewayCountries,
+    getMobileMoneyCountryOptions,
     isMobileMoneyGatewayEnabled
 } from '../../../utils/mobileMoneyProviders';
 import { getRestaurantBusinessCountryCode } from '../../../utils/stripeConnect';
+import { useCountries } from '../../../hooks/queries/useAuth';
 import {
     buildSplitSettlementPayload,
     hasSplitSettlement,
@@ -121,6 +122,7 @@ export default function PosCheckoutModal({
     const userRole = useAuthStore((state) => state.userRole);
     const isEmployee = String(userRole || '').trim().toLowerCase() === 'employee';
     const { data: restaurantData } = useRestaurant();
+    const { data: managedCountries = [] } = useCountries();
     const currency = suppliedCurrency || restaurantData?.currency || '';
     const [hasSplitPlan, setHasSplitPlan] = useState(false);
     const [isLoadingSplitOrder, setIsLoadingSplitOrder] = useState(false);
@@ -378,8 +380,15 @@ export default function PosCheckoutModal({
     );
     const restaurantCountry = getRestaurantBusinessCountryCode(restaurantData);
     const checkoutCountryOptions = useMemo(
-        () => getMobileMoneyGatewayCountries(availableGatewayConfigs),
-        [availableGatewayConfigs]
+        () => getMobileMoneyCountryOptions(
+            managedCountries,
+            availableGatewayConfigs
+        ),
+        [availableGatewayConfigs, managedCountries]
+    );
+    const checkoutCountryCodes = useMemo(
+        () => checkoutCountryOptions.map((option) => option.code),
+        [checkoutCountryOptions]
     );
     const momoProviderOptions = useMemo(() => {
         const configs = getMobileMoneyGatewayConfigsForCountry(availableGatewayConfigs, selectedMomoCountry);
@@ -480,7 +489,7 @@ export default function PosCheckoutModal({
         if (isAttemptActive) return;
 
         const selectedCountry = selectedMomoCountry.toUpperCase();
-        if (checkoutCountryOptions.length === 0) {
+        if (checkoutCountryCodes.length === 0) {
             if (selectedMomoCountry) {
                 setSelectedMomoCountry('');
                 setSelectedMomoProvider('');
@@ -488,15 +497,15 @@ export default function PosCheckoutModal({
             return;
         }
 
-        if (!checkoutCountryOptions.includes(selectedCountry)) {
+        if (!checkoutCountryCodes.includes(selectedCountry)) {
             setSelectedMomoCountry(
-                checkoutCountryOptions.includes(restaurantCountry)
+                checkoutCountryCodes.includes(restaurantCountry)
                     ? restaurantCountry
-                    : checkoutCountryOptions[0]
+                    : checkoutCountryCodes[0]
             );
             setSelectedMomoProvider('');
         }
-    }, [checkoutCountryOptions, restaurantCountry, selectedMomoCountry, mobileMoneyAttempt?.phase]);
+    }, [checkoutCountryCodes, restaurantCountry, selectedMomoCountry, mobileMoneyAttempt?.phase]);
 
     useEffect(() => {
         if (
@@ -2060,8 +2069,8 @@ export default function PosCheckoutModal({
                                                 className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                             >
                                                 {checkoutCountryOptions.length
-                                                    ? checkoutCountryOptions.map((countryCode) => (
-                                                        <option key={countryCode} value={countryCode}>{countryCode}</option>
+                                                    ? checkoutCountryOptions.map(({ code, label }) => (
+                                                        <option key={code} value={code}>{label}</option>
                                                     ))
                                                     : <option value="">{t('checkoutModal.noCountries', 'No configured countries')}</option>}
                                             </select>

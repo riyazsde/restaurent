@@ -1,6 +1,7 @@
 import { IMAGE_BASE_URL } from '../../../services/fileUploadService';
 import { getCurrencyFractionDigits, roundCurrencyAmount } from '../../../utils/currencyUtils';
 import { normalizeDiningOption } from '../../../utils/diningOption';
+import { getPosTableId } from './tablePickerUtils';
 export { formatCurrency } from '../../../utils/currencyUtils';
 
 export const shouldRequireDineInSlot = ({ slots, loading, error }) => (
@@ -731,7 +732,7 @@ export const buildPosOrderPayload = ({
     taxAmount = 0
 }) => {
     const customerId = selectedCustomer?.Customer_id || selectedCustomer?.id;
-    const tableId = selectedTable?.table_id?.Table_id || selectedTable?.Table_id || selectedTable?.id;
+    const tableId = getPosTableId(selectedTable);
     const isDineIn = normalizeDiningOption(diningOption) === 'Dine in';
 
     const items = cartItems.map(item => {

@@ -6,10 +6,12 @@ import BarHeader from './BarHeader';
 import BarLeftPanel from './BarLeftPanel';
 import BarRightPanel from './BarRightPanel';
 import BarAddonsModal from './BarAddonsModal';
+import BarAddItemModal from './BarAddItemModal';
 import itemsService from '../../services/itemsService';
 import itemTypesService from '../../services/itemTypesService';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../utils/currencyUtils';
+import { getDrinkCategories } from '../../utils/barItemPayload';
 import BarOrderPaymentModal from './modals/BarOrderPaymentModal';
 import { toast } from 'react-toastify';
 import useSearchStore from '../../store/searchStore';
@@ -35,6 +37,7 @@ const BarManagement = () => {
     // Cart & Addons Modal state
     const [cartItems, setCartItems] = useState([]);
     const [isAddonsModalOpen, setIsAddonsModalOpen] = useState(false);
+    const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
     const [selectedDrinkForModal, setSelectedDrinkForModal] = useState(null);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
@@ -60,6 +63,16 @@ const BarManagement = () => {
             return response?.data || response || [];
         }
     });
+    const drinkCategories = useMemo(() => {
+        const categoriesData = Array.isArray(rawItemTypesData)
+            ? rawItemTypesData
+            : Array.isArray(rawItemTypesData?.data)
+                ? rawItemTypesData.data
+                : Array.isArray(rawItemTypesData?.data?.data)
+                    ? rawItemTypesData.data.data
+                    : [];
+        return getDrinkCategories(categoriesData);
+    }, [rawItemTypesData]);
 
     // 2. Fetch Drink Items by category using TanStack Query
     const { data: rawItemsData, isLoading: isItemsLoading } = useQuery({
@@ -224,7 +237,7 @@ const BarManagement = () => {
 
     return (
         <div className="bg-[#FAFAFA] min-h-screen flex flex-col font-manrope">
-            <BarHeader />
+            <BarHeader onAddItem={() => setIsAddItemModalOpen(true)} />
             <div className="flex px-8 pb-8 gap-6 h-[calc(100vh-100px)]">
                 <BarLeftPanel 
                     items={displayedItems} 
@@ -260,6 +273,13 @@ const BarManagement = () => {
                 item={selectedDrinkForModal}
                 tableId={selectedTable}
                 onSave={handleSaveAddon}
+                currency={currency}
+            />
+
+            <BarAddItemModal
+                isOpen={isAddItemModalOpen}
+                onClose={() => setIsAddItemModalOpen(false)}
+                categories={drinkCategories}
                 currency={currency}
             />
 

@@ -43,6 +43,7 @@ import {
     isStripeMinimumAmountError,
     rememberStripeOrderId
 } from '../../utils/stripeCheckout';
+import { getOrderTitle } from '../../utils/orderTitle';
 
 export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) => {
     const { t } = useTranslation('orders');
@@ -437,9 +438,6 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
     const orderSubTotal = order?.SubTotal || 0;
     const orderToken = order?.POS_Order_id || 'N/A';
     const orderTime = order?.CreateAt ? new Date(order.CreateAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : 'N/A';
-    const orderDiningOption = order?.Dining_Option || 'N/A';
-    const orderTableName = order?.Table?.['Table-name'] || order?.Table?.name || (order?.Table_id != null ? String(order.Table_id) : 'N/A');
-    const orderCustomerName = order?.Customer?.Name || 'N/A';
     const getStatusLabel = (status) => {
         return t(`status.${getOrderStatusKey(status || 'Preparing')}`);
     };
@@ -452,7 +450,7 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
                     <div className="bg-[#f0e6f6] p-1 rounded-full">
                         <img src={vectors} alt="vectors" />
                     </div>
-                    <h3 className="font-semibold text-[22px]">{orderDiningOption} / {orderTableName !== 'N/A' ? `Table ${orderTableName}` : orderCustomerName}</h3>
+                    <h3 className="font-semibold text-[22px]">{getOrderTitle(order)}</h3>
                 </div>
 
                 {/* Dropdown */}
@@ -955,7 +953,16 @@ const Orders = () => {
         return orders.filter(order => {
             const orderId = String(order.POS_Order_id ?? order._id ?? order.id ?? order.Order_id ?? '').toLowerCase();
             const customerName = String(order.Customer?.Name || order.Customer?.phone || order.Customer_name || order.customer?.name || '').toLowerCase();
-            const tableNumber = String(order.Table?.['Table-name'] || order.Table_id || order.table_number || order.Table_number || order.table_id || '').toLowerCase();
+            const tableNumber = String(
+                order.Table?.['Table-name'] ||
+                order.Table?.table_name ||
+                order.Table?.name ||
+                order.Table_id ||
+                order.table_number ||
+                order.Table_number ||
+                order.table_id ||
+                ''
+            ).toLowerCase();
             const diningOption = String(order.Dining_Option || order.dining_option || '').toLowerCase();
             const orderStatus = String(order.Order_Status || '').toLowerCase();
             const paymentStatus = String(order.payment_status || '').toLowerCase();

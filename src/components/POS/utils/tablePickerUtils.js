@@ -8,13 +8,8 @@ export const getPosTableId = (table) => {
     const details = getTableDetails(table);
     return getFirstValue(
         details?.Table_id,
-        details?.table_id,
-        details?.id,
-        details?._id,
         table?.Table_id,
-        typeof table?.table_id !== 'object' ? table?.table_id : undefined,
-        table?.id,
-        table?._id
+        typeof table?.table_id !== 'object' ? table?.table_id : undefined
     );
 };
 
@@ -94,35 +89,20 @@ const resolveFloorName = (table, floors, t) => {
         (floorId != null ? t('floorFallback', { id: floorId, defaultValue: `Floor ${floorId}` }) : t('unassignedFloor', 'No floor assigned'));
 };
 
-export const getPosTableLabel = (table, floors, t, index = 0) => {
+export const getPosTableLabel = (table, floors, t) => {
     if (!table || typeof table !== 'object') return '';
     const details = getTableDetails(table);
-    const id = getPosTableId(table);
     const name = getFirstValue(
-        details?.['Table-code'],
-        details?.Table_code,
         details?.['Table-name'],
         details?.Table_name,
         details?.table_name,
-        details?.table_number,
-        details?.Title,
-        details?.Name,
         details?.name,
-        table?.['Table-code'],
-        table?.Table_code,
         table?.['Table-name'],
         table?.Table_name,
         table?.table_name,
-        table?.table_number,
-        table?.Title,
-        table?.Name,
         table?.name
     );
-    const tableName = name ? String(name).trim() : t('tableWithId', {
-        id: id ?? index + 1,
-        defaultValue: `Table ${id ?? index + 1}`
-    });
-    const identifier = id != null ? `#${id}` : `#${index + 1}`;
+    const tableName = name ? String(name).trim() : t('tableNameUnavailable', 'Unnamed table');
     const rawCapacity = getFirstValue(
         details?.['Seating-Persons_Count'],
         details?.Capacity,
@@ -136,7 +116,7 @@ export const getPosTableLabel = (table, floors, t, index = 0) => {
         ? t('tableSeats', { count: capacity, defaultValue: `${capacity} seats` })
         : '';
 
-    return [tableName, identifier, capacityLabel].filter(Boolean).join(' · ');
+    return [tableName, capacityLabel].filter(Boolean).join(' · ');
 };
 
 export const getPosTableGroups = (tables, floors, t) => {
@@ -149,9 +129,9 @@ export const getPosTableGroups = (tables, floors, t) => {
         const option = {
             key: `${getPosTableId(table) ?? 'table'}-${index}`,
             table,
-            label: getPosTableLabel(table, floors, t, index),
+            label: getPosTableLabel(table, floors, t),
             searchText: [
-                getPosTableLabel(table, floors, t, index),
+                getPosTableLabel(table, floors, t),
                 floorName,
                 getPosTableId(table)
             ].filter(Boolean).join(' ').toLocaleLowerCase()

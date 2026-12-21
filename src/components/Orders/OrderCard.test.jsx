@@ -61,6 +61,22 @@ describe('OrderCard item/status layout', () => {
         expect(status).toHaveClass('[overflow-wrap:anywhere]');
     });
 
+    it('uses the API table name without duplicating its Table prefix or falling back to Table_id', () => {
+        render(
+            <OrderCard
+                order={{
+                    ...order,
+                    Dining_Option: 'Dine in',
+                    Table: { table_name: 'Table 3' },
+                    Table_id: 56
+                }}
+                paymentOptions={[]}
+            />
+        );
+
+        expect(screen.getByRole('heading', { name: 'Dine in / Table 3' })).toBeInTheDocument();
+    });
+
     it('gives order summary quantity and close buttons contextual accessible names', () => {
         render(<OrderCard order={order} paymentOptions={[]} />);
 

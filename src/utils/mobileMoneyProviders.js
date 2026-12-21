@@ -1,3 +1,5 @@
+import { isCountryActive } from './countryUtils';
+
 export const MOBILE_MONEY_PROVIDERS = [
     'MTN_MOMO',
     'ORANGE_MONEY',
@@ -26,6 +28,34 @@ export const getMobileMoneyGatewayCountries = (configs) => (
         .map((config) => String(config?.country || config?.country_code || '').trim().toUpperCase())
         .filter(Boolean))]
 );
+
+export const getMobileMoneyCountryOptions = (countries, gatewayConfigs) => {
+    const optionsByCode = new Map();
+
+    (Array.isArray(countries) ? countries : []).forEach((country) => {
+        if (!isCountryActive(country)) return;
+        const code = String(
+            country?.code ||
+            country?.country_code ||
+            country?.Country_code ||
+            ''
+        ).trim().toUpperCase();
+        if (!code) return;
+
+        optionsByCode.set(code, {
+            code,
+            label: String(country?.Country_name || country?.name || code).trim()
+        });
+    });
+
+    getMobileMoneyGatewayCountries(gatewayConfigs).forEach((code) => {
+        if (!optionsByCode.has(code)) optionsByCode.set(code, { code, label: code });
+    });
+
+    return [...optionsByCode.values()].sort((first, second) =>
+        first.label.localeCompare(second.label)
+    );
+};
 
 export const getMobileMoneyGatewayConfigsForCountry = (configs, country) => (
     (Array.isArray(configs) ? configs : []).filter((config) => (

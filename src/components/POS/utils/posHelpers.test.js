@@ -508,6 +508,24 @@ describe('POS bill and checkout amounts', () => {
         expect(payload.items).toHaveLength(1);
     });
 
+    test('sends the selected table Table_id and ignores a generic global id', () => {
+        const payload = buildPosOrderPayload({
+            cartItems,
+            diningOption: 'Dine in',
+            selectedTable: { Table_id: 56, 'Table-name': 'Table 3' },
+            kitchenId: 1
+        });
+        const invalidSelection = buildPosOrderPayload({
+            cartItems,
+            diningOption: 'Dine in',
+            selectedTable: { id: 56, name: 'Table 3' },
+            kitchenId: 1
+        });
+
+        expect(payload.Table_id).toBe(56);
+        expect(invalidSelection).not.toHaveProperty('Table_id');
+    });
+
     test('omits table and slot data from takeaway orders even if stale selections exist', () => {
         const payload = buildPosOrderPayload({
             cartItems,

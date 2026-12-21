@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Utensils, ShoppingBag, Truck } from 'lucide-react';
 import posService from '../../services/posService';
+import { getOrderTitle } from '../../utils/orderTitle';
 
 const OrderCard = ({ order }) => {
     // Determine status colors and formatting
@@ -44,7 +45,7 @@ const OrderCard = ({ order }) => {
                     </div>
                     <div>
                         <h3 className="text-xl font-bold text-gray-900 leading-tight"># {order.id}</h3>
-                        <p className="text-[13px] font-bold text-gray-800 mt-1">Table - {order.table}</p>
+                        <p className="text-[13px] font-bold text-gray-800 mt-1">{order.title}</p>
                         <p className="text-[12px] text-gray-500 mt-0.5">{order.items.length} items</p>
                     </div>
                 </div>
@@ -130,7 +131,7 @@ const EmployeeOrderHistory = () => {
 
     const orders = apiOrders.map(o => ({
         id: o.id || o.Order_id || o.id,
-        table: o.Table_id || o.table_no || 'N/A',
+        title: getOrderTitle(o),
         status: { type: o.Order_Status || o.status || 'Pending', time: o.time || '' },
         type: o.Dining_Option || o.type || 'Dine-in',
         items: o.items || o.order_items || [],

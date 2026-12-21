@@ -60,6 +60,19 @@ describe('Kitchen Ready transitions', () => {
         mockRefetchKitchen.mockReset().mockResolvedValue({});
     });
 
+    it('uses the API table name and never displays the global table ID in the ticket title', () => {
+        mockKitchenOrders = [{
+            ...makeOrder('Preparing', ['Preparing']),
+            Dining_Option: 'Dine in',
+            Table: { 'Table-name': 'Table 3' },
+            Table_id: 56
+        }];
+
+        render(<Kitchen />);
+
+        expect(screen.getByRole('heading', { name: 'Dine in / Table 3' })).toBeInTheDocument();
+    });
+
     it('disables Ready and sends no mutation for a cancelled ticket', () => {
         mockKitchenOrders = [makeOrder('Cancelled', ['Cancelled'])];
 

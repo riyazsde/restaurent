@@ -23,6 +23,7 @@ import reservationService from '../../services/reservationService';
 import ordersService from '../../services/ordersService';
 import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/currencyUtils';
+import { getOrderTitle } from '../../utils/orderTitle';
 import {
     getReservationDisplayDate,
     getReservationDisplayTime
@@ -618,7 +619,7 @@ const DashboardSection = () => {
                             <div key={index} className="bg-white rounded-xl  shadow p-4 mb-3 flex justify-between items-center">
                                 <div>
                                     <p className="font-semibold text-sm">#{order.POS_Order_id || order._id?.slice(-6)}</p>
-                                    <p className="text-xs text-gray-500">• {t('labels.table')} - {order.Table_id || 'N/A'}</p>
+                                    <p className="text-xs text-gray-500">• {getOrderTitle(order)}</p>
                                 </div>
                                 <div
                                     className={`text-xs px-4 py-2 rounded-md font-medium w-auto min-w-[104px] ${statusConfig.bg} ${statusConfig.text} flex items-center justify-center gap-1`}
