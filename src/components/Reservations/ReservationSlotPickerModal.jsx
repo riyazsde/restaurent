@@ -242,7 +242,7 @@ const ReservationSlotPickerModal = ({
                                         onClick={() => changeDate(dateGroup.date)}
                                         className={`flex min-h-[72px] min-w-0 flex-col items-center justify-center rounded-2xl px-1 py-2 transition-colors sm:min-h-[80px] ${
                                             isSelected
-                                                ? 'bg-gradient-to-br from-[#6A1B9A] to-[#D32F2F] font-semibold text-white shadow-[0_8px_18px_rgba(106,27,154,0.2)]'
+                                                ? 'bg-gradient-to-br from-[#9E2880] to-[#C1436E] font-semibold text-white shadow-[0_8px_18px_rgba(158,40,128,0.2)]'
                                                 : 'bg-slate-50 text-slate-800 hover:bg-purple-50'
                                         }`}
                                     >
@@ -316,7 +316,7 @@ const ReservationSlotPickerModal = ({
                                                             onClick={() => onSelectSlot(isSelected ? '' : slot.slot_id)}
                                                             className={`relative min-h-[46px] rounded-xl border-2 px-3 py-2 text-sm font-semibold transition-all ${
                                                                 isSelected
-                                                                    ? 'border-transparent bg-gradient-to-r from-[#6A1B9A] to-[#D32F2F] text-white shadow-sm'
+                                                                    ? 'border-transparent bg-gradient-to-r from-[#9E2880] to-[#C1436E] text-white shadow-sm'
                                                                     : 'border-slate-200 bg-white text-slate-900 hover:border-purple-300 hover:bg-purple-50'
                                                             }`}
                                                         >
@@ -347,7 +347,7 @@ const ReservationSlotPickerModal = ({
                             type="button"
                             onClick={onClose}
                             disabled={!selectedSlot}
-                            className="min-h-12 rounded-xl bg-gradient-to-r from-[#6A1B9A] to-[#D32F2F] px-6 text-sm font-bold text-white shadow-lg shadow-purple-200 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="min-h-12 rounded-xl bg-gradient-to-r from-[#9E2880] to-[#C1436E] px-6 text-sm font-bold text-white shadow-lg shadow-purple-200 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {t('slotPicker.confirm')}
                         </button>

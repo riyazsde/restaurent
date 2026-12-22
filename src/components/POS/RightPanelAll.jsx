@@ -118,8 +118,8 @@ const SlotChip = ({ slot, selected, onSelect }) => {
             className={[
                 'relative min-h-[46px] rounded-xl border-2 px-2 py-2 text-xs sm:text-sm font-semibold transition-all',
                 selected
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                    : 'bg-white text-slate-900 border-slate-200 hover:border-blue-400 hover:bg-blue-50',
+                    ? 'border-transparent bg-gradient-to-r from-[#9E2880] to-[#C1436E] text-white shadow-sm'
+                    : 'bg-white text-slate-900 border-slate-200 hover:border-[#C1436E] hover:bg-[#FCF5F9]',
             ].join(' ')}
         >
             <span>{slot.slots_time}</span>
@@ -259,10 +259,10 @@ const SlotPicker = ({
             <button
                 type="button"
                 onClick={() => setIsCalendarOpen(true)}
-                className="mb-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
+                className="mb-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm transition hover:border-[#C1436E] hover:bg-[#FCF5F9]"
             >
                 <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F6EEF5] text-[#9E2880]">
                         <FaCalendarAlt />
                     </span>
                     <span className="min-w-0">
@@ -399,10 +399,10 @@ const SlotPicker = ({
                                                     if (selectedSlot?.date !== dateGroup.date) onSelectSlot(null);
                                                 }}
                                                 className={[
-                                                    'flex min-h-[72px] min-w-0 flex-col items-center justify-center rounded-2xl px-1 py-2 transition-colors sm:min-h-[80px]',
+                                                    'flex min-h-[72px] min-w-0 flex-col items-center justify-center rounded-2xl px-1 py-2 transition-all sm:min-h-[80px]',
                                                     isSelected
-                                                        ? 'bg-blue-600 font-semibold text-white shadow-sm'
-                                                        : 'bg-slate-50 text-slate-800 hover:bg-blue-50'
+                                                        ? 'bg-gradient-to-br from-[#9E2880] to-[#C1436E] font-semibold text-white shadow-[0_8px_18px_rgba(158,40,128,0.2)]'
+                                                        : 'bg-slate-50 text-slate-800 hover:bg-[#FCF5F9]'
                                                 ].join(' ')}
                                             >
                                                 <span className="text-[10px] sm:text-sm">{weekday}</span>
