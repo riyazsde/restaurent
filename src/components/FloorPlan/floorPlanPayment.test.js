@@ -35,6 +35,7 @@ describe('Floor Plan payment state helpers', () => {
         expect(isPaymentVerified({ Order_Status: 'Completed' })).toBe(false);
         expect(isPaymentVerified({ payment_status: 'Pending' })).toBe(false);
         expect(isPaymentVerified({ paymentStatus: 'Success' })).toBe(true);
+        expect(isPaymentVerified({ payment_status: 'Successful' })).toBe(true);
         expect(isPaymentVerified({ Payment_Status: 'Paid' })).toBe(true);
         expect(getOrderPaymentStatus({
             payment_status: '',

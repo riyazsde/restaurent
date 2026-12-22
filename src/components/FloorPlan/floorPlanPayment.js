@@ -36,7 +36,7 @@ export const getOrderPaymentStatus = (order) => {
 
 export const isPaymentVerified = (order) => {
     const status = getOrderPaymentStatus(order);
-    return ['success', 'paid', 'completed'].includes(status);
+    return ['success', 'successful', 'paid', 'completed'].includes(status);
 };
 
 export const readOrderAmount = (order, fields) => {

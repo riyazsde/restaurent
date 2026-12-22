@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { OrderCard } from './Orders';
 
 jest.mock('react-i18next', () => ({
@@ -8,6 +8,7 @@ jest.mock('react-i18next', () => ({
             'status.preparing': 'En préparation avec une longue traduction de statut',
             'status.completed': 'Commande terminée avec succès',
             'actions.moreOrderActions': 'More actions for order {{order}}',
+            'actions.payAndComplete': 'Pay and Complete',
             'actions.printBill': 'Print Bill',
             'actions.closeOrderSummary': 'Close order summary for order {{order}}',
             'actions.decreaseItemQuantity': 'Decrease quantity of {{item}} in order {{order}}',
@@ -20,6 +21,23 @@ jest.mock('../../hooks/queries/useOrders', () => ({
     useUpdateOrderStatus: () => ({ mutateAsync: jest.fn() }),
     useUpdateOrderItemStatus: () => ({ mutateAsync: jest.fn() })
 }));
+
+jest.mock('../POS/modals/PosCheckoutModal', () => {
+    const ReactForMock = require('react');
+    return ({ isOpen, orderId, orderTotal, onPaymentSuccess }) => isOpen
+        ? ReactForMock.createElement(
+            'button',
+            {
+                type: 'button',
+                'data-testid': 'checkout-modal',
+                'data-order-id': String(orderId),
+                'data-order-total': String(orderTotal),
+                onClick: onPaymentSuccess
+            },
+            'Complete checkout'
+        )
+        : null;
+});
 
 const longItemName = 'Desserts House Special with Chocolate, Caramel and Fresh Berries';
 const longStatus = 'En préparation avec une longue traduction de statut';
@@ -90,5 +108,42 @@ describe('OrderCard item/status layout', () => {
         expect(screen.getByRole('button', {
             name: `Increase quantity of ${longItemName} in order 100`
         })).toBeInTheDocument();
+    });
+
+    it('does not offer payment again when the order is already paid', () => {
+        render(
+            <OrderCard
+                order={{ ...order, payment_status: 'Successful' }}
+                paymentOptions={[]}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for order 100' }));
+
+        expect(screen.queryByText('Pay and Complete')).not.toBeInTheDocument();
+    });
+
+    it('uses the verified payment checkout and removes payment actions after success', async () => {
+        const onRefresh = jest.fn();
+        render(
+            <OrderCard
+                order={order}
+                paymentOptions={[{ Payment_Options_id: 5, option: 'Cash' }]}
+                onRefresh={onRefresh}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'More actions for order 100' }));
+        fireEvent.click(screen.getByText('Pay and Complete'));
+        const checkoutButton = screen.getByTestId('checkout-modal');
+        expect(checkoutButton).toHaveAttribute('data-order-id', '100');
+        expect(checkoutButton).toHaveAttribute('data-order-total', '2400');
+
+        fireEvent.click(checkoutButton);
+
+        await waitFor(() => {
+            expect(screen.queryByText('Pay and Complete')).not.toBeInTheDocument();
+        });
+        expect(onRefresh).toHaveBeenCalled();
     });
 });

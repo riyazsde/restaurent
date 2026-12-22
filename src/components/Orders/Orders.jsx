@@ -12,19 +12,17 @@ import herocoins from '../assets/herocoins.svg'
 import { HiOutlineDocumentText } from "react-icons/hi";
 import { FaPrint, FaTimes, FaInfo, FaMoneyBill } from "react-icons/fa";
 import { IoCheckmarkCircle } from 'react-icons/io5';
-import { FaGift, FaCreditCard, FaApple, FaGooglePay } from 'react-icons/fa';
 import refresh from '../assets/refresh.svg'
-import Google from '../assets/Google.svg'
-import Apple from '../assets/ApplePay.svg'
-import split from '../assets/split.svg'
-import qr from '../assets/Qr2.svg'
 import cancel2 from '../assets/cancel2.svg'
 import { formatCurrency } from '../../utils/currencyUtils';
-import { useOrders, useUpdateOrderStatus, useUpdateOrderItemStatus } from '../../hooks/queries/useOrders';
+import {
+    useOrders,
+    useUpdateOrderStatus,
+    useUpdateOrderItemStatus
+} from '../../hooks/queries/useOrders';
 import { usePaymentOptions } from '../../hooks/queries/usePos';
 import { useSearchStore } from '../../store/searchStore';
 import posService from '../../services/posService';
-import { findPaymentOptionId } from '../../utils/paymentOptions';
 import { getOrderStatusKey, getPaymentStatusKey } from '../../utils/orderStatus';
 import {
     getOrderTotalsCorrection,
@@ -35,17 +33,13 @@ import {
 } from './orderTotals';
 import {
     extractOrder,
-    getOrderPaymentStatus,
     isPaymentVerified
 } from '../FloorPlan/floorPlanPayment';
-import {
-    getStripeCheckoutUrl,
-    isStripeMinimumAmountError,
-    rememberStripeOrderId
-} from '../../utils/stripeCheckout';
 import { getOrderTitle } from '../../utils/orderTitle';
+import { filterOrders } from './orderFilters';
+import PosCheckoutModal from '../POS/modals/PosCheckoutModal';
 
-export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOptions }) => {
+export const OrderCard = ({ order, onRefresh, paymentOptions }) => {
     const { t } = useTranslation('orders');
     const [open, setOpen] = useState(false);
     const menuRef = useRef();
@@ -53,9 +47,6 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
     const [showCancel, setCancel] = useState(false);
     const [showComplete, setComplete] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('cash');
-    const [isCreatingStripeLink, setIsCreatingStripeLink] = useState(false);
-    const [showScanModal, setShowScanModal] = useState(false);
     const [showSuccessModal2, setShowSuccessModal2] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [updatingOrderStatus, setUpdatingOrderStatus] = useState(false);
@@ -213,191 +204,12 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
         }
     };
 
-    const handlePayment = async () => {
-        const orderId = order?.POS_Order_id ?? order?.id ?? order?.Order_id;
-        if (isOrderPaid) {
-            setShowPaymentModal(false);
-            toast.info(t('messages.orderAlreadyPaid'));
-            return;
-        }
-
-        if (selectedPaymentMethod === 'stripe') {
-            if (!orderId) {
-                toast.error(t('messages.stripeOrderRequired'));
-                return;
-            }
-
-            try {
-                const latestOrder = extractOrder(await posService.getOrderById(orderId));
-                if (!latestOrder || !getOrderPaymentStatus(latestOrder)) {
-                    throw new Error(t('messages.paymentStatusCheckError'));
-                }
-                if (isPaymentVerified(latestOrder)) {
-                    setLocalPaid(true);
-                    setShowPaymentModal(false);
-                    toast.info(t('messages.orderAlreadyPaid'));
-                    return;
-                }
-            } catch (error) {
-                toast.error(
-                    error?.response?.data?.message
-                    || error?.message
-                    || t('messages.paymentStatusCheckError')
-                );
-                return;
-            }
-        }
-
-        const totalsCorrection = getOrderTotalsCorrection(order);
-        if (totalsCorrection) {
-            if (!orderId) {
-                toast.error(t('messages.orderTotalSyncError'));
-                return;
-            }
-
-            try {
-                const updateResponse = await posService.updateOrder({
-                    id: orderId,
-                    ...totalsCorrection
-                });
-                if (!updateResponse || updateResponse.success === false) {
-                    throw new Error(updateResponse?.message || t('messages.orderTotalSyncError'));
-                }
-
-                const refreshedOrder = extractOrder(await posService.getOrderById(orderId));
-                if (
-                    !isStoredOrderSubtotalConsistent(refreshedOrder, totalsCorrection.SubTotal)
-                    || !isStoredOrderTotalConsistent(refreshedOrder, totalsCorrection.Total)
-                ) {
-                    throw new Error(t('messages.orderTotalSyncError'));
-                }
-            } catch (error) {
-                toast.error(
-                    error?.response?.data?.message
-                    || error?.message
-                    || t('messages.orderTotalSyncError')
-                );
-                return;
-            }
-        }
-
-        if (selectedPaymentMethod === 'stripe') {
-            if (!orderId) {
-                toast.error(t('messages.stripeOrderRequired'));
-                return;
-            }
-
-            setIsCreatingStripeLink(true);
-            try {
-                const response = await posService.createStripePaymentLink(orderId);
-                const paymentUrl = getStripeCheckoutUrl(response);
-                if (!paymentUrl) {
-                    throw new Error(t('messages.stripeCheckoutError'));
-                }
-                rememberStripeOrderId(orderId);
-                window.location.assign(paymentUrl);
-            } catch (error) {
-                toast.error(isStripeMinimumAmountError(error)
-                    ? t(
-                        'messages.stripeMinimumAmount',
-                        'Stripe cannot process this order because its total is below the minimum charge. Use cash or mobile money, or correct item prices if the total is wrong.'
-                    )
-                    : error?.response?.data?.message
-                        || error?.message
-                        || t('messages.stripeCheckoutError'));
-            } finally {
-                setIsCreatingStripeLink(false);
-            }
-            return;
-        }
-
-        if (selectedPaymentMethod === 'cash') {
-            if (!orderId) {
-                toast.error(t('messages.cashOrderRequired'));
-                return;
-            }
-
-            let availablePaymentOptions = paymentOptions;
-            if (!availablePaymentOptions?.length && refetchPaymentOptions) {
-                try {
-                    const paymentOptionsResult = await refetchPaymentOptions();
-                    availablePaymentOptions = paymentOptionsResult.data || [];
-                } catch (error) {
-                    toast.error(
-                        error?.response?.data?.message
-                        || error?.message
-                        || t('messages.cashOptionUnavailable')
-                    );
-                    return;
-                }
-            }
-
-            const cashOptionId = findPaymentOptionId(availablePaymentOptions, 'cash');
-            if (cashOptionId === null) {
-                toast.error(t('messages.cashOptionUnavailable'));
-                return;
-            }
-
-            try {
-                const response = await posService.createPayment({
-                    Payment_Options_id: cashOptionId,
-                    paymentStatus: 'Success',
-                    Order_id: orderId,
-                    merchant_reference: `CASH-${orderId}-${Date.now()}`
-                });
-                if (!response || response.success === false) {
-                    throw new Error(response?.message || t('messages.cashPaymentError'));
-                }
-            } catch (error) {
-                toast.error(
-                    error?.response?.data?.message
-                    || error?.message
-                    || t('messages.cashPaymentError')
-                );
-                return;
-            }
-
-            setShowPaymentModal(false);
-            setLocalPaid(true);
-            setShowSuccessModal2(true);
-            try {
-                await updateOrderStatusMutation.mutateAsync({
-                    id: orderId,
-                    Order_Status: 'Completed'
-                });
-            } catch (error) {
-                console.error('Cash payment was recorded but order status update failed:', error);
-                toast.warn(t('messages.cashPaymentStatusUpdateError'));
-            }
-            if (onRefresh) await onRefresh();
-            return;
-        }
-
-        setShowScanModal(true);
+    const handleCheckoutPaymentSuccess = async () => {
+        setLocalPaid(true);
         setShowPaymentModal(false);
-        try {
-            if (orderId) {
-                await posService.createPayment({
-                    Payment_Options_id: 1,
-                    paymentStatus: 'Success',
-                    Order_id: orderId,
-                    merchant_reference: `ORD-${orderId}-${Date.now()}`
-                }).catch(() => {});
-                await updateOrderStatusMutation.mutateAsync({
-                    id: orderId,
-                    Order_Status: 'Completed'
-                }).catch(() => {});
-            }
-        } finally {
-            setLocalPaid(true);
-            setTimeout(async () => {
-                setShowScanModal(false);
-                setShowSuccessModal2(true);
-                if (onRefresh) {
-                    await onRefresh();
-                }
-            }, 1200);
-        }
+        setShowSuccessModal2(true);
+        setOpen(false);
+        if (onRefresh) await onRefresh();
     };
 
     const updateQty = (index, change) => {
@@ -624,104 +436,21 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
                                     </li>
                                 )}
                                 {showPaymentModal && !isOrderPaid && (
-                                    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-                                        {/* <div className="bg-white w-[90%] sm:w-[450px] rounded-xl shadow-xl p-6 relative"> */}
-                                        <div className="bg-white w-[90%] sm:w-[450px] max-h-[80vh] overflow-y-auto rounded-xl hide-scrollbar shadow-xl p-6 relative">
-
-                                            {/* Close Button */}
-                                            <button
-                                                onClick={() => setShowPaymentModal(false)}
-                                                className="absolute top-4 right-5 text-2xl font-bold text-gray-700"
-                                            >
-                                                &times;
-                                            </button>
-
-                                            {/* Modal Header */}
-                                            <h2 className="text-[29px] text-start font-semibold mb-12">{t('modals.paymentOptions')}</h2>
-
-                                            {/* Payment Buttons */}                    <div style={{ fontFamily: 'Manrope' }} className="space-y-3 font-semibold text-[#00000099]">
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('cash')} className="w-full border rounded-lg px-4 py-2  flex justify-between items-center text-left">
-                                                    {t('modals.payWithCash')} <input type="radio" name="payment" checked={selectedPaymentMethod === 'cash'} onChange={() => setSelectedPaymentMethod('cash')} />
-                                                </button>
-                                                {/* <button className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    Gift Cards <FaGift className="text-sm" /> <input type="radio" name="payment" />
-                                                </button> */}
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('gift_card')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2">{t('modals.giftCards')} <FaGift /></span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'gift_card'} onChange={() => setSelectedPaymentMethod('gift_card')} />
-                                                </button>
-
-                                                <p className="text-sm text-start text-[#00000099] mt-4">{t('modals.onlinePayments')}</p>
-
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('google_pay')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2"><img src={Google} alt="google" /> Pay</span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'google_pay'} onChange={() => setSelectedPaymentMethod('google_pay')} />
-                                                </button>
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('apple_pay')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2"><img src={Apple} alt="apple" /> Apple Pay</span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'apple_pay'} onChange={() => setSelectedPaymentMethod('apple_pay')} />
-                                                </button>
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('momo')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    MoMo Money
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'momo'} onChange={() => setSelectedPaymentMethod('momo')} />
-                                                </button>
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('orange_money')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    Orange Money
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'orange_money'} onChange={() => setSelectedPaymentMethod('orange_money')} />
-                                                </button>
-
-                                                <p className="text-sm text-gray-500 text-start mt-4">{t('modals.cardPayments')}</p>
-
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('stripe')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2">{t('modals.stripe')} <FaCreditCard className="text-indigo-600" /></span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'stripe'} onChange={() => setSelectedPaymentMethod('stripe')} />
-                                                </button>
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('debit_card')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2">Debit Card Payment <FaCreditCard className="text-black" /></span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'debit_card'} onChange={() => setSelectedPaymentMethod('debit_card')} />
-                                                </button>
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('credit_card')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2">Credit Card Payment <FaCreditCard className="text-black" /></span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'credit_card'} onChange={() => setSelectedPaymentMethod('credit_card')} />
-                                                </button>
-
-                                                <p className="text-sm text-gray-500 text-start mt-4">{t('modals.splitPayments')}</p>
-
-                                                {/* <button className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    Split Payment <input type="radio" name="payment" />
-                                                </button> */}
-                                                <button type="button" onClick={() => setSelectedPaymentMethod('split')} className="w-full border rounded-lg px-4 py-2 flex justify-between items-center text-left">
-                                                    <span className="flex items-center gap-2">{t('modals.splitPayments')} <img src={split} alt="split" /></span>
-                                                    <input type="radio" name="payment" checked={selectedPaymentMethod === 'split'} onChange={() => setSelectedPaymentMethod('split')} />
-                                                </button>
-                                            </div>
-
-                                            {/* Pay Button */}
-                                            <button onClick={handlePayment} disabled={isCreatingStripeLink} style={{
-                                                background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)'
-                                            }} className="mt-6 w-full py-3 rounded-lg text-[20px] text-white font-semibold disabled:cursor-wait disabled:opacity-70">
-                                                {isCreatingStripeLink ? t('modals.startingStripeCheckout') : <>{t('modals.pay')} {formatCurrency(total)}</>}
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {showScanModal && (
-                                    <div style={{ fontFamily: 'Poppins' }} className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-40">
-                                        <div className="bg-white p-6 rounded-2xl text-center max-w-md w-full shadow-lg">
-                                            <h2 className="text-[22px] mb-2 font-semibold">{t('modals.readyToScan')}</h2>
-                                            <p className="text-black mb-4">{t('modals.transactionSuccessful')}</p>
-                                            <div className="flex justify-center mb-6">
-                                                <img src={qr} alt="QR Code" className="h-16 w-16" />
-                                            </div>
-                                            <button
-                                                onClick={() => setShowScanModal(false)}
-                                                className="bg-gray-100 text-black px-6 py-2 rounded-md font-medium"
-                                            >
-                                                {t('actions.cancel')}
-                                            </button>
-                                        </div>
-                                    </div>
+                                    <PosCheckoutModal
+                                        isOpen
+                                        onClose={() => setShowPaymentModal(false)}
+                                        orderId={order?.POS_Order_id ?? order?.id ?? order?.Order_id}
+                                        orderTotal={total}
+                                        customer={order?.Customer || order?.customer || null}
+                                        tableName={
+                                            order?.Table?.['Table-name']
+                                            || order?.Table?.table_name
+                                            || order?.Table_name
+                                            || ''
+                                        }
+                                        paymentOptions={paymentOptions || []}
+                                        onPaymentSuccess={handleCheckoutPaymentSuccess}
+                                    />
                                 )}
                                 {showSuccessModal2 && (
                                     <>
@@ -934,11 +663,10 @@ export const OrderCard = ({ order, onRefresh, paymentOptions, refetchPaymentOpti
 const Orders = () => {
     const { t } = useTranslation('orders');
     const [showLoadedMessage, setShowLoadedMessage] = useState(false);
+    const [dateFilter, setDateFilter] = useState('today');
+    const [statusFilter, setStatusFilter] = useState('all');
     const { data: orders = [], isLoading, refetch: fetchOrders } = useOrders();
-    const {
-        data: paymentOptions = [],
-        refetch: refetchPaymentOptions
-    } = usePaymentOptions();
+    const { data: paymentOptions = [] } = usePaymentOptions();
     const { searchQuery, setSearchPlaceholder } = useSearchStore();
 
     useEffect(() => {
@@ -946,42 +674,12 @@ const Orders = () => {
         return () => setSearchPlaceholder('');
     }, [setSearchPlaceholder, t]);
 
-    const filteredOrders = useMemo(() => {
-        if (!orders || !Array.isArray(orders)) return [];
-        if (!searchQuery || !searchQuery.trim()) return orders;
-        const q = searchQuery.toLowerCase().trim();
-        return orders.filter(order => {
-            const orderId = String(order.POS_Order_id ?? order._id ?? order.id ?? order.Order_id ?? '').toLowerCase();
-            const customerName = String(order.Customer?.Name || order.Customer?.phone || order.Customer_name || order.customer?.name || '').toLowerCase();
-            const tableNumber = String(
-                order.Table?.['Table-name'] ||
-                order.Table?.table_name ||
-                order.Table?.name ||
-                order.Table_id ||
-                order.table_number ||
-                order.Table_number ||
-                order.table_id ||
-                ''
-            ).toLowerCase();
-            const diningOption = String(order.Dining_Option || order.dining_option || '').toLowerCase();
-            const orderStatus = String(order.Order_Status || '').toLowerCase();
-            const paymentStatus = String(order.payment_status || '').toLowerCase();
-            const itemMatch = (order.items || []).some(item => {
-                const name = String(item.Item?.item_name || item.Item?.['item-name'] || '').toLowerCase();
-                const addon = String(item.Addon?.Addons || '').toLowerCase();
-                const variant = String(item.Variant?.Variants || '').toLowerCase();
-                return name.includes(q) || addon.includes(q) || variant.includes(q);
-            });
-
-            return orderId.includes(q) ||
-                   customerName.includes(q) ||
-                   tableNumber.includes(q) ||
-                   diningOption.includes(q) ||
-                   orderStatus.includes(q) ||
-                   paymentStatus.includes(q) ||
-                   itemMatch;
-        });
-    }, [orders, searchQuery]);
+    const filteredOrders = useMemo(() => filterOrders({
+        orders,
+        searchQuery,
+        dateFilter,
+        statusFilter
+    }), [orders, searchQuery, dateFilter, statusFilter]);
 
     const handleRefresh = async () => {
         await fetchOrders();
@@ -1003,7 +701,7 @@ const Orders = () => {
     return (
         <div className="p-6">
             {/* Header */}
-            <div className="flex items-center gap-4 md:gap-8 mb-6 flex-wrap">
+            <div className="mb-6 flex flex-wrap items-center gap-4 md:gap-6">
                 <h2 style={{ fontFamily: 'Poppins' }} className="hidden md:block text-[32px] font-bold">{t('title')}</h2>
                 <button onClick={handleRefresh} style={{
                     background: 'linear-gradient(180deg, rgba(106, 27, 154, 0.1) 0%, rgba(211, 47, 47, 0.1) 100%)', fontFamily: 'Manrope'
@@ -1026,6 +724,38 @@ const Orders = () => {
                         </span>
                     </div>
                 )}
+                <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <span>{t('filters.dateLabel', 'Date')}</span>
+                        <select
+                            aria-label={t('filters.dateLabel', 'Date')}
+                            value={dateFilter}
+                            onChange={(event) => setDateFilter(event.target.value)}
+                            className="rounded-lg border border-[#E5D8E5] bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-[#9E2880]"
+                        >
+                            <option value="today">{t('filters.today', 'Today')}</option>
+                            <option value="yesterday">{t('filters.yesterday', 'Yesterday')}</option>
+                            <option value="thisWeek">{t('filters.thisWeek', 'This week')}</option>
+                            <option value="all">{t('filters.allDates', 'All dates')}</option>
+                        </select>
+                    </label>
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <span>{t('filters.statusLabel', 'Orders')}</span>
+                        <select
+                            aria-label={t('filters.statusLabel', 'Orders')}
+                            value={statusFilter}
+                            onChange={(event) => setStatusFilter(event.target.value)}
+                            className="rounded-lg border border-[#E5D8E5] bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-[#9E2880]"
+                        >
+                            <option value="all">{t('filters.allOrders', 'All Orders')}</option>
+                            <option value="preparing">{t('filters.preparing', 'Preparing')}</option>
+                            <option value="ready">{t('filters.ready', 'Ready')}</option>
+                            <option value="served">{t('filters.served', 'Served')}</option>
+                            <option value="completed">{t('filters.completed', 'Completed')}</option>
+                            <option value="cancelled">{t('filters.cancelled', 'Cancelled')}</option>
+                        </select>
+                    </label>
+                </div>
             </div>
 
             {/* Loading State */}
@@ -1080,12 +810,11 @@ const Orders = () => {
                                 order={order}
                                 onRefresh={fetchOrders}
                                 paymentOptions={paymentOptions}
-                                refetchPaymentOptions={refetchPaymentOptions}
                             />
                         ))
-                    ) : orders.length > 0 ? (
+                    ) : filteredOrders.length === 0 && orders.length > 0 ? (
                         <div className="col-span-full text-center py-12 text-gray-500">
-                            {t('noOrdersMatch', 'No orders match your search query')}
+                            {t('noOrdersMatch', 'No orders match the selected filters')}
                         </div>
                     ) : (
                         <div className="col-span-full text-center py-12 text-gray-500">
