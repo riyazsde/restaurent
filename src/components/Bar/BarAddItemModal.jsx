@@ -142,7 +142,8 @@ const BarAddItemModal = ({ isOpen, onClose, categories = [], currency = '' }) =>
                 categoryId,
                 size,
                 stockQuantity,
-                taxId
+                taxId,
+                emoji: selectedCategory.Emozi || selectedCategory.emozi || selectedCategory.emoji
             });
             const response = await itemsService.createItem(payload);
             if (response?.success === false) {

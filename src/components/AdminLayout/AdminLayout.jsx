@@ -517,11 +517,13 @@ const AdminLayout = () => {
                 </p>
               )}
               {group.items.map((item) => {
-                const isActive = ["/dashboard/floorplan", "/dashboard/reservations", "/dashboard/customers", "/dashboard/invoice", "/dashboard/employee", "/dashboard/menuitems"].includes(
-                  item.path
-                )
-                  ? location.pathname.startsWith(item.path)
-                  : location.pathname === item.path;
+                const isActive = item.path === '/dashboard/pos'
+                  ? location.pathname === item.path || location.pathname.startsWith('/dashboard/bar')
+                  : ["/dashboard/floorplan", "/dashboard/reservations", "/dashboard/customers", "/dashboard/invoice", "/dashboard/employee", "/dashboard/menuitems"].includes(
+                    item.path
+                  )
+                    ? location.pathname.startsWith(item.path)
+                    : location.pathname === item.path;
 
                 return (
                   <Link

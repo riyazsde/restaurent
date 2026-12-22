@@ -27,7 +27,7 @@ describe('bar item payload', () => {
             Items_types_id: 12,
             Variants: [],
             Addons: [],
-            Emozi: '',
+            Emozi: '🍸',
             'item-name': 'House Lager Bottle',
             'item-size': '330 ml',
             'item-quantity': 1,
@@ -42,5 +42,16 @@ describe('bar item payload', () => {
             stockQuantity: 0,
             taxId: '4'
         }).Tax_id).toBe(4);
+    });
+
+    test('uses the selected category emoji and falls back when it is missing', () => {
+        const baseItem = {
+            name: 'House Lager',
+            price: '600',
+            categoryId: '12'
+        };
+
+        expect(buildBarItemPayload({ ...baseItem, emoji: '🍺' }).Emozi).toBe('🍺');
+        expect(buildBarItemPayload({ ...baseItem, emoji: '' }).Emozi).toBe('🍸');
     });
 });

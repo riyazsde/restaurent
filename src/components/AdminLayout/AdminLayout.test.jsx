@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminLayout from './AdminLayout';
 
+const mockUseLocation = jest.fn();
+
 jest.mock('../assets/Vector (89).svg', () => 'mock-menu-icon.svg');
 jest.mock('../assets/icon (16).svg', () => 'mock-settings-icon.svg');
 
@@ -29,7 +31,7 @@ jest.mock('react-router-dom', () => {
             </a>
         )),
         Outlet: () => <div>Page content</div>,
-        useLocation: () => ({ pathname: '/dashboard/home' }),
+        useLocation: () => mockUseLocation(),
         useNavigate: () => jest.fn()
     };
 });
@@ -73,6 +75,7 @@ describe('AdminLayout primary navigation accessibility', () => {
 
     beforeEach(() => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+        mockUseLocation.mockReturnValue({ pathname: '/dashboard/home' });
     });
 
     afterEach(() => {
@@ -115,6 +118,17 @@ describe('AdminLayout primary navigation accessibility', () => {
 
         expect(container.querySelector('nav[aria-label="Primary navigation"]'))
             .toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('keeps POS selected in the sidebar while visiting bar routes', () => {
+        mockUseLocation.mockReturnValue({ pathname: '/dashboard/bar' });
+
+        const { container } = render(<AdminLayout />);
+
+        expect(container.querySelector('#primary-sidebar a[href="/dashboard/pos"]'))
+            .toHaveAttribute('aria-current', 'page');
+        expect(container.querySelector('#primary-sidebar a[href="/dashboard/home"]'))
+            .not.toHaveAttribute('aria-current');
     });
 
     it('provides a visible close control and closes on backdrop click at 390px', () => {

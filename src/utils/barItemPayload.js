@@ -18,9 +18,11 @@ export const buildBarItemPayload = ({
     categoryId,
     size,
     stockQuantity,
-    taxId
+    taxId,
+    emoji
 }) => {
     const itemName = String(name).trim();
+    const itemEmoji = String(emoji || '').trim() || '🍸';
     const payload = {
         Title: itemName,
         Description: String(description || '').trim(),
@@ -29,7 +31,7 @@ export const buildBarItemPayload = ({
         Items_types_id: Number.isFinite(Number(categoryId)) ? Number(categoryId) : categoryId,
         Variants: [],
         Addons: [],
-        Emozi: '',
+        Emozi: itemEmoji,
         'item-name': itemName,
         'item-size': String(size || '').trim(),
         'item-quantity': 1,
