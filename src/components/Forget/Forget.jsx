@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import bgImage from "../assets/Gradient.svg";
 import logo from "../assets/LOGOPlande.svg";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from 'react-i18next';
 import { useSendOtp } from '../../hooks/queries/useAuth';
 import useTranslatedToast from '../../hooks/useTranslatedToast';
@@ -11,7 +11,8 @@ import LanguageSelector from '../LanguageSelector/LanguageSelector';
 const ForgetPassword = () => {
     const { t } = useTranslation('auth');
     const toast = useTranslatedToast();
-    const [email, setEmail] = useState('');
+    const location = useLocation();
+    const [email, setEmail] = useState(location.state?.email || '');
     const sendOtpMutation = useSendOtp();
     const isLoading = sendOtpMutation.isPending;
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);

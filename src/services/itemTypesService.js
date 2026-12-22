@@ -21,7 +21,15 @@ class ItemTypesService {
   // Create item type
   async createItemType(itemTypeData) {
     try {
-      const response = await api.post('/admin/items_types/create', itemTypeData);
+      const payload = { ...itemTypeData };
+      if (
+        String(payload.category_type || '').trim().toLowerCase() === 'drink'
+        && !String(payload.emozi || '').trim()
+      ) {
+        payload.emozi = '🍸';
+      }
+
+      const response = await api.post('/admin/items_types/create', payload);
       return response.data;
     } catch (error) {
       throw this.handleError(error);

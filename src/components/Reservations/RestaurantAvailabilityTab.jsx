@@ -121,7 +121,7 @@ const RestaurantAvailabilityTab = ({ tableOptions = [] }) => {
             toast.error(t('availability.selectWorkingDay'));
             return;
         }
-        if (!form.opening_time || !form.closing_time || form.closing_time <= form.opening_time) {
+        if (!form.opening_time || !form.closing_time || form.closing_time === form.opening_time) {
             toast.error(t('availability.invalidHours'));
             return;
         }
@@ -243,6 +243,10 @@ const RestaurantAvailabilityTab = ({ tableOptions = [] }) => {
     const isSaving = saveAvailabilityMutation.isPending;
     const isGenerating = generateCategorySlotsMutation.isPending;
     const isProfileAvailable = Boolean(restaurantDetails?.Store_id || restaurantDetails?.store_name);
+    const closesNextDay = Boolean(
+        form.opening_time && form.closing_time
+        && form.closing_time < form.opening_time
+    );
 
     return (
         <div className="space-y-6 pt-2">
@@ -304,13 +308,17 @@ const RestaurantAvailabilityTab = ({ tableOptions = [] }) => {
                                 {WEEKDAYS.map(({ value, key }) => (
                                     <label
                                         key={value}
-                                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700"
+                                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                                            form.working_days.includes(value)
+                                                ? 'border-purple-300 bg-purple-50 font-medium text-purple-900'
+                                                : 'border-gray-200 bg-white text-gray-700 hover:border-purple-200 hover:bg-gray-50'
+                                        }`}
                                     >
                                         <input
                                             type="checkbox"
                                             checked={form.working_days.includes(value)}
                                             onChange={() => handleWorkingDayChange(value)}
-                                            className="accent-purple-700"
+                                            className="h-4 w-4 accent-purple-700"
                                         />
                                         {t(`availability.days.${key}`)}
                                     </label>
@@ -338,6 +346,12 @@ const RestaurantAvailabilityTab = ({ tableOptions = [] }) => {
                                     onChange={(event) => updateForm('closing_time', event.target.value)}
                                     className={inputClassName}
                                 />
+                                {closesNextDay && (
+                                    <span role="status" className="flex items-center gap-1.5 text-xs font-medium text-purple-700">
+                                        <FiClock aria-hidden="true" />
+                                        {t('availability.closesNextDay')}
+                                    </span>
+                                )}
                             </label>
                             <label className="space-y-1.5 text-sm font-medium text-gray-700">
                                 <span>{t('availability.fields.slotDuration')}</span>
@@ -356,7 +370,7 @@ const RestaurantAvailabilityTab = ({ tableOptions = [] }) => {
                         <button
                             type="submit"
                             disabled={isSaving}
-                            className="rounded-lg bg-gradient-to-r from-purple-800 to-rose-700 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-xl bg-gradient-to-r from-purple-800 to-rose-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isSaving ? t('availability.saving') : t('availability.save')}
                         </button>

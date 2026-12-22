@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useActiveSubscription, useToggleAutoRenew } from '../../hooks/queries/usePlan';
 import MyProfile from './MyProfile';
@@ -16,10 +16,6 @@ jest.mock('react-toastify', () => ({
   toast: { success: jest.fn(), error: jest.fn() }
 }));
 
-jest.mock('../../hooks/queries/useAuth', () => ({
-  useChangePassword: () => ({ mutateAsync: jest.fn(), isPending: false })
-}));
-
 jest.mock('../../hooks/queries/usePlan', () => ({
   useActiveSubscription: jest.fn(),
   useToggleAutoRenew: jest.fn()
@@ -32,6 +28,15 @@ jest.mock('../../store/authStore', () => ({
 
 describe('MyProfile subscription controls', () => {
   const mutateAsync = jest.fn();
+
+  const CurrentLocation = () => {
+    const location = useLocation();
+    return (
+      <output data-testid="location">
+        {JSON.stringify({ pathname: location.pathname, state: location.state })}
+      </output>
+    );
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -51,8 +56,19 @@ describe('MyProfile subscription controls', () => {
   const renderProfile = () => render(
     <MemoryRouter>
       <MyProfile />
+      <CurrentLocation />
     </MemoryRouter>
   );
+
+  test('redirects to forgot password with the profile email', () => {
+    renderProfile();
+
+    fireEvent.click(screen.getByRole('button', { name: 'resetPassword' }));
+
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      JSON.stringify({ pathname: '/forget', state: { email: 'owner@example.com' } })
+    );
+  });
 
   test('turns off auto-renew through the subscription API without charging now', async () => {
     mutateAsync.mockResolvedValue({ success: true });

@@ -1,27 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCreditCard } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { useChangePassword } from '../../hooks/queries/useAuth';
 import { useActiveSubscription, useToggleAutoRenew } from '../../hooks/queries/usePlan';
 import useAuthStore from '../../store/authStore';
 import { isSavedPaymentMethodRequired } from '../../utils/subscriptionErrors';
 
 const MyProfile = () => {
   const { t, i18n } = useTranslation('profile');
-  const [showResetPassword, setShowResetPassword] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
-  const changePasswordMutation = useChangePassword();
   const toggleAutoRenewMutation = useToggleAutoRenew();
-
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
 
   // Fetch real subscription data from backend via TanStack Query hook
   const { data: subData, isLoading: isSubscriptionLoading, isError: isSubscriptionError } = useActiveSubscription();
@@ -57,53 +48,6 @@ const MyProfile = () => {
     }
   };
 
-  const handlePasswordChange = (e) => {
-    setPasswordData({
-      ...passwordData,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleSubmitPasswordChange = async () => {
-    if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
-      toast.error(t('messages.fillAllFields'));
-      return;
-    }
-
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      toast.error(t('messages.passwordMismatch'));
-      return;
-    }
-
-    if (passwordData.newPassword.length < 6) {
-      toast.error(t('messages.passwordLength'));
-      return;
-    }
-
-    try {
-      const response = await changePasswordMutation.mutateAsync({
-        currentPassword: passwordData.currentPassword,
-        newPassword: passwordData.newPassword
-      });
-
-      if (response.success) {
-        toast.success(t('messages.passwordChanged'));
-        setPasswordData({
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: ''
-        });
-        setShowResetPassword(false);
-      } else {
-        toast.error(response.message || t('messages.failedToChange'));
-      }
-    } catch (error) {
-      console.error('Error changing password:', error);
-      toast.error(error.message || t('messages.failedToChange'));
-    }
-  };
-
-  const isLoading = changePasswordMutation.isPending;
   const isUpdatingSub = toggleAutoRenewMutation.isPending;
   const parsedRenewalDate = profileData.subscription.renewsAt
     ? new Date(profileData.subscription.renewsAt)
@@ -116,26 +60,12 @@ const MyProfile = () => {
     <div className="min-h-screen bg-white p-6 sm:p-8" style={{ fontFamily: 'Poppins' }}>
       {/* Header */}
       <h1 className="text-2xl sm:text-[32px] font-bold text-black mb-8">
-        {showResetPassword ? (
-          <span className="flex items-center gap-2">
-            <span 
-              onClick={() => setShowResetPassword(false)} 
-              className="text-gray-400 hover:text-gray-700 cursor-pointer"
-            >
-              {t('title')}
-            </span>
-            <span className="text-gray-400">&gt;</span>
-            <span>{t('resetPassword')}</span>
-          </span>
-        ) : (
-          t('title')
-        )}
+        {t('title')}
       </h1>
 
       {/* Content Container */}
       <div className="flex justify-center">
         <div className="w-full max-w-[440px]">
-          {!showResetPassword ? (
             <div className="flex flex-col gap-8 mx-auto">
               {/* Profile Card */}
               <div className="bg-white border border-gray-300 rounded-[24px] overflow-hidden shadow-xs">
@@ -194,7 +124,9 @@ const MyProfile = () => {
                         1234567654
                       </p>
                       <button
-                        onClick={() => setShowResetPassword(true)}
+                        type="button"
+                        onClick={() => navigate('/forget', { state: { email: profileData.email } })}
+                        aria-label={t('resetPassword')}
                         className="px-4 py-2 bg-[#F8EAEE] hover:bg-[#f0dce2] rounded-xl text-sm font-semibold text-black transition-colors whitespace-nowrap"
                       >
                         {t('resetPassword')}
@@ -271,100 +203,6 @@ const MyProfile = () => {
                 </p>
               </div>
             </div>
-          ) : (
-            /* Reset Password Form */
-            <div className="bg-gradient-to-b from-[#F3EBFC] to-[#FCE7E9] rounded-2xl p-6 sm:p-8">
-              <div className="space-y-5">
-                {/* Email */}
-                <div>
-                  <label className="block text-[14px] font-medium text-gray-700 mb-2" style={{ fontFamily: 'Poppins' }}>
-                    {t('form.email')}
-                  </label>
-                  <input
-                    type="email"
-                    value={profileData.email}
-                    disabled
-                    className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-500"
-                    style={{ fontFamily: 'Poppins' }}
-                  />
-                </div>
-
-                {/* Current Password */}
-                <div>
-                  <label className="block text-[14px] font-medium text-gray-700 mb-2" style={{ fontFamily: 'Poppins' }}>
-                    {t('form.currentPassword')}
-                  </label>
-                  <input
-                    type="password"
-                    name="currentPassword"
-                    value={passwordData.currentPassword}
-                    onChange={handlePasswordChange}
-                    placeholder={t('form.currentPasswordPlaceholder')}
-                    className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                    style={{ fontFamily: 'Poppins' }}
-                  />
-                </div>
-
-                {/* Create and Confirm Password */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-[14px] font-medium text-gray-700 mb-2" style={{ fontFamily: 'Poppins' }}>
-                      {t('form.newPassword')}
-                    </label>
-                    <input
-                      type="password"
-                      name="newPassword"
-                      value={passwordData.newPassword}
-                      onChange={handlePasswordChange}
-                      placeholder={t('form.newPasswordPlaceholder')}
-                      className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      style={{ fontFamily: 'Poppins' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[14px] font-medium text-gray-700 mb-2" style={{ fontFamily: 'Poppins' }}>
-                      {t('form.confirmPassword')}
-                    </label>
-                    <input
-                      type="password"
-                      name="confirmPassword"
-                      value={passwordData.confirmPassword}
-                      onChange={handlePasswordChange}
-                      placeholder={t('form.confirmPasswordPlaceholder')}
-                      className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      style={{ fontFamily: 'Poppins' }}
-                    />
-                  </div>
-                </div>
-
-                {/* Submit Button */}
-                <div className="flex justify-end gap-3 pt-4">
-                  <button
-                    onClick={() => {
-                      setShowResetPassword(false);
-                      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-                    }}
-                    className="px-12 py-2.5 rounded-md border-2 border-purple-600 text-purple-600 text-[16px] font-medium hover:bg-purple-50 transition-colors"
-                    style={{ fontFamily: 'Poppins' }}
-                    disabled={isLoading}
-                  >
-                    {t('form.cancel')}
-                  </button>
-                  <button
-                    onClick={handleSubmitPasswordChange}
-                    disabled={isLoading}
-                    className="px-16 py-2.5 rounded-md text-white text-[16px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-                    style={{
-                      background: 'linear-gradient(180deg, #6A1B9A 0%, #D32F2F 100%)',
-                      fontFamily: 'Poppins',
-                    }}
-                  >
-                    {isLoading ? t('form.submitting') : t('form.submit')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

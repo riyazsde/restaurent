@@ -104,8 +104,8 @@ const App = () => {
         <Route path="/about-us" element={<PublicInfoPage />} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
         <Route path="/signin" element={<PublicRoute><Signin /></PublicRoute>} />
-        <Route path="/forget" element={<PublicRoute><Forget /></PublicRoute>} />
-        <Route path="/verifyotp" element={<PublicRoute><VerifyOtp /></PublicRoute>} />
+        <Route path="/forget" element={<Forget />} />
+        <Route path="/verifyotp" element={<VerifyOtp />} />
         <Route path="/payment/success" element={<StripePaymentReturn />} />
         <Route path="/payment/cancel" element={<StripePaymentReturn />} />
         <Route path="/signup/payment-result" element={<SubscriptionPaymentResult />} />
