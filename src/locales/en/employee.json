@@ -69,6 +69,7 @@
     "fetchError": "Failed to load roles",
     "create": {
         "title": "Create Employee",
+        "back": "Back to Employees",
         "firstName": "First Name",
         "lastName": "Last Name",
         "role": "Role",
@@ -158,6 +159,24 @@
     },
     "performance": {
         "title": "Employee Performance",
+        "permissions": "Permissions",
+        "noPermissions": "No permissions assigned.",
+        "editField": "Edit {{field}}",
+        "editButton": "Edit employee",
+        "editTitle": "Edit employee details",
+        "editDescription": "Update employee information and access permissions.",
+        "editFields": {
+            "firstName": "First name",
+            "lastName": "Last name",
+            "email": "Email",
+            "phone": "Phone",
+            "role": "Role",
+            "responsibility": "Responsibility"
+        },
+        "saveEdit": "Save changes",
+        "savingEdit": "Saving...",
+        "cancelEdit": "Cancel",
+        "updateSuccess": "Employee details updated.",
         "tabs": {
             "details": "Details",
             "performance": "Performance"
@@ -224,7 +243,8 @@
         "noData": "No performance data available",
         "errors": {
             "loadDetails": "Failed to load employee details",
-            "loadPerformance": "Failed to load performance data"
+            "loadPerformance": "Failed to load performance data",
+            "updateEmployee": "Unable to update employee details."
         }
     }
 }

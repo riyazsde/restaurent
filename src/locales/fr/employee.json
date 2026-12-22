@@ -69,6 +69,7 @@
     "fetchError": "Échec du chargement des rôles",
     "create": {
         "title": "Créer un employé",
+        "back": "Retour aux employés",
         "firstName": "Prénom",
         "lastName": "Nom",
         "role": "Rôle",
@@ -158,6 +159,24 @@
     },
     "performance": {
         "title": "Performance des employés",
+        "permissions": "Autorisations",
+        "noPermissions": "Aucune autorisation attribuée.",
+        "editField": "Modifier {{field}}",
+        "editButton": "Modifier l'employé",
+        "editTitle": "Modifier les détails de l'employé",
+        "editDescription": "Mettez à jour les informations et les autorisations d'accès de l'employé.",
+        "editFields": {
+            "firstName": "Prénom",
+            "lastName": "Nom",
+            "email": "E-mail",
+            "phone": "Téléphone",
+            "role": "Rôle",
+            "responsibility": "Responsabilité"
+        },
+        "saveEdit": "Enregistrer les modifications",
+        "savingEdit": "Enregistrement...",
+        "cancelEdit": "Annuler",
+        "updateSuccess": "Les détails de l'employé ont été mis à jour.",
         "tabs": {
             "details": "Détails",
             "performance": "Performance"
@@ -224,7 +243,8 @@
         "noData": "Aucune donnée de performance disponible",
         "errors": {
             "loadDetails": "Échec du chargement des détails de l'employé",
-            "loadPerformance": "Échec du chargement des données de performance"
+            "loadPerformance": "Échec du chargement des données de performance",
+            "updateEmployee": "Impossible de modifier les détails de l'employé."
         }
     }
 }

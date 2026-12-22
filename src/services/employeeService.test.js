@@ -6,6 +6,7 @@ jest.mock('../api/api', () => ({
   default: {
     get: jest.fn(),
     post: jest.fn(),
+    put: jest.fn(),
     patch: jest.fn(),
     delete: jest.fn()
   }
@@ -47,5 +48,14 @@ describe('employee category API', () => {
     await employeeService.getEmployeesByRole('Host/Hostess');
 
     expect(api.get).toHaveBeenCalledWith('/employee/role/Host%2FHostess');
+  });
+
+  test('updates employee details through the existing employee update endpoint', async () => {
+    api.put.mockResolvedValue({ data: { success: true } });
+    const employeeData = { Employee_id: 24, email: 'new@example.com' };
+
+    await employeeService.updateEmployee(employeeData);
+
+    expect(api.put).toHaveBeenCalledWith('/employee/update', employeeData);
   });
 });

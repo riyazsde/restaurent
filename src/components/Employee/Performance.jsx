@@ -13,9 +13,11 @@ import {
     useEmployeeDetails,
     useEmployeePerformance,
     useDeleteEmployee,
+    useUpdateEmployee,
 } from '../../hooks/queries/useEmployee';
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../utils/currencyUtils';
+import { EMPLOYEE_PERMISSION_OPTIONS, normalizeEmployeePermissions } from '../../utils/employeePermissions';
 
 const Performance = () => {
     const navigate = useNavigate();
@@ -29,10 +31,25 @@ const Performance = () => {
 
     const [activeTab, setActiveTab] = useState("Details");
     const [isModalOpen, setIsModalOpen] = useState(false); // State for the delete modal
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [editFormData, setEditFormData] = useState({
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+        role: '',
+        responsibility: '',
+        permissions: []
+    });
     const userId = employeeId || employee?.user_id;
 
     // TanStack Query for employee details
-    const { data: employeeData = null, isLoading: isLoadingDetails } = useEmployeeDetails(userId);
+    const {
+        data: employeeData = null,
+        isLoading: isLoadingDetails,
+        refetch: refetchEmployeeDetails
+    } = useEmployeeDetails(userId);
+    const updateEmployeeMutation = useUpdateEmployee();
 
     // TanStack Query for employee performance
     const { data: performanceData = null, isLoading: isLoadingPerformance } = useEmployeePerformance(userId, {
@@ -60,6 +77,86 @@ const Performance = () => {
         employeeData?.employee_id_code ||
         employeeId ||
         employee?.user_id;
+    const updateId = employeeData?.Employee_id
+        || employeeData?.employee_id
+        || employee?.Employee_id
+        || employee?.employee_id
+        || userId;
+
+    const employeePermissions = normalizeEmployeePermissions(
+        employeeData?.permissions
+        ?? employeeData?.Permissions
+        ?? employeeData?.user?.permissions
+        ?? employeeData?.employee?.permissions
+        ?? employeeData?.role?.permissions
+        ?? employeeData?.Role_id?.permissions
+        ?? employee?.permissions
+        ?? employee?.Permissions
+        ?? employee?.user?.permissions
+        ?? employee?.Role_id?.permissions
+    ).map((permission) => (
+        EMPLOYEE_PERMISSION_OPTIONS.find((option) => option.value.toLowerCase() === permission)?.value
+        || permission
+    ));
+
+    const handleEditStart = () => {
+        const fullName = employeeData?.full_name || employeeData?.name || employee?.full_name || '';
+        const [firstName = '', ...lastNameParts] = fullName.split(' ');
+        setEditFormData({
+            first_name: employeeData?.first_name || employee?.first_name || firstName,
+            last_name: employeeData?.last_name || employee?.last_name || lastNameParts.join(' '),
+            email: employeeData?.email || employee?.email || '',
+            phone: employeeData?.phone || employee?.phone || '',
+            role: employeeData?.role?.role_name || employeeData?.role || employee?.role || '',
+            responsibility: employeeData?.responsibility?.Responsibility_name
+                || employeeData?.responsibility?.responsibility_name
+                || employeeData?.responsibility
+                || employee?.responsibility
+                || '',
+            permissions: employeePermissions.includes('all')
+                ? EMPLOYEE_PERMISSION_OPTIONS.map((option) => option.value)
+                : [...employeePermissions]
+        });
+        setIsEditModalOpen(true);
+    };
+
+    const handleEditPermissionChange = (permission, isChecked) => {
+        setEditFormData((current) => ({
+            ...current,
+            permissions: isChecked
+                ? [...new Set([...current.permissions, permission])]
+                : current.permissions.filter((value) => value !== permission)
+        }));
+    };
+
+    const handleEditSave = async (event) => {
+        event.preventDefault();
+        if (!updateId) {
+            toast.error(t('performance.errors.updateEmployee', 'Unable to update employee details.'));
+            return;
+        }
+
+        try {
+            const response = await updateEmployeeMutation.mutateAsync({
+                Employee_id: updateId,
+                first_name: editFormData.first_name.trim(),
+                last_name: editFormData.last_name.trim(),
+                email: editFormData.email.trim(),
+                phone: editFormData.phone.trim(),
+                role: editFormData.role.trim(),
+                responsibility: editFormData.responsibility.trim(),
+                permissions: editFormData.permissions
+            });
+            if (response?.success === false) {
+                throw new Error(response.message || t('performance.errors.updateEmployee', 'Unable to update employee details.'));
+            }
+            await refetchEmployeeDetails();
+            toast.success(t('performance.updateSuccess', 'Employee details updated.'));
+            setIsEditModalOpen(false);
+        } catch (error) {
+            toast.error(error.message || t('performance.errors.updateEmployee', 'Unable to update employee details.'));
+        }
+    };
 
     const handleDeleteConfirm = () => {
         if (!deleteId) {
@@ -69,16 +166,13 @@ const Performance = () => {
         deleteEmployee(deleteId);
     };
 
-    const InfoBox = ({ label, value, editable = false }) => (
+    const InfoBox = ({ label, value }) => (
         <div>
             <p className="text-black font-semibold text-[14px] mb-2">{label}</p>
             <div style={{
                 background: 'linear-gradient(180deg, rgba(106, 27, 154, 0.1) 0%, rgba(211, 47, 47, 0.1) 100%)'
-            }} className="flex items-center justify-between rounded-lg px-4 py-3">
-                <span className="text-gray-800 text-[14px] truncate">{value}</span>
-                {editable && (
-                    <FiEdit size={16} className="text-black cursor-pointer ml-3 flex-shrink-0" />
-                )}
+            }} className="flex min-h-[48px] items-center rounded-lg px-4 py-2.5">
+                <span className="min-w-0 truncate text-[14px] text-gray-800">{value}</span>
             </div>
         </div>
     );
@@ -148,7 +242,20 @@ const Performance = () => {
                         ) : (
                             <div className="space-y-6 sm:space-y-8">
                                 <div>
-                                    <h2 className="font-semibold text-[18px] sm:text-[20px] text-gray-500 mb-6">{t('performance.employeeDetails')}</h2>
+                                    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                                        <h2 className="font-semibold text-[18px] sm:text-[20px] text-gray-700">
+                                            {t('performance.employeeDetails')}
+                                        </h2>
+                                        <button
+                                            type="button"
+                                            onClick={handleEditStart}
+                                            disabled={!updateId || updateEmployeeMutation.isPending}
+                                            className="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm font-semibold text-purple-800 shadow-sm transition hover:border-purple-300 hover:bg-purple-50 hover:shadow focus:outline-none focus:ring-2 focus:ring-purple-400 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <FiEdit size={16} aria-hidden="true" />
+                                            {t('performance.editButton', 'Edit employee')}
+                                        </button>
+                                    </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 items-start">
                                         <div className="col-span-1">
                                             <img
@@ -160,14 +267,45 @@ const Performance = () => {
                                         </div>
                                         <div className="col-span-1 sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-6">
                                             <InfoBox label={t('performance.labels.name')} value={employeeData?.full_name || `${employeeData?.first_name || ''} ${employeeData?.last_name || ''}`.trim() || employeeData?.name || employee?.first_name || 'N/A'} />
-                                            <InfoBox label={t('performance.labels.email')} value={employeeData?.email || employee?.email || 'N/A'} editable />
-                                            <InfoBox label={t('performance.labels.phone')} value={employeeData?.phone || employee?.phone || 'N/A'} editable />
+                                            <InfoBox label={t('performance.labels.email')} value={employeeData?.email || employee?.email || 'N/A'} />
+                                            <InfoBox label={t('performance.labels.phone')} value={employeeData?.phone || employee?.phone || 'N/A'} />
                                             <InfoBox label={t('performance.labels.employeeId')} value={employeeData?.employee_id_code || employeeData?.employee_login_code || employeeData?.employee_id || employee?.employee_id_code || 'N/A'} />
-                                            <InfoBox label={t('performance.labels.role')} value={employeeData?.role?.role_name || employeeData?.role || employee?.role || 'N/A'} editable />
-                                            <InfoBox label={t('performance.labels.responsibility')} value={employeeData?.responsibility?.Responsibility_name || employeeData?.responsibility || employee?.responsibility || 'N/A'} editable />
+                                            <InfoBox label={t('performance.labels.role')} value={employeeData?.role?.role_name || employeeData?.role || employee?.role || 'N/A'} />
+                                            <InfoBox label={t('performance.labels.responsibility')} value={employeeData?.responsibility?.Responsibility_name || employeeData?.responsibility || employee?.responsibility || 'N/A'} />
                                         </div>
                                     </div>
                                 </div>
+                                <section className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
+                                    <h2 className="mb-4 text-lg font-semibold text-gray-900">
+                                        {t('performance.permissions', 'Permissions')}
+                                    </h2>
+                                    {employeePermissions.length > 0 ? (
+                                        <div className="flex flex-wrap gap-2">
+                                            {employeePermissions.map((permission) => {
+                                                const permissionOption = EMPLOYEE_PERMISSION_OPTIONS.find(
+                                                    (option) => option.value.toLowerCase() === permission
+                                                );
+                                                const label = permissionOption
+                                                    ? t(`create.permissionOptions.${permissionOption.translationKey}`, permissionOption.value)
+                                                    : permission === 'all'
+                                                        ? t('create.allPermissions', 'All permissions')
+                                                        : permission;
+                                                return (
+                                                    <span
+                                                        key={permission}
+                                                        className="rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-sm font-medium text-purple-900"
+                                                    >
+                                                        {label}
+                                                    </span>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-gray-500">
+                                            {t('performance.noPermissions', 'No permissions assigned.')}
+                                        </p>
+                                    )}
+                                </section>
                                 <div>
                                     <h2 className="font-semibold text-[18px] sm:text-[20px] text-gray-500 mb-6 mt-8">{t('performance.workDetails')}</h2>
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-full sm:max-w-[75%]">
@@ -388,6 +526,92 @@ const Performance = () => {
                     )}
                 </div>
             </div>
+
+            {isEditModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+                    <form
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-employee-title"
+                        onSubmit={handleEditSave}
+                        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+                    >
+                        <div className="mb-6">
+                            <h2 id="edit-employee-title" className="text-xl font-bold text-gray-900">
+                                {t('performance.editTitle', 'Edit employee details')}
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500">
+                                {t('performance.editDescription', 'Update employee information and access permissions.')}
+                            </p>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {[
+                                ['first_name', 'firstName', 'text'],
+                                ['last_name', 'lastName', 'text'],
+                                ['email', 'email', 'email'],
+                                ['phone', 'phone', 'tel'],
+                                ['role', 'role', 'text'],
+                                ['responsibility', 'responsibility', 'text']
+                            ].map(([field, label, type]) => (
+                                <label key={field} className="block space-y-1.5 text-sm font-medium text-gray-700">
+                                    <span>{t(`performance.editFields.${label}`, t(`performance.labels.${label}`))}</span>
+                                    <input
+                                        autoFocus={field === 'first_name'}
+                                        type={type}
+                                        required={['first_name', 'last_name', 'email'].includes(field)}
+                                        value={editFormData[field]}
+                                        onChange={(event) => setEditFormData((current) => ({
+                                            ...current,
+                                            [field]: event.target.value
+                                        }))}
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                                    />
+                                </label>
+                            ))}
+                        </div>
+
+                        <fieldset className="mt-6 rounded-xl border border-gray-200 p-4">
+                            <legend className="px-1 text-sm font-semibold text-gray-800">
+                                {t('performance.permissions', 'Permissions')}
+                            </legend>
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                {EMPLOYEE_PERMISSION_OPTIONS.map((permission) => (
+                                    <label key={permission.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-purple-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={editFormData.permissions.includes(permission.value)}
+                                            onChange={(event) => handleEditPermissionChange(permission.value, event.target.checked)}
+                                            className="h-4 w-4 accent-purple-700"
+                                        />
+                                        {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
+                        <div className="mt-8 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setIsEditModalOpen(false)}
+                                disabled={updateEmployeeMutation.isPending}
+                                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                            >
+                                {t('performance.cancelEdit', 'Cancel')}
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={updateEmployeeMutation.isPending}
+                                className="rounded-lg bg-gradient-to-r from-purple-800 to-rose-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {updateEmployeeMutation.isPending
+                                    ? t('performance.savingEdit', 'Saving...')
+                                    : t('performance.saveEdit', 'Save changes')}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* Delete Confirmation Modal */}
             {isModalOpen && (

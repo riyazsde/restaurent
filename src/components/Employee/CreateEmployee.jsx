@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { Eye, EyeOff, Settings2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Settings2 } from 'lucide-react';
 import { useCreateEmployee, useEmployeeCategories } from '../../hooks/queries/useEmployee';
 import EmployeeCategoryManager from './EmployeeCategoryManager';
 import { EMPLOYEE_PERMISSION_OPTIONS } from '../../utils/employeePermissions';
@@ -134,9 +134,19 @@ const CreateEmployee = () => {
     return (
         <div className="p-4 sm:p-6 lg:p-8 font-[Poppins]">
             {/* Header */}
-            <h1 className="text-2xl sm:text-[32px] font-bold text-black mb-8">
-                {t('create.title', 'Create Employee')}
-            </h1>
+            <div className="mb-8 flex flex-wrap items-center gap-4">
+                <button
+                    type="button"
+                    onClick={() => navigate('/dashboard/employee')}
+                    className="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm font-semibold text-purple-800 shadow-sm transition hover:bg-purple-50 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                >
+                    <ArrowLeft size={17} aria-hidden="true" />
+                    {t('create.back', 'Back to Employees')}
+                </button>
+                <h1 className="text-2xl sm:text-[32px] font-bold text-black">
+                    {t('create.title', 'Create Employee')}
+                </h1>
+            </div>
 
             {/* Form Container */}
             <div className="bg-[#FAF5F8] p-6 sm:p-10 lg:p-12 rounded-[24px] w-full max-w-5xl border border-[#F2E7EE] shadow-xs">

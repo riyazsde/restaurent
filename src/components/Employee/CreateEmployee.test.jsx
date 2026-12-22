@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import CreateEmployee from './CreateEmployee';
 import { useCreateEmployee, useEmployeeCategories } from '../../hooks/queries/useEmployee';
 
@@ -26,6 +26,23 @@ describe('CreateEmployee password visibility', () => {
       isLoading: false,
       isError: false
     });
+  });
+
+  test('returns to the employee overview from the create form', () => {
+    const CurrentLocation = () => {
+      const location = useLocation();
+      return <output data-testid="location">{location.pathname}</output>;
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/employee/create']}>
+        <CreateEmployee />
+        <CurrentLocation />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Employees' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/dashboard/employee');
   });
 
   test('toggles password visibility independently for both password inputs', () => {
