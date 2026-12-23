@@ -56,7 +56,9 @@ import EmployeeLayout from './components/EmployeeLayout/EmployeeLayout'
 import {
   EmployeeHomeRedirect,
   EmployeeNoAccess,
-  EmployeePermissionGuard
+  EmployeePermissionGuard,
+  RestaurantPanelAccessDenied,
+  RestaurantPermissionGuard
 } from './components/EmployeeLayout/EmployeeAccessRoutes'
 import EmployeeQuickOrder from './components/EmployeeDashboard/EmployeeQuickOrder'
 import EmployeeTable from './components/EmployeeDashboard/EmployeeTable'
@@ -69,6 +71,10 @@ import EmployeeWorkShifts from './components/EmployeeDashboard/EmployeeWorkShift
 import EmployeeSettings from './components/EmployeeDashboard/EmployeeSettings'
 import StripePaymentReturn from './components/Payment/StripePaymentReturn';
 import SubscriptionPaymentResult from './components/Payment/SubscriptionPaymentResult';
+
+const restaurantPermissionPage = (permission, page) => (
+  <RestaurantPermissionGuard permission={permission}>{page}</RestaurantPermissionGuard>
+);
 
 const App = () => {
   const { initLanguage } = useLanguageStore();
@@ -114,40 +120,41 @@ const App = () => {
         <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['Restaurant', 'Admin']} requiredPanel="restaurant"><AdminLayout /></ProtectedRoute>}>
           <Route index element={<Navigate to="home" replace />} />
 
-          <Route path="home" element={<Dashboard />} />
-          <Route path="pos" element={<Pos />} />
-          <Route path="bar" element={<BarManagement />} />
-          <Route path="bar-tabs" element={<BarTabsView />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="kitchen" element={<Kitchen />} />
-          <Route path="floorplan" element={<FloorPlan />} />
-          <Route path="floorplan/edit" element={<EditTables />} />
-          <Route path="floorplan/edit/floor1" element={<Floor1 />} />
-          <Route path="floorplan/edit/floor1/generate" element={<Generate />} />
-          <Route path="floorplan/create" element={<CreatePlan />} />
-          <Route path="floorplan/edit/floor1/generate/createplan" element={<CreatePlan />} />
-          <Route path="reservations" element={<Reservations />} />
-          <Route path="customers" element={<Customers />} />
-          <Route path="customers/customerdetails" element={<CustomerDetails />} />
-          <Route path="invoice" element={<Invoice2 />} />
-          <Route path="feedback" element={<FeedbackDashboard />} />
-          <Route path="employee" element={<Employee />} />
-          <Route path="employee/create" element={<CreateEmployee />} />
-          <Route path="employee/list" element={<Manager />} />
-          <Route path="employee/:id" element={<Performance />} />
-          <Route path="reports" element={<Reports />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="tables" element={<TablesTab />} />
-          <Route path="table" element={<EmployeeTable />} />
-          <Route path="menuitems" element={<MenuItemsTab />} />
-          <Route path="menuitems/create" element={<CreateMenuItem />} />
-          <Route path="recipe" element={<RecipeManagementTab />} />
-          <Route path="inventory" element={<InventoryManagementTab />} />
-          <Route path="promotions" element={<Promotions />} />
-          <Route path="loyalty" element={<LoyaltyPrograms />} />
-          <Route path="profile" element={<MyProfile />} />
-          <Route path="my-devices" element={<MyDevices />} />
-          <Route path="language" element={<Language />} />
+          <Route path="home" element={restaurantPermissionPage('dashboard', <Dashboard />)} />
+          <Route path="pos" element={restaurantPermissionPage('pos', <Pos />)} />
+          <Route path="bar" element={restaurantPermissionPage('pos', <BarManagement />)} />
+          <Route path="bar-tabs" element={restaurantPermissionPage('pos', <BarTabsView />)} />
+          <Route path="orders" element={restaurantPermissionPage('orders', <Orders />)} />
+          <Route path="kitchen" element={restaurantPermissionPage('kitchen', <Kitchen />)} />
+          <Route path="floorplan" element={restaurantPermissionPage('floor_plan', <FloorPlan />)} />
+          <Route path="floorplan/edit" element={restaurantPermissionPage('floor_plan', <EditTables />)} />
+          <Route path="floorplan/edit/floor1" element={restaurantPermissionPage('floor_plan', <Floor1 />)} />
+          <Route path="floorplan/edit/floor1/generate" element={restaurantPermissionPage('floor_plan', <Generate />)} />
+          <Route path="floorplan/create" element={restaurantPermissionPage('floor_plan', <CreatePlan />)} />
+          <Route path="floorplan/edit/floor1/generate/createplan" element={restaurantPermissionPage('floor_plan', <CreatePlan />)} />
+          <Route path="reservations" element={restaurantPermissionPage('reservations', <Reservations />)} />
+          <Route path="customers" element={restaurantPermissionPage('customers', <Customers />)} />
+          <Route path="customers/customerdetails" element={restaurantPermissionPage('customers', <CustomerDetails />)} />
+          <Route path="invoice" element={restaurantPermissionPage('invoices', <Invoice2 />)} />
+          <Route path="feedback" element={restaurantPermissionPage('reports', <FeedbackDashboard />)} />
+          <Route path="employee" element={restaurantPermissionPage('employee_management', <Employee />)} />
+          <Route path="employee/create" element={restaurantPermissionPage('employee_management', <CreateEmployee />)} />
+          <Route path="employee/list" element={restaurantPermissionPage('employee_management', <Manager />)} />
+          <Route path="employee/:id" element={restaurantPermissionPage('employee_management', <Performance />)} />
+          <Route path="reports" element={restaurantPermissionPage('reports', <Reports />)} />
+          <Route path="settings" element={restaurantPermissionPage('settings', <Settings />)} />
+          <Route path="tables" element={restaurantPermissionPage('tables', <TablesTab />)} />
+          <Route path="table" element={restaurantPermissionPage('tables', <EmployeeTable />)} />
+          <Route path="menuitems" element={restaurantPermissionPage('menu_items', <MenuItemsTab />)} />
+          <Route path="menuitems/create" element={restaurantPermissionPage('menu_items', <CreateMenuItem />)} />
+          <Route path="recipe" element={restaurantPermissionPage('menu_items', <RecipeManagementTab />)} />
+          <Route path="inventory" element={restaurantPermissionPage('inventory', <InventoryManagementTab />)} />
+          <Route path="promotions" element={restaurantPermissionPage('promotions', <Promotions />)} />
+          <Route path="loyalty" element={restaurantPermissionPage('loyalty', <LoyaltyPrograms />)} />
+          <Route path="profile" element={restaurantPermissionPage('settings', <MyProfile />)} />
+          <Route path="my-devices" element={restaurantPermissionPage('settings', <MyDevices />)} />
+          <Route path="language" element={restaurantPermissionPage('settings', <Language />)} />
+          <Route path="access-denied" element={<RestaurantPanelAccessDenied />} />
         </Route>
 
         {/* Support Routes */}

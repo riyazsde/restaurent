@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { getCookie, removeCookie } from '../utils/cookies';
-import { COOKIE_NAMES, API_BASE_URL } from '../utils/constants';
+import { API_ENDPOINTS, COOKIE_NAMES, API_BASE_URL } from '../utils/constants';
+import useAuthStore from '../store/authStore';
+import { isRestaurantStaffAccount } from '../utils/employeePermissions';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -39,6 +41,44 @@ api.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+
+    const authState = useAuthStore.getState();
+    if (
+      error.response?.status === 403
+      && originalRequest
+      && !originalRequest._employeeProfileRefreshRetry
+      && !originalRequest.skipEmployeeProfileRefresh
+      && isRestaurantStaffAccount(authState.user, authState.userRole)
+    ) {
+      originalRequest._employeeProfileRefreshRetry = true;
+      try {
+        const profileResponse = await api.get(API_ENDPOINTS.EMPLOYEE_ME, {
+          skipEmployeeProfileRefresh: true
+        });
+        const responseData = profileResponse?.data;
+        if (responseData?.success === false) {
+          throw new Error(responseData.message || 'Employee profile refresh failed.');
+        }
+        const profileData = responseData?.data ?? responseData;
+        const refreshedUser = profileData?.user ?? profileData?.employee ?? profileData;
+        if (!refreshedUser || typeof refreshedUser !== 'object' || Array.isArray(refreshedUser)) {
+          throw new Error('Employee profile refresh returned an invalid response.');
+        }
+
+        useAuthStore.getState().updateUser({
+          ...useAuthStore.getState().user,
+          ...refreshedUser
+        });
+        const token = getCookie(COOKIE_NAMES.AUTH_TOKEN);
+        if (token) {
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+        }
+        return api(originalRequest);
+      } catch (profileRefreshError) {
+        console.error('Failed to refresh employee access after a forbidden response:', profileRefreshError);
+      }
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;

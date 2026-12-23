@@ -44,7 +44,11 @@ import promotionsBadge from "../assets/promotions-badge.svg";
 import loyaltyTag from "../assets/loyalty-tag.svg";
 import { useNotifications } from "../../hooks/queries/useNotifications";
 import restaurantApi from '../../api/restaurant.api';
-import { hasEmployeePermission } from '../../utils/employeePermissions';
+import {
+  hasRestaurantPanelPermission,
+  isRestaurantOwnerAccount,
+  isRestaurantStaffAccount
+} from '../../utils/employeePermissions';
 
 const DropdownItem = ({ icon, label, className = "", onClick }) => (
   <div
@@ -412,6 +416,8 @@ const AdminLayout = () => {
     path: '/dashboard/settings',
     image: icon
   };
+  const isRestaurantStaff = isRestaurantStaffAccount(user, userRole);
+  const isRestaurantOwner = isRestaurantOwnerAccount(user) || userRole === 'Restaurant';
   const panelPermissionByPath = {
     '/dashboard/home': 'dashboard',
     '/dashboard/pos': 'pos',
@@ -427,19 +433,23 @@ const AdminLayout = () => {
     '/dashboard/inventory': 'inventory',
     '/dashboard/feedback': 'reports',
     '/dashboard/employee': 'employee_management',
-    '/dashboard/reports': 'reports'
+    '/dashboard/reports': 'reports',
+    '/dashboard/promotions': 'promotions',
+    '/dashboard/loyalty': 'loyalty',
+    '/dashboard/settings': 'settings'
   };
   const visibleNavGroups = navGroups
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => {
-        if (userRole !== 'Employee') return true;
+        if (!isRestaurantStaff || isRestaurantOwner) return true;
         const permission = panelPermissionByPath[item.path];
-        return permission && hasEmployeePermission(user, permission);
+        return permission && hasRestaurantPanelPermission(user, permission);
       })
     }))
     .filter((group) => group.items.length > 0);
-  const visibleSettingsItem = userRole !== 'Employee' || hasEmployeePermission(user, 'settings')
+  const visibleSettingsItem = !isRestaurantStaff || isRestaurantOwner
+    || hasRestaurantPanelPermission(user, 'settings')
     ? settingsItem
     : null;
   const firstVisibleNavItemPath = visibleNavGroups[0]?.items[0]?.path;
@@ -945,7 +955,7 @@ const AdminLayout = () => {
                       navigate('/language');
                     }}
                   />
-                  {(userRole !== 'Employee' || hasEmployeePermission(user, 'employee_management')) && (
+                  {(!isRestaurantStaff || isRestaurantOwner || hasRestaurantPanelPermission(user, 'employee_management')) && (
                     <DropdownItem
                       icon={<UserPlus className="w-5 h-5 text-gray-700" />}
                       label={t('header.createEmployee')}

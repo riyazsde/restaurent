@@ -3,7 +3,9 @@
     "createEmployee": "Créer un employé",
     "accessDenied": {
         "title": "Aucune section attribuée",
-        "message": "Votre compte n'a actuellement accès à aucune section employé. Demandez à votre responsable de mettre à jour vos autorisations."
+        "message": "Votre compte n'a actuellement accès à aucune section employé. Demandez à votre responsable de mettre à jour vos autorisations.",
+        "restaurantTitle": "Accès refusé",
+        "restaurantMessage": "Votre compte n'est pas autorisé à accéder à cette section du restaurant. Demandez au propriétaire de mettre à jour vos accès."
     },
     "searchEmployees": "Rechercher des employés...",
     "searching": "Recherche en cours...",

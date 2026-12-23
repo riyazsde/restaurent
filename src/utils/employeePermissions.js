@@ -36,6 +36,23 @@ export const EMPLOYEE_PERMISSION_ROUTES = [
     { permission: 'settings', path: '/employee/settings' }
 ];
 
+export const RESTAURANT_PANEL_PERMISSION_ROUTES = [
+    { permission: 'dashboard', path: '/dashboard/home' },
+    { permission: 'pos', path: '/dashboard/pos' },
+    { permission: 'orders', path: '/dashboard/orders' },
+    { permission: 'kitchen', path: '/dashboard/kitchen' },
+    { permission: 'floor_plan', path: '/dashboard/floorplan' },
+    { permission: 'reservations', path: '/dashboard/reservations' },
+    { permission: 'customers', path: '/dashboard/customers' },
+    { permission: 'invoices', path: '/dashboard/invoice' },
+    { permission: 'tables', path: '/dashboard/tables' },
+    { permission: 'menu_items', path: '/dashboard/menuitems' },
+    { permission: 'reports', path: '/dashboard/reports' },
+    { permission: 'inventory', path: '/dashboard/inventory' },
+    { permission: 'employee_management', path: '/dashboard/employee' },
+    { permission: 'settings', path: '/dashboard/settings' }
+];
+
 const PERMISSION_ALIASES = {
     'floor plan': 'floor_plan',
     'quick orders': 'quick_orders',
@@ -101,6 +118,39 @@ export const hasEmployeePermission = (user, permission) => {
         || acceptedGrants.some((grant) => grantedPermissions.includes(normalizePermission(grant)));
 };
 
+export const isRestaurantOwnerAccount = (user) =>
+    String(user?.Role_id?.role_name || '').trim().toLowerCase() === 'restaurant';
+
+export const isRestaurantStaffAccount = (user, userRole) =>
+    !isRestaurantOwnerAccount(user)
+    && (
+        String(user?.account_type || '').trim().toLowerCase() === 'employee'
+        || userRole === 'Employee'
+    );
+
+export const hasRestaurantPanelAccess = (user) =>
+    ['restaurant', 'both'].includes(
+        String(user?.panel_access || user?.panelAccess || '').trim().toLowerCase()
+    );
+
+export const hasRestaurantPanelPermission = (user, permission) => {
+    const grantedPermissions = normalizeEmployeePermissions(
+        user?.permissions
+        ?? user?.Permissions
+        ?? user?.employee?.permissions
+        ?? user?.Employee?.permissions
+        ?? user?.Employee_id?.permissions
+    );
+    const requestedPermission = normalizePermission(permission);
+    return grantedPermissions.includes('all') || grantedPermissions.includes(requestedPermission);
+};
+
+export const getFirstRestaurantPanelRoute = (user) => (
+    RESTAURANT_PANEL_PERMISSION_ROUTES.find(({ permission }) => (
+        hasRestaurantPanelPermission(user, permission)
+    ))?.path || '/dashboard/access-denied'
+);
+
 export const getFirstEmployeeRoute = (user) => (
     EMPLOYEE_PERMISSION_ROUTES.find(({ permission }) => hasEmployeePermission(user, permission))?.path
     || '/employee/no-access'
@@ -125,5 +175,11 @@ export const getEmployeePostLoginRoute = (user) => {
 
     return panelAccess === 'restaurant' || (role === 'manager' && panelAccess === 'both')
         ? '/dashboard/home'
+        : '/employee';
+};
+
+export const getRestaurantPostLoginRoute = (user) => {
+    return hasRestaurantPanelAccess(user)
+        ? getFirstRestaurantPanelRoute(user)
         : '/employee';
 };

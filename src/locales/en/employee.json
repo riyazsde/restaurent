@@ -3,7 +3,9 @@
     "createEmployee": "Create Employee",
     "accessDenied": {
         "title": "No sections assigned",
-        "message": "Your account does not currently have access to any employee sections. Ask your manager to update your permissions."
+        "message": "Your account does not currently have access to any employee sections. Ask your manager to update your permissions.",
+        "restaurantTitle": "Access denied",
+        "restaurantMessage": "Your account does not have permission to access this restaurant section. Ask the owner to update your access."
     },
     "searchEmployees": "Search employees...",
     "searching": "Searching...",

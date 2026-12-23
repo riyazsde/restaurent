@@ -164,6 +164,7 @@ export const API_ENDPOINTS = {
   CUSTOMER_LOYALTY: '/restaurant/customer/loyalty',
 
   // Employee Search & Statistics
+  EMPLOYEE_ME: '/employee/me',
   EMPLOYEE_SEARCH: '/employee/search',
   EMPLOYEE_STATISTICS: '/employee/statistics',
 

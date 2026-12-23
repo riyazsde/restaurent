@@ -11,7 +11,11 @@ import authService from '../services/authService';
 import useLanguageStore from '../store/languageStore';
 import useTranslatedToast from '../hooks/useTranslatedToast';
 import LanguageSelector from './LanguageSelector/LanguageSelector';
-import { getEmployeePostLoginRoute } from '../utils/employeePermissions';
+import {
+    getRestaurantPostLoginRoute,
+    hasRestaurantPanelAccess,
+    isRestaurantOwnerAccount
+} from '../utils/employeePermissions';
 
 const Signin = () => {
     const { t } = useTranslation('auth');
@@ -30,8 +34,8 @@ const Signin = () => {
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
     
     const tabs = [
-        { key: 'Restaurant', label: t('tabs.restaurant') },
-        { key: 'Employee', label: t('tabs.employee') },
+        { key: 'Restaurant', label: t('tabs.restaurantOwner', 'Restaurant owner') },
+        { key: 'Employee', label: t('tabs.staffManager', 'Staff / Manager') },
         { key: 'Admin', label: t('tabs.admin') }
     ];
     const navigate = useNavigate();
@@ -66,6 +70,13 @@ const Signin = () => {
                     setEmployeeLoginData(response.data);
                     toast.success('OTP sent to your registered email');
                     setShowOtpScreen(true);
+                    return;
+                }
+
+                if (selectedTab === 'Restaurant' && !isRestaurantOwnerAccount(response.data?.user)) {
+                    const message = t('login.ownerAccountRequired', 'Use the Staff / Manager option to sign in with a staff account.');
+                    toast.error(message);
+                    setError(message);
                     return;
                 }
 
@@ -107,6 +118,14 @@ const Signin = () => {
         mutationFn: (data) => authService.verifyEmployeeOTP(data),
         onSuccess: (response) => {
             if (response.success) {
+                if (!hasRestaurantPanelAccess(response.data?.user)) {
+                    toast.error(t(
+                        'login.restaurantPanelAccessRequired',
+                        'This account does not have access to the restaurant panel.'
+                    ));
+                    return;
+                }
+
                 toast.success('OTP Verified Successfully');
                 
                 // Store user data and token
@@ -127,8 +146,7 @@ const Signin = () => {
                     setLanguageFromLogin(languageId, languageCode);
                 }
                 
-                // Redirect employees to their dedicated dashboard
-                navigate(getEmployeePostLoginRoute(response.data.user));
+                navigate(getRestaurantPostLoginRoute(response.data.user));
             } else {
                 toast.error(response.message || 'OTP verification failed');
             }
@@ -348,14 +366,20 @@ const Signin = () => {
                         {/* Email/Admin ID */}
                         <div className="mb-2 text-start md:mb-4">
                             <label className="block text-[16px] md:text-[18px] font-semibold mb-1">
-                                {selectedTab === 'Admin' ? 'Admin id' : t('login.email')}
+                                {selectedTab === 'Admin'
+                                    ? t('login.adminId', 'Admin ID')
+                                    : selectedTab === 'Employee'
+                                        ? t('login.staffLoginCode', 'Staff email or login code')
+                                        : t('login.email')}
                             </label>
                             <input
                                 type="text"
                                 name="email"
                                 value={formData.email}
                                 onChange={handleInputChange}
-                                placeholder={`${t('login.email')}...`}
+                                placeholder={`${selectedTab === 'Employee'
+                                    ? t('login.staffLoginCode', 'Staff email or login code')
+                                    : t('login.email')}...`}
                                 className="w-full px-3 py-2 md:px-4 md:py-3 rounded-md border-none text-sm placeholder-gray-500"
                                 style={{
                                     background: 'linear-gradient(180deg, rgba(234, 221, 255, 0.4), rgba(255, 234, 241, 0.4))',

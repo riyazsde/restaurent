@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
+import { isRestaurantStaffAccount } from '../utils/employeePermissions';
 
 const ProtectedRoute = ({ children, allowedRoles, requiredPanel }) => {
   const { isAuthenticated, isLoading, initAuth, userRole, user } = useAuthStore();
@@ -28,19 +29,20 @@ const ProtectedRoute = ({ children, allowedRoles, requiredPanel }) => {
     || user?.employee?.panel_access
     || user?.Employee?.panel_access
     || user?.Employee_id?.panel_access
-    || 'both'
+    || ''
   ).toLowerCase();
-  const hasPanelAccess = userRole === 'Employee'
+  const isStaffAccount = isRestaurantStaffAccount(user, userRole);
+  const hasPanelAccess = isStaffAccount
     && requiredPanel
     && (panelAccess === 'both' || panelAccess === requiredPanel);
   const isRoleAllowed = !allowedRoles || allowedRoles.includes(userRole);
-  const isWrongEmployeePanel = userRole === 'Employee'
+  const isWrongEmployeePanel = isStaffAccount
     && requiredPanel
     && panelAccess !== 'both'
     && panelAccess !== requiredPanel;
 
   if ((!isRoleAllowed && !hasPanelAccess) || isWrongEmployeePanel) {
-    if (userRole === 'Employee') {
+    if (isStaffAccount) {
       if (panelAccess === 'restaurant') return <Navigate to="/dashboard/home" replace />;
       if (panelAccess === 'employee') return <Navigate to="/employee" replace />;
       return <Navigate to="/employee/no-access" replace />;

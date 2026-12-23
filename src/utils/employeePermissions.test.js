@@ -1,7 +1,13 @@
 import {
   getEmployeePostLoginRoute,
+  getFirstRestaurantPanelRoute,
   getFirstEmployeeRoute,
+  getRestaurantPostLoginRoute,
   hasEmployeePermission,
+  hasRestaurantPanelAccess,
+  hasRestaurantPanelPermission,
+  isRestaurantOwnerAccount,
+  isRestaurantStaffAccount,
   normalizeEmployeePermissions
 } from './employeePermissions';
 
@@ -41,5 +47,36 @@ describe('employee permissions', () => {
     expect(getEmployeePostLoginRoute({ role: 'Manager', panel_access: 'employee' })).toBe('/employee');
     expect(getEmployeePostLoginRoute({ role: 'Waiter', panel_access: 'both' })).toBe('/employee');
     expect(getEmployeePostLoginRoute({ role: 'Waiter', panel_access: 'restaurant' })).toBe('/dashboard/home');
+  });
+
+  test('recognizes restaurant owners and restaurant-panel staff access', () => {
+    expect(isRestaurantOwnerAccount({ Role_id: { role_name: 'Restaurant' } })).toBe(true);
+    expect(isRestaurantOwnerAccount({ role: 'Restaurant' })).toBe(false);
+    expect(isRestaurantStaffAccount({ account_type: 'employee' }, null)).toBe(true);
+    expect(hasRestaurantPanelAccess({ panel_access: 'restaurant' })).toBe(true);
+    expect(hasRestaurantPanelAccess({ panel_access: 'both' })).toBe(true);
+    expect(hasRestaurantPanelAccess({ panel_access: 'employee' })).toBe(false);
+  });
+
+  test('restricts restaurant permissions to explicit grants and selects the first allowed page', () => {
+    const manager = {
+      account_type: 'employee',
+      panel_access: 'both',
+      permissions: ['dashboard', 'reports', 'inventory']
+    };
+
+    expect(hasRestaurantPanelPermission(manager, 'reports')).toBe(true);
+    expect(hasRestaurantPanelPermission(manager, 'employee_management')).toBe(false);
+    expect(hasRestaurantPanelPermission({ permissions: ['dashboard'] }, 'attendance')).toBe(false);
+    expect(getFirstRestaurantPanelRoute(manager)).toBe('/dashboard/home');
+    expect(getRestaurantPostLoginRoute({
+      ...manager,
+      permissions: ['reports', 'inventory']
+    })).toBe('/dashboard/reports');
+    expect(getRestaurantPostLoginRoute({
+      ...manager,
+      panel_access: 'employee'
+    })).toBe('/employee');
+    expect(getFirstRestaurantPanelRoute({ permissions: [] })).toBe('/dashboard/access-denied');
   });
 });

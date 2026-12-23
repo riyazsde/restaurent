@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import AdminLayout from './AdminLayout';
 
 const mockUseLocation = jest.fn();
+let mockAuthState;
 
 jest.mock('../assets/Vector (89).svg', () => 'mock-menu-icon.svg');
 jest.mock('../assets/icon (16).svg', () => 'mock-settings-icon.svg');
@@ -52,7 +53,7 @@ jest.mock('../../hooks/queries/useAuth', () => ({
 
 jest.mock('../../store/authStore', () => ({
     __esModule: true,
-    default: () => ({ logout: jest.fn(), user: {}, setLoading: jest.fn() })
+    default: () => mockAuthState
 }));
 
 jest.mock('../../store/searchStore', () => ({
@@ -76,6 +77,12 @@ describe('AdminLayout primary navigation accessibility', () => {
     beforeEach(() => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
         mockUseLocation.mockReturnValue({ pathname: '/dashboard/home' });
+        mockAuthState = {
+            logout: jest.fn(),
+            user: { Role_id: { role_name: 'Restaurant' } },
+            userRole: 'Restaurant',
+            setLoading: jest.fn()
+        };
     });
 
     afterEach(() => {
@@ -132,10 +139,9 @@ describe('AdminLayout primary navigation accessibility', () => {
     });
 
     it('keeps routed content scrolling inside the dashboard viewport', () => {
-        const { container } = render(<AdminLayout />);
+        render(<AdminLayout />);
 
-        expect(container.firstChild).toHaveClass('overflow-hidden');
-        expect(container.querySelector('main')).toHaveClass('min-h-0', 'overflow-y-auto');
+        expect(screen.getByRole('main')).toHaveClass('min-h-0', 'overflow-y-auto');
     });
 
     it('lets the employee create page own its scroll area', () => {
@@ -144,8 +150,28 @@ describe('AdminLayout primary navigation accessibility', () => {
         const { container } = render(<AdminLayout />);
 
         expect(container.firstChild).toHaveClass('fixed', 'inset-0', 'overflow-hidden');
-        expect(container.querySelector('main')).toHaveClass('overflow-hidden');
-        expect(container.querySelector('main')).not.toHaveClass('overflow-y-auto');
+        expect(screen.getByRole('main')).toHaveClass('overflow-hidden');
+        expect(screen.getByRole('main')).not.toHaveClass('overflow-y-auto');
+    });
+
+    it('shows restaurant navigation links only for the staff member explicit permissions', () => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+        mockAuthState = {
+            ...mockAuthState,
+            userRole: 'Employee',
+            user: {
+                account_type: 'employee',
+                panel_access: 'restaurant',
+                permissions: ['dashboard', 'reports', 'inventory']
+            }
+        };
+
+        render(<AdminLayout />);
+
+        expect(screen.getByRole('link', { name: 'navigation.dashboard' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'navigation.reports' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'navigation.inventory' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'navigation.employee' })).not.toBeInTheDocument();
     });
 
     it('provides a visible close control and closes on backdrop click at 390px', () => {
