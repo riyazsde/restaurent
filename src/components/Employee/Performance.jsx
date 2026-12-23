@@ -19,7 +19,7 @@ import { useRestaurant } from '../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../utils/currencyUtils';
 import { EMPLOYEE_PERMISSION_OPTIONS, normalizeEmployeePermissions } from '../../utils/employeePermissions';
 
-const EDIT_PERMISSION_GROUPS = [
+const PERMISSION_GROUPS = [
     {
         panel: 'restaurant',
         titleKey: 'performance.permissionGroups.restaurant',
@@ -27,7 +27,8 @@ const EDIT_PERMISSION_GROUPS = [
         Icon: Monitor,
         headingClass: 'text-violet-800',
         borderClass: 'border-violet-200 bg-violet-50/60',
-        selectedClass: 'border-violet-200 bg-white'
+        selectedClass: 'border-violet-200 bg-white',
+        pillClass: 'border-violet-200 bg-violet-50 text-violet-900'
     },
     {
         panel: 'employee',
@@ -36,7 +37,8 @@ const EDIT_PERMISSION_GROUPS = [
         Icon: Smartphone,
         headingClass: 'text-sky-800',
         borderClass: 'border-sky-200 bg-sky-50/60',
-        selectedClass: 'border-sky-200 bg-white'
+        selectedClass: 'border-sky-200 bg-white',
+        pillClass: 'border-sky-200 bg-sky-50 text-sky-900'
     },
     {
         panel: 'both',
@@ -45,7 +47,17 @@ const EDIT_PERMISSION_GROUPS = [
         Icon: Layers,
         headingClass: 'text-emerald-800',
         borderClass: 'border-emerald-200 bg-emerald-50/60',
-        selectedClass: 'border-emerald-200 bg-white'
+        selectedClass: 'border-emerald-200 bg-white',
+        pillClass: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+    },
+    {
+        panel: 'other',
+        titleKey: 'performance.permissionGroups.other',
+        title: 'Other permissions',
+        Icon: Layers,
+        headingClass: 'text-gray-700',
+        borderClass: 'border-gray-200 bg-gray-50',
+        pillClass: 'border-gray-200 bg-white text-gray-800'
     }
 ];
 
@@ -310,23 +322,57 @@ const Performance = () => {
                                         {t('performance.permissions', 'Permissions')}
                                     </h2>
                                     {employeePermissions.length > 0 ? (
-                                        <div className="flex flex-wrap gap-2">
-                                            {employeePermissions.map((permission) => {
-                                                const permissionOption = EMPLOYEE_PERMISSION_OPTIONS.find(
-                                                    (option) => option.value.toLowerCase() === permission
-                                                );
-                                                const label = permissionOption
-                                                    ? t(`create.permissionOptions.${permissionOption.translationKey}`, permissionOption.value)
-                                                    : permission === 'all'
-                                                        ? t('create.allPermissions', 'All permissions')
-                                                        : permission;
+                                        <div className="space-y-3">
+                                            {PERMISSION_GROUPS.map((group) => {
+                                                const GroupIcon = group.Icon;
+                                                const groupPermissions = employeePermissions.filter((permission) => {
+                                                    const permissionOption = EMPLOYEE_PERMISSION_OPTIONS.find(
+                                                        (option) => option.value.toLowerCase() === permission
+                                                    );
+                                                    if (group.panel === 'both') {
+                                                        return permission === 'all' || permissionOption?.panel === 'both';
+                                                    }
+                                                    if (group.panel === 'other') {
+                                                        return permission !== 'all' && !permissionOption;
+                                                    }
+                                                    return permissionOption?.panel === group.panel;
+                                                });
+                                                if (groupPermissions.length === 0) return null;
+
                                                 return (
-                                                    <span
-                                                        key={permission}
-                                                        className="rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-sm font-medium text-purple-900"
+                                                    <section
+                                                        key={group.panel}
+                                                        aria-labelledby={`employee-permission-group-${group.panel}`}
+                                                        className={`rounded-xl border p-3 sm:p-4 ${group.borderClass}`}
                                                     >
-                                                        {label}
-                                                    </span>
+                                                        <h3
+                                                            id={`employee-permission-group-${group.panel}`}
+                                                            className={`mb-3 flex items-center gap-2 text-sm font-semibold ${group.headingClass}`}
+                                                        >
+                                                            <GroupIcon size={16} aria-hidden="true" />
+                                                            {t(group.titleKey, group.title)}
+                                                        </h3>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {groupPermissions.map((permission) => {
+                                                                const permissionOption = EMPLOYEE_PERMISSION_OPTIONS.find(
+                                                                    (option) => option.value.toLowerCase() === permission
+                                                                );
+                                                                const label = permissionOption
+                                                                    ? t(`create.permissionOptions.${permissionOption.translationKey}`, permissionOption.value)
+                                                                    : permission === 'all'
+                                                                        ? t('create.allPermissions', 'All permissions')
+                                                                        : permission;
+                                                                return (
+                                                                    <span
+                                                                        key={permission}
+                                                                        className={`rounded-full border px-3 py-1 text-sm font-medium ${group.pillClass}`}
+                                                                    >
+                                                                        {label}
+                                                                    </span>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </section>
                                                 );
                                             })}
                                         </div>
@@ -606,11 +652,12 @@ const Performance = () => {
                                 {t('performance.permissions', 'Permissions')}
                             </legend>
                             <div className="mt-2 space-y-4">
-                                {EDIT_PERMISSION_GROUPS.map((group) => {
+                                {PERMISSION_GROUPS.map((group) => {
                                     const GroupIcon = group.Icon;
                                     const groupPermissions = EMPLOYEE_PERMISSION_OPTIONS.filter(
                                         (permission) => permission.panel === group.panel
                                     );
+                                    if (groupPermissions.length === 0) return null;
 
                                     return (
                                         <fieldset

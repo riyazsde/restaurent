@@ -22,6 +22,8 @@ jest.mock('react-i18next', () => ({
                 'performance.permissionGroups.restaurant': 'Restaurant panel',
                 'performance.permissionGroups.employee': 'Employee app',
                 'performance.permissionGroups.shared': 'Shared access',
+                'performance.permissionGroups.other': 'Other permissions',
+                'create.permissionOptions.dashboard': 'Dashboard',
                 'create.permissionOptions.pos': 'POS',
                 'create.permissionOptions.orders': 'Orders',
                 'create.permissionOptions.kitchen': 'Kitchen',
@@ -96,6 +98,28 @@ describe('Employee details', () => {
         expect(screen.getByText('Permissions')).toBeInTheDocument();
         expect(screen.getByText('POS')).toBeInTheDocument();
         expect(screen.getByText('Orders')).toBeInTheDocument();
+    });
+
+    test('groups the employee permissions shown on the details page by panel', () => {
+        useEmployeeDetails.mockReturnValue({
+            data: {
+                Employee_id: 24,
+                first_name: 'Aarav',
+                last_name: 'Demo',
+                permissions: ['dashboard', 'orders', 'quick_orders', 'reservations']
+            },
+            isLoading: false,
+            refetch
+        });
+        renderDetails();
+
+        const restaurantGroup = screen.getByRole('region', { name: 'Restaurant panel' });
+        const employeeGroup = screen.getByRole('region', { name: 'Employee app' });
+        const sharedGroup = screen.getByRole('region', { name: 'Shared access' });
+        expect(within(restaurantGroup).getByText('Dashboard')).toBeInTheDocument();
+        expect(within(restaurantGroup).getByText('Orders')).toBeInTheDocument();
+        expect(within(employeeGroup).getByText('Quick Orders')).toBeInTheDocument();
+        expect(within(sharedGroup).getByText('Reservations')).toBeInTheDocument();
     });
 
     test('separates editable permissions by restaurant, employee, and shared access', () => {

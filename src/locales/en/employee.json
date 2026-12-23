@@ -235,7 +235,8 @@
         "permissionGroups": {
             "restaurant": "Restaurant panel",
             "employee": "Employee app",
-            "shared": "Shared access"
+            "shared": "Shared access",
+            "other": "Other permissions"
         },
         "noPermissions": "No permissions assigned.",
         "editField": "Edit {{field}}",
