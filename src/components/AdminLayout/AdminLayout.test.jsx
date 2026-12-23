@@ -131,6 +131,23 @@ describe('AdminLayout primary navigation accessibility', () => {
             .not.toHaveAttribute('aria-current');
     });
 
+    it('keeps routed content scrolling inside the dashboard viewport', () => {
+        const { container } = render(<AdminLayout />);
+
+        expect(container.firstChild).toHaveClass('overflow-hidden');
+        expect(container.querySelector('main')).toHaveClass('min-h-0', 'overflow-y-auto');
+    });
+
+    it('lets the employee create page own its scroll area', () => {
+        mockUseLocation.mockReturnValue({ pathname: '/dashboard/employee/create' });
+
+        const { container } = render(<AdminLayout />);
+
+        expect(container.firstChild).toHaveClass('overflow-hidden');
+        expect(container.querySelector('main')).toHaveClass('overflow-hidden');
+        expect(container.querySelector('main')).not.toHaveClass('overflow-y-auto');
+    });
+
     it('provides a visible close control and closes on backdrop click at 390px', () => {
         const { container } = render(<AdminLayout />);
         const toggle = screen.getAllByRole('button', { name: 'Open primary navigation' })[0];

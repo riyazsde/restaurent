@@ -453,6 +453,7 @@ const AdminLayout = () => {
   const canOpenEmployeePanel = userRole === 'Employee'
     && (employeePanelAccess === 'both' || employeePanelAccess === 'employee');
   const settingsIsActive = location.pathname === '/dashboard/settings';
+  const isEmployeeCreateRoute = location.pathname === '/dashboard/employee/create';
 
   const handleNavItemClick = () => {
     clearSearch();
@@ -475,7 +476,7 @@ const AdminLayout = () => {
   }
 
   return (
-    <div className="flex h-screen bg-[#F5F1FA]">
+    <div className="flex h-screen overflow-hidden bg-[#F5F1FA]">
       {/* Sidebar */}
       {/* <aside
         className={`w-64 min-h-screen  bg-gradient-to-b from-[#EFEAF9] to-[#FDE8E8] shadow-md flex flex-col transition-all duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -653,7 +654,7 @@ const AdminLayout = () => {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
         {/* Mobile Topbar */}
 
         <header className="relative bg-gradient-to-b from-brand-primary to-brand-secondary p-4 pt-10 shadow lg:hidden w-full flex items-center justify-between">
@@ -990,7 +991,7 @@ const AdminLayout = () => {
         </header>
 
         {/* Routed Content */}
-        <main className="flex-1 overflow-y-auto hide-scrollbar scrollbar-hide">
+        <main className={`min-h-0 flex-1 hide-scrollbar scrollbar-hide ${isEmployeeCreateRoute ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <Outlet />
         </main>
       </div>

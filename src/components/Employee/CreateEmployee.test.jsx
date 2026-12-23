@@ -68,6 +68,16 @@ describe('CreateEmployee', () => {
     });
   });
 
+  test('keeps form scrolling inside the employee create page', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <CreateEmployee />
+      </MemoryRouter>
+    );
+
+    expect(container.firstChild).toHaveClass('h-full', 'min-h-0', 'overflow-y-auto');
+  });
+
   test('returns to the employee overview from the create form', () => {
     const CurrentLocation = () => {
       const location = useLocation();

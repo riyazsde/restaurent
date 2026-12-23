@@ -358,14 +358,14 @@ const CreateEmployee = () => {
         const allSelected = groupPermissions.length > 0 && selectedCount === groupPermissions.length;
 
         return (
-            <fieldset className={`${SECTION_CLASSES} ${panelAvailable ? '' : 'opacity-60'}`} key={title}>
+            <fieldset className={`min-w-0 ${SECTION_CLASSES} ${panelAvailable ? '' : 'opacity-60'}`} key={title}>
                 <legend className="sr-only">{title}</legend>
-                <div className="mb-3 flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-brand-primary">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                    <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold text-brand-primary">
                         {icon}
                         {title}
                     </h3>
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-600">
+                    <label className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-xs font-medium text-gray-600">
                         <input
                             type="checkbox"
                             aria-label={t('create.selectAllForPanel', 'Select all {{panel}} permissions', {
@@ -384,22 +384,24 @@ const CreateEmployee = () => {
                         {t('create.panelNotIncluded', 'Not included in the selected panel access.')}
                     </p>
                 )}
-                <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                     {permissions.map((permission) => {
                         const isGrantable = availablePermissions.some((option) => option.value === permission.value);
                         return (
                             <label
                                 key={permission.value}
-                                className={`flex items-center gap-2 text-sm text-gray-700 ${isGrantable && panelAvailable ? 'cursor-pointer' : 'cursor-not-allowed text-gray-400'}`}
+                                className={`flex min-w-0 items-start gap-2 text-sm leading-5 text-gray-700 ${isGrantable && panelAvailable ? 'cursor-pointer' : 'cursor-not-allowed text-gray-400'}`}
                             >
                                 <input
                                     type="checkbox"
                                     checked={formData.permissions.includes(permission.value)}
                                     disabled={!panelAvailable || !isGrantable}
                                     onChange={(event) => handlePermissionChange(permission.value, event.target.checked)}
-                                    className="h-4 w-4 rounded accent-brand-primary"
+                                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-brand-primary"
                                 />
-                                {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
+                                <span className="min-w-0 break-words">
+                                    {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
+                                </span>
                             </label>
                         );
                     })}
@@ -433,7 +435,7 @@ const CreateEmployee = () => {
     };
 
     return (
-        <div className="min-h-full bg-surface-pink p-4 font-[Poppins] sm:p-6 lg:p-8">
+        <div className="h-full min-h-0 overflow-y-auto bg-surface-pink p-4 font-[Poppins] sm:p-6 lg:p-8">
             <header className="mb-6">
                 <button
                     type="button"
@@ -682,7 +684,7 @@ const CreateEmployee = () => {
                                 {t('create.permissionDefaultsHint', 'Default permissions are selected based on the role. Customize access as needed.')}
                             </p>
                         </div>
-                        <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                             {renderPermissionGroup(
                                 t('create.restaurantPermissions', 'Restaurant Panel Permissions'),
                                 <Monitor size={16} aria-hidden="true" />,
