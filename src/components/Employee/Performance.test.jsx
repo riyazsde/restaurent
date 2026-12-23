@@ -14,12 +14,15 @@ import Performance from './Performance';
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, fallback, options) => {
-            const text = fallback || ({
+            const text = ({
                 'performance.labels.email': 'Email',
                 'performance.labels.phone': 'Phone',
                 'performance.labels.role': 'Role',
-                'performance.labels.responsibility': 'Responsibility'
-            }[key] || key);
+                'performance.labels.responsibility': 'Responsibility',
+                'create.permissionOptions.pos': 'POS',
+                'create.permissionOptions.orders': 'Orders',
+                'create.permissionOptions.kitchen': 'Kitchen'
+            }[key] || fallback || key);
             return options
                 ? text.replace('{{field}}', options.field || '')
                 : text;
@@ -110,7 +113,7 @@ describe('Employee details', () => {
                 phone: '1234567890',
                 role: 'Manager',
                 responsibility: 'Operations',
-                permissions: ['POS', 'Orders', 'Kitchen']
+                permissions: ['pos', 'orders', 'kitchen']
             });
         });
         expect(refetch).toHaveBeenCalled();

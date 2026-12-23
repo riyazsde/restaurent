@@ -164,6 +164,15 @@ class EmployeeService {
     }
   }
 
+  async resendEmployeeInvitation(id) {
+    try {
+      const response = await api.post(`/employee/${encodeURIComponent(id)}/invite`);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   // Get employee by ID
   async getEmployeeById(id) {
     try {

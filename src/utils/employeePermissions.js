@@ -1,31 +1,68 @@
 export const EMPLOYEE_PERMISSION_OPTIONS = [
-    { value: 'Dashboard', translationKey: 'dashboard' },
-    { value: 'POS', translationKey: 'pos' },
-    { value: 'Orders', translationKey: 'orders' },
-    { value: 'Kitchen', translationKey: 'kitchen' },
-    { value: 'Floor Plan', translationKey: 'floorPlan' },
-    { value: 'Reservations', translationKey: 'reservations' },
-    { value: 'Customers', translationKey: 'customers' },
-    { value: 'Invoices', translationKey: 'invoices' },
-    { value: 'Feedbacks', translationKey: 'feedbacks' },
-    { value: 'Reports', translationKey: 'reports' },
-    { value: 'Users', translationKey: 'users' },
-    { value: 'Settings', translationKey: 'settings' }
+    { value: 'dashboard', translationKey: 'dashboard', panel: 'restaurant' },
+    { value: 'pos', translationKey: 'pos', panel: 'restaurant' },
+    { value: 'orders', translationKey: 'orders', panel: 'restaurant' },
+    { value: 'kitchen', translationKey: 'kitchen', panel: 'restaurant' },
+    { value: 'floor_plan', translationKey: 'floorPlan', panel: 'restaurant' },
+    { value: 'customers', translationKey: 'customers', panel: 'restaurant' },
+    { value: 'invoices', translationKey: 'invoices', panel: 'restaurant' },
+    { value: 'reports', translationKey: 'reports', panel: 'restaurant' },
+    { value: 'employee_management', translationKey: 'users', panel: 'restaurant' },
+    { value: 'menu_items', translationKey: 'menuItems', panel: 'restaurant' },
+    { value: 'inventory', translationKey: 'inventory', panel: 'restaurant' },
+    { value: 'quick_orders', translationKey: 'quickOrders', panel: 'employee' },
+    { value: 'tables', translationKey: 'tables', panel: 'employee' },
+    { value: 'order_history', translationKey: 'orderHistory', panel: 'employee' },
+    { value: 'reservations', translationKey: 'reservations', panel: 'both' },
+    { value: 'team_chats', translationKey: 'teamChats', panel: 'employee' },
+    { value: 'attendance', translationKey: 'attendance', panel: 'employee' },
+    { value: 'work_shifts', translationKey: 'workShifts', panel: 'employee' },
+    { value: 'sales_performance', translationKey: 'salesPerformance', panel: 'employee' },
+    { value: 'training', translationKey: 'training', panel: 'employee' },
+    { value: 'payment_collection', translationKey: 'paymentCollection', panel: 'employee' },
+    { value: 'settings', translationKey: 'settings', panel: 'both' }
 ];
 
 export const EMPLOYEE_PERMISSION_ROUTES = [
-    { permission: 'POS', path: '/employee/quick-order' },
-    { permission: 'Kitchen', path: '/employee/kitchen' },
-    { permission: 'Floor Plan', path: '/employee/table' },
-    { permission: 'Orders', path: '/employee/order-history' },
-    { permission: 'Reservations', path: '/employee/reservations' },
-    { permission: 'Users', path: '/employee/team-chats' },
-    { permission: 'Dashboard', path: '/employee/attendance' },
-    { permission: 'Reports', path: '/employee/sales-performance' },
-    { permission: 'Settings', path: '/employee/settings' }
+    { permission: 'quick_orders', path: '/employee/quick-order' },
+    { permission: 'kitchen', path: '/employee/kitchen' },
+    { permission: 'tables', path: '/employee/table' },
+    { permission: 'order_history', path: '/employee/order-history' },
+    { permission: 'reservations', path: '/employee/reservations' },
+    { permission: 'team_chats', path: '/employee/team-chats' },
+    { permission: 'attendance', path: '/employee/attendance' },
+    { permission: 'sales_performance', path: '/employee/sales-performance' },
+    { permission: 'work_shifts', path: '/employee/work-shifts' },
+    { permission: 'settings', path: '/employee/settings' }
 ];
 
-const normalizePermission = (permission) => String(permission || '').trim().toLowerCase();
+const PERMISSION_ALIASES = {
+    'floor plan': 'floor_plan',
+    'quick orders': 'quick_orders',
+    'order history': 'order_history',
+    'team chats': 'team_chats',
+    'work shifts': 'work_shifts',
+    'sales performance': 'sales_performance',
+    'employee management': 'employee_management',
+    'menu items': 'menu_items',
+    'payment collection': 'payment_collection',
+    users: 'team_chats'
+};
+
+const LEGACY_PERMISSION_GRANTS = {
+    quick_orders: ['pos'],
+    tables: ['floor_plan'],
+    order_history: ['orders'],
+    team_chats: ['users'],
+    attendance: ['dashboard'],
+    work_shifts: ['dashboard'],
+    sales_performance: ['reports']
+};
+
+const normalizePermission = (permission) => {
+    const normalized = String(permission || '').trim().toLowerCase();
+    return PERMISSION_ALIASES[normalized] || normalized;
+};
 
 export const normalizeEmployeePermissions = (permissions) => {
     if (Array.isArray(permissions)) {
@@ -50,13 +87,43 @@ export const normalizeEmployeePermissions = (permissions) => {
 
 export const hasEmployeePermission = (user, permission) => {
     const grantedPermissions = normalizeEmployeePermissions(
-        user?.permissions ?? user?.Permissions
+        user?.permissions
+        ?? user?.Permissions
+        ?? user?.employee?.permissions
+        ?? user?.Employee?.permissions
+        ?? user?.Role_id?.permissions
+        ?? user?.role?.permissions
     );
+    const requestedPermission = normalizePermission(permission);
+    const acceptedGrants = LEGACY_PERMISSION_GRANTS[requestedPermission] || [];
     return grantedPermissions.includes('all')
-        || grantedPermissions.includes(normalizePermission(permission));
+        || grantedPermissions.includes(requestedPermission)
+        || acceptedGrants.some((grant) => grantedPermissions.includes(normalizePermission(grant)));
 };
 
 export const getFirstEmployeeRoute = (user) => (
     EMPLOYEE_PERMISSION_ROUTES.find(({ permission }) => hasEmployeePermission(user, permission))?.path
     || '/employee/no-access'
 );
+
+export const getEmployeePostLoginRoute = (user) => {
+    const role = String(
+        user?.role?.role_name
+        || user?.role
+        || user?.Role_id?.role_name
+        || user?.Role
+        || ''
+    ).trim().toLowerCase();
+    const panelAccess = String(
+        user?.panel_access
+        || user?.panelAccess
+        || user?.employee?.panel_access
+        || user?.Employee?.panel_access
+        || user?.Employee_id?.panel_access
+        || 'both'
+    ).toLowerCase();
+
+    return panelAccess === 'restaurant' || (role === 'manager' && panelAccess === 'both')
+        ? '/dashboard/home'
+        : '/employee';
+};

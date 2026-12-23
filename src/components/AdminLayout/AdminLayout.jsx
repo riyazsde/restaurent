@@ -44,6 +44,7 @@ import promotionsBadge from "../assets/promotions-badge.svg";
 import loyaltyTag from "../assets/loyalty-tag.svg";
 import { useNotifications } from "../../hooks/queries/useNotifications";
 import restaurantApi from '../../api/restaurant.api';
+import { hasEmployeePermission } from '../../utils/employeePermissions';
 
 const DropdownItem = ({ icon, label, className = "", onClick }) => (
   <div
@@ -75,6 +76,7 @@ const AdminLayout = () => {
   const { data: notifications = [] } = useNotifications();
   const { logout,
     user,
+    userRole,
     setLoading } = useAuthStore();
   const { searchQuery, setSearchQuery, searchPlaceholder, clearSearch } = useSearchStore();
   const logoutMutation = useLogout();
@@ -410,6 +412,46 @@ const AdminLayout = () => {
     path: '/dashboard/settings',
     image: icon
   };
+  const panelPermissionByPath = {
+    '/dashboard/home': 'dashboard',
+    '/dashboard/pos': 'pos',
+    '/dashboard/orders': 'orders',
+    '/dashboard/kitchen': 'kitchen',
+    '/dashboard/floorplan': 'floor_plan',
+    '/dashboard/reservations': 'reservations',
+    '/dashboard/customers': 'customers',
+    '/dashboard/invoice': 'invoices',
+    '/dashboard/tables': 'tables',
+    '/dashboard/menuitems': 'menu_items',
+    '/dashboard/recipe': 'menu_items',
+    '/dashboard/inventory': 'inventory',
+    '/dashboard/feedback': 'reports',
+    '/dashboard/employee': 'employee_management',
+    '/dashboard/reports': 'reports'
+  };
+  const visibleNavGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (userRole !== 'Employee') return true;
+        const permission = panelPermissionByPath[item.path];
+        return permission && hasEmployeePermission(user, permission);
+      })
+    }))
+    .filter((group) => group.items.length > 0);
+  const visibleSettingsItem = userRole !== 'Employee' || hasEmployeePermission(user, 'settings')
+    ? settingsItem
+    : null;
+  const firstVisibleNavItemPath = visibleNavGroups[0]?.items[0]?.path;
+  const employeePanelAccess = String(
+    user?.panel_access
+    || user?.employee?.panel_access
+    || user?.Employee?.panel_access
+    || user?.Employee_id?.panel_access
+    || 'both'
+  ).toLowerCase();
+  const canOpenEmployeePanel = userRole === 'Employee'
+    && (employeePanelAccess === 'both' || employeePanelAccess === 'employee');
   const settingsIsActive = location.pathname === '/dashboard/settings';
 
   const handleNavItemClick = () => {
@@ -509,7 +551,7 @@ const AdminLayout = () => {
           aria-hidden={!sidebarOpen}
           className="custom-scrollbar min-h-0 flex-1 px-3 pb-5 pt-1 overflow-y-auto overscroll-contain space-y-5 font-poppins"
         >
-          {navGroups.map((group, idx) => (
+          {visibleNavGroups.map((group, idx) => (
             <div key={idx} className="space-y-1.5">
               {group.heading && (
                 <p className="px-3 pb-1 pt-2 font-Manrope text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
@@ -530,7 +572,7 @@ const AdminLayout = () => {
                     key={item.path}
                     to={item.path}
                     onClick={handleNavItemClick}
-                    ref={item.path === navGroups[0].items[0].path ? firstNavLinkRef : undefined}
+                    ref={item.path === firstVisibleNavItemPath ? firstNavLinkRef : undefined}
                     aria-current={isActive ? 'page' : undefined}
                     tabIndex={sidebarOpen ? undefined : -1}
                     className={`relative flex min-h-11 items-center px-3 py-2.5 rounded-xl text-[14px] font-medium transition-all duration-200 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A1B9A] focus-visible:ring-offset-2 ${isActive ? "text-white shadow-[0_8px_18px_rgba(123,31,162,0.18)]" : "text-slate-700 hover:bg-white/80 hover:text-slate-950"
@@ -563,10 +605,10 @@ const AdminLayout = () => {
             </div>
           ))}
         </nav>
-        {settingsItem && (
+        {visibleSettingsItem && (
           <div className="shrink-0 border-t border-slate-200/70 px-3 pb-4 pt-3">
             <Link
-              to={settingsItem.path}
+              to={visibleSettingsItem.path}
               onClick={handleNavItemClick}
               aria-current={settingsIsActive ? 'page' : undefined}
               tabIndex={sidebarOpen ? undefined : -1}
@@ -587,12 +629,12 @@ const AdminLayout = () => {
               )}
               <span aria-hidden="true" className="mr-3 grid h-6 w-6 shrink-0 place-items-center">
                 <img
-                  src={settingsItem.image}
+                  src={visibleSettingsItem.image}
                   alt=""
                   className={`w-5 h-5 ${settingsIsActive ? 'filter invert' : ''}`}
                 />
               </span>
-              <span className="truncate">{settingsItem.label}</span>
+              <span className="truncate">{visibleSettingsItem.label}</span>
             </Link>
           </div>
         )}
@@ -868,6 +910,16 @@ const AdminLayout = () => {
               </div>
               {profileOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white shadow-xl rounded-2xl z-50 p-2 border border-gray-100 transition-all">
+                  {canOpenEmployeePanel && (
+                    <DropdownItem
+                      icon={<MonitorSmartphone className="w-5 h-5 text-gray-700" />}
+                      label={t('header.employeeApp', 'Employee app')}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate('/employee');
+                      }}
+                    />
+                  )}
                   <DropdownItem
                     icon={<CircleUser className="w-5 h-5 text-gray-700" />}
                     label={t('header.profile')}
@@ -892,14 +944,16 @@ const AdminLayout = () => {
                       navigate('/language');
                     }}
                   />
-                  <DropdownItem
-                    icon={<UserPlus className="w-5 h-5 text-gray-700" />}
-                    label={t('header.createEmployee')}
-                    onClick={() => {
-                      setProfileOpen(false);
-                      navigate('/dashboard/employee/create');
-                    }}
-                  />
+                  {(userRole !== 'Employee' || hasEmployeePermission(user, 'employee_management')) && (
+                    <DropdownItem
+                      icon={<UserPlus className="w-5 h-5 text-gray-700" />}
+                      label={t('header.createEmployee')}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate('/dashboard/employee/create');
+                      }}
+                    />
+                  )}
                   <DropdownItem
                     icon={<LifeBuoy className="w-5 h-5 text-gray-700" />}
                     label={t('header.support')}

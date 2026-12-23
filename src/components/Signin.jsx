@@ -11,6 +11,7 @@ import authService from '../services/authService';
 import useLanguageStore from '../store/languageStore';
 import useTranslatedToast from '../hooks/useTranslatedToast';
 import LanguageSelector from './LanguageSelector/LanguageSelector';
+import { getEmployeePostLoginRoute } from '../utils/employeePermissions';
 
 const Signin = () => {
     const { t } = useTranslation('auth');
@@ -127,7 +128,7 @@ const Signin = () => {
                 }
                 
                 // Redirect employees to their dedicated dashboard
-                navigate('/employee');
+                navigate(getEmployeePostLoginRoute(response.data.user));
             } else {
                 toast.error(response.message || 'OTP verification failed');
             }

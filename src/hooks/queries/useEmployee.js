@@ -214,6 +214,17 @@ export const useCreateEmployee = (options = {}) => {
     });
 };
 
+export const useResendEmployeeInvitation = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id) => employeeService.resendEmployeeInvitation(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['allEmployees'] });
+        },
+        ...options
+    });
+};
+
 /**
  * Hook to create a new responsibility
  */

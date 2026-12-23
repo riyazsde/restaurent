@@ -58,4 +58,12 @@ describe('employee category API', () => {
 
     expect(api.put).toHaveBeenCalledWith('/employee/update', employeeData);
   });
+
+  test('resends an employee activation invitation by employee ID', async () => {
+    api.post.mockResolvedValue({ data: { success: true } });
+
+    await employeeService.resendEmployeeInvitation(45);
+
+    expect(api.post).toHaveBeenCalledWith('/employee/45/invite');
+  });
 });

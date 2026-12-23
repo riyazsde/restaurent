@@ -113,7 +113,11 @@ describe('OrderCard item/status layout', () => {
     it('does not offer payment again when the order is already paid', () => {
         render(
             <OrderCard
-                order={{ ...order, payment_status: 'Successful' }}
+                order={{
+                    ...order,
+                    payment_status_label: 'Paid',
+                    payment_method: 'Mobile_Money'
+                }}
                 paymentOptions={[]}
             />
         );

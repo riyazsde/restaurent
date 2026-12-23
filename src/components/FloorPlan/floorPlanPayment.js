@@ -29,7 +29,11 @@ export const getOrderPaymentStatus = (order) => {
         order?.payment_status,
         order?.paymentStatus,
         order?.Payment_Status,
-        order?.PaymentStatus
+        order?.PaymentStatus,
+        order?.payment_status_label,
+        order?.paymentStatusLabel,
+        order?.Payment_Status_Label,
+        order?.PaymentStatusLabel
     ].find((value) => value !== undefined && value !== null && String(value).trim() !== '');
     return String(status ?? '').trim().toLowerCase();
 };

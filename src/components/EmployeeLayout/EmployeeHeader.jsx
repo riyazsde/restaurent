@@ -1,12 +1,21 @@
 import React from 'react';
 import { Search, Bell, Menu, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import useAuthStore from '../../store/authStore';
 import LanguageSelector from '../LanguageSelector/LanguageSelector';
 
 const EmployeeHeader = ({ toggleSidebar }) => {
     const { t } = useTranslation('common');
+    const navigate = useNavigate();
     const { user } = useAuthStore();
+    const panelAccess = String(
+        user?.panel_access
+        || user?.employee?.panel_access
+        || user?.Employee?.panel_access
+        || user?.Employee_id?.panel_access
+        || 'both'
+    ).toLowerCase();
 
     return (
         <div className="h-[80px] w-full flex items-center justify-between px-8 bg-white font-sans">
@@ -34,6 +43,15 @@ const EmployeeHeader = ({ toggleSidebar }) => {
                 <div className="flex items-center bg-[#FAEFF5] rounded-full px-2 py-1 shadow-sm transition-colors hover:bg-[#F2E7EF]">
                     <LanguageSelector variant="header" />
                 </div>
+                {panelAccess === 'both' && (
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard/home')}
+                        className="rounded-full bg-[#FAEFF5] px-3 py-2 text-sm font-semibold text-purple-800 transition-colors hover:bg-[#F2E7EF]"
+                    >
+                        {t('header.restaurantPanel', 'Restaurant panel')}
+                    </button>
+                )}
 
                 {/* Notifications */}
                 <div className="relative cursor-pointer">

@@ -30,18 +30,18 @@ const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
     };
 
     const navItems = [
-        { path: '/employee/quick-order', label: t('employeeSidebar.quickOrder'), icon: Utensils, permission: 'POS' },
-        { path: '/employee/kitchen', label: t('navigation.kitchen'), icon: ChefHat, permission: 'Kitchen' },
-        { path: '/employee/table', label: t('navigation.tables'), icon: Grid, permission: 'Floor Plan' },
-        { path: '/employee/order-history', label: t('navigation.orders'), icon: ClipboardList, permission: 'Orders' },
-        { path: '/employee/reservations', label: t('navigation.reservations'), icon: Calendar, permission: 'Reservations' },
+        { path: '/employee/quick-order', label: t('employeeSidebar.quickOrder'), icon: Utensils, permission: 'quick_orders' },
+        { path: '/employee/kitchen', label: t('navigation.kitchen'), icon: ChefHat, permission: 'kitchen' },
+        { path: '/employee/table', label: t('navigation.tables'), icon: Grid, permission: 'tables' },
+        { path: '/employee/order-history', label: t('navigation.orders'), icon: ClipboardList, permission: 'order_history' },
+        { path: '/employee/reservations', label: t('navigation.reservations'), icon: Calendar, permission: 'reservations' },
     ].filter((item) => allowed(item.permission));
 
     const trainingItems = [
-        { path: '/employee/team-chats', label: t('employeeSidebar.teamChats'), icon: MessageSquare, permission: 'Users' },
-        { path: '/employee/attendance', label: t('employeeSidebar.attendance'), icon: CheckSquare, permission: 'Dashboard' },
-        { path: '/employee/sales-performance', label: t('employeeSidebar.salesPerformance'), icon: TrendingUp, permission: 'Reports' },
-        { path: '/employee/work-shifts', label: t('employeeSidebar.workShifts'), icon: Clock, permission: 'Dashboard' },
+        { path: '/employee/team-chats', label: t('employeeSidebar.teamChats'), icon: MessageSquare, permission: 'team_chats' },
+        { path: '/employee/attendance', label: t('employeeSidebar.attendance'), icon: CheckSquare, permission: 'attendance' },
+        { path: '/employee/sales-performance', label: t('employeeSidebar.salesPerformance'), icon: TrendingUp, permission: 'sales_performance' },
+        { path: '/employee/work-shifts', label: t('employeeSidebar.workShifts'), icon: Clock, permission: 'work_shifts' },
     ].filter((item) => allowed(item.permission));
 
     const NavItem = ({ item }) => (
@@ -117,7 +117,7 @@ const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
 
             {/* Footer Actions */}
             <div className="p-4 mt-auto border-t border-pink-100">
-                {allowed('Settings') && (
+                {allowed('settings') && (
                     <NavLink
                         to="/employee/settings"
                         onClick={() => setIsSidebarOpen(false)}

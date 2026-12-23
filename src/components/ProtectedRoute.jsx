@@ -2,8 +2,8 @@ import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 
-const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { isAuthenticated, isLoading, initAuth, userRole } = useAuthStore();
+const ProtectedRoute = ({ children, allowedRoles, requiredPanel }) => {
+  const { isAuthenticated, isLoading, initAuth, userRole, user } = useAuthStore();
   const location = useLocation();
 
   useEffect(() => {
@@ -22,11 +22,28 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/signin" state={{ from: location }} replace />;
   }
 
-  // Role-based authorization
-  if (allowedRoles && !allowedRoles.includes(userRole)) {
-    // Redirect to the appropriate dashboard based on their role
+  const panelAccess = String(
+    user?.panel_access
+    || user?.panelAccess
+    || user?.employee?.panel_access
+    || user?.Employee?.panel_access
+    || user?.Employee_id?.panel_access
+    || 'both'
+  ).toLowerCase();
+  const hasPanelAccess = userRole === 'Employee'
+    && requiredPanel
+    && (panelAccess === 'both' || panelAccess === requiredPanel);
+  const isRoleAllowed = !allowedRoles || allowedRoles.includes(userRole);
+  const isWrongEmployeePanel = userRole === 'Employee'
+    && requiredPanel
+    && panelAccess !== 'both'
+    && panelAccess !== requiredPanel;
+
+  if ((!isRoleAllowed && !hasPanelAccess) || isWrongEmployeePanel) {
     if (userRole === 'Employee') {
-      return <Navigate to="/employee/quick-order" replace />;
+      if (panelAccess === 'restaurant') return <Navigate to="/dashboard/home" replace />;
+      if (panelAccess === 'employee') return <Navigate to="/employee" replace />;
+      return <Navigate to="/employee/no-access" replace />;
     }
     return <Navigate to="/dashboard/home" replace />;
   }
