@@ -476,7 +476,7 @@ const AdminLayout = () => {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F5F1FA]">
+    <div className={`flex overflow-hidden bg-[#F5F1FA] ${isEmployeeCreateRoute ? 'fixed inset-0' : 'h-screen'}`}>
       {/* Sidebar */}
       {/* <aside
         className={`w-64 min-h-screen  bg-gradient-to-b from-[#EFEAF9] to-[#FDE8E8] shadow-md flex flex-col transition-all duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"

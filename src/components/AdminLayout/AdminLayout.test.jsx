@@ -143,7 +143,7 @@ describe('AdminLayout primary navigation accessibility', () => {
 
         const { container } = render(<AdminLayout />);
 
-        expect(container.firstChild).toHaveClass('overflow-hidden');
+        expect(container.firstChild).toHaveClass('fixed', 'inset-0', 'overflow-hidden');
         expect(container.querySelector('main')).toHaveClass('overflow-hidden');
         expect(container.querySelector('main')).not.toHaveClass('overflow-y-auto');
     });
