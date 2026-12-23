@@ -705,8 +705,8 @@ const CreateEmployee = () => {
                             <span className={STEP_BADGE_CLASSES}>4</span>
                             {t('create.sections.loginCredentials', 'Login Credentials')}
                         </h2>
-                        <div className="grid gap-4 xl:grid-cols-[minmax(190px,1fr)_minmax(190px,1fr)_minmax(0,2fr)]">
-                            <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${formData.login_method === 'invitation' ? 'border-brand-primary/30 bg-brand-primary/10' : 'border-gray-200'}`}>
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <label className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border p-4 text-sm ${formData.login_method === 'invitation' ? 'border-brand-primary/30 bg-brand-primary/10' : 'border-gray-200'}`}>
                                 <input
                                     type="radio"
                                     name="login_method"
@@ -724,7 +724,7 @@ const CreateEmployee = () => {
                                     </span>
                                 </span>
                             </label>
-                            <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${formData.login_method === 'password' ? 'border-brand-primary/30 bg-brand-primary/10' : 'border-gray-200'}`}>
+                            <label className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border p-4 text-sm ${formData.login_method === 'password' ? 'border-brand-primary/30 bg-brand-primary/10' : 'border-gray-200'}`}>
                                 <input
                                     type="radio"
                                     name="login_method"
@@ -743,10 +743,10 @@ const CreateEmployee = () => {
                                 </span>
                             </label>
                             {formData.login_method === 'password' && (
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <label className="text-xs font-semibold text-gray-700">
+                                <div className="col-span-full grid min-w-0 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2">
+                                    <label className="block min-w-0 text-xs font-semibold leading-5 text-gray-700">
                                         {t('create.createPassword', 'Temporary Password')} <span className="text-brand-secondary">*</span>
-                                        <span className="relative block">
+                                        <span className="relative mt-1.5 block">
                                             <input
                                                 type={showPassword ? 'text' : 'password'}
                                                 name="password"
@@ -754,22 +754,22 @@ const CreateEmployee = () => {
                                                 value={formData.password}
                                                 onChange={handleChange}
                                                 required
-                                                className={`${INPUT_CLASSES} pr-10`}
+                                                className={`${INPUT_CLASSES} mt-0 pr-11`}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword((visible) => !visible)}
                                                 aria-label={t(showPassword ? 'create.hidePassword' : 'create.showPassword')}
                                                 aria-pressed={showPassword}
-                                                className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500"
+                                                className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-gray-500 transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                             >
                                                 {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                                             </button>
                                         </span>
                                     </label>
-                                    <label className="text-xs font-semibold text-gray-700">
+                                    <label className="block min-w-0 text-xs font-semibold leading-5 text-gray-700">
                                         {t('create.confirmPassword', 'Confirm Password')} <span className="text-brand-secondary">*</span>
-                                        <span className="relative block">
+                                        <span className="relative mt-1.5 block">
                                             <input
                                                 type={showConfirmPassword ? 'text' : 'password'}
                                                 name="confirm_password"
@@ -777,14 +777,14 @@ const CreateEmployee = () => {
                                                 value={formData.confirm_password}
                                                 onChange={handleChange}
                                                 required
-                                                className={`${INPUT_CLASSES} pr-10`}
+                                                className={`${INPUT_CLASSES} mt-0 pr-11`}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowConfirmPassword((visible) => !visible)}
                                                 aria-label={t(showConfirmPassword ? 'create.hidePassword' : 'create.showPassword')}
                                                 aria-pressed={showConfirmPassword}
-                                                className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500"
+                                                className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-gray-500 transition-colors hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
                                             >
                                                 {showConfirmPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                                             </button>
