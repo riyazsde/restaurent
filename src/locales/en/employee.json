@@ -232,6 +232,11 @@
     "performance": {
         "title": "Employee Performance",
         "permissions": "Permissions",
+        "permissionGroups": {
+            "restaurant": "Restaurant panel",
+            "employee": "Employee app",
+            "shared": "Shared access"
+        },
         "noPermissions": "No permissions assigned.",
         "editField": "Edit {{field}}",
         "editButton": "Edit employee",

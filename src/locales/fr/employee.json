@@ -232,6 +232,11 @@
     "performance": {
         "title": "Performance des employés",
         "permissions": "Autorisations",
+        "permissionGroups": {
+            "restaurant": "Panneau du restaurant",
+            "employee": "Application employé",
+            "shared": "Accès partagé"
+        },
         "noPermissions": "Aucune autorisation attribuée.",
         "editField": "Modifier {{field}}",
         "editButton": "Modifier l'employé",

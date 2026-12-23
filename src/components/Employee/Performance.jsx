@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, Link, useLocation, useParams } from 'react-router-dom'
-import { Trash2 } from 'lucide-react';
+import { Layers, Monitor, Smartphone, Trash2 } from 'lucide-react';
 import { FiEdit, FiChevronRight } from 'react-icons/fi';
 import profile from '../assets/profile.png'
 import pic from '../assets/pic.png'
@@ -18,6 +18,36 @@ import {
 import { useRestaurant } from '../../hooks/queries/usePos';
 import { resolveCurrencySymbol } from '../../utils/currencyUtils';
 import { EMPLOYEE_PERMISSION_OPTIONS, normalizeEmployeePermissions } from '../../utils/employeePermissions';
+
+const EDIT_PERMISSION_GROUPS = [
+    {
+        panel: 'restaurant',
+        titleKey: 'performance.permissionGroups.restaurant',
+        title: 'Restaurant panel',
+        Icon: Monitor,
+        headingClass: 'text-violet-800',
+        borderClass: 'border-violet-200 bg-violet-50/60',
+        selectedClass: 'border-violet-200 bg-white'
+    },
+    {
+        panel: 'employee',
+        titleKey: 'performance.permissionGroups.employee',
+        title: 'Employee app',
+        Icon: Smartphone,
+        headingClass: 'text-sky-800',
+        borderClass: 'border-sky-200 bg-sky-50/60',
+        selectedClass: 'border-sky-200 bg-white'
+    },
+    {
+        panel: 'both',
+        titleKey: 'performance.permissionGroups.shared',
+        title: 'Shared access',
+        Icon: Layers,
+        headingClass: 'text-emerald-800',
+        borderClass: 'border-emerald-200 bg-emerald-50/60',
+        selectedClass: 'border-emerald-200 bg-white'
+    }
+];
 
 const Performance = () => {
     const navigate = useNavigate();
@@ -575,18 +605,48 @@ const Performance = () => {
                             <legend className="px-1 text-sm font-semibold text-gray-800">
                                 {t('performance.permissions', 'Permissions')}
                             </legend>
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {EMPLOYEE_PERMISSION_OPTIONS.map((permission) => (
-                                    <label key={permission.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-purple-50">
-                                        <input
-                                            type="checkbox"
-                                            checked={editFormData.permissions.includes(permission.value)}
-                                            onChange={(event) => handleEditPermissionChange(permission.value, event.target.checked)}
-                                            className="h-4 w-4 accent-purple-700"
-                                        />
-                                        {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
-                                    </label>
-                                ))}
+                            <div className="mt-2 space-y-4">
+                                {EDIT_PERMISSION_GROUPS.map((group) => {
+                                    const GroupIcon = group.Icon;
+                                    const groupPermissions = EMPLOYEE_PERMISSION_OPTIONS.filter(
+                                        (permission) => permission.panel === group.panel
+                                    );
+
+                                    return (
+                                        <fieldset
+                                            key={group.panel}
+                                            className={`min-w-0 rounded-xl border p-3 sm:p-4 ${group.borderClass}`}
+                                        >
+                                            <legend className="px-1">
+                                                <span className={`inline-flex items-center gap-2 rounded-md bg-white px-2 py-1 text-sm font-semibold shadow-sm ${group.headingClass}`}>
+                                                    <GroupIcon size={16} aria-hidden="true" />
+                                                    {t(group.titleKey, group.title)}
+                                                </span>
+                                            </legend>
+                                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                                {groupPermissions.map((permission) => {
+                                                    const isChecked = editFormData.permissions.includes(permission.value);
+                                                    return (
+                                                        <label
+                                                            key={permission.value}
+                                                            className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm text-gray-700 transition-colors hover:border-gray-300 ${isChecked ? group.selectedClass : 'border-transparent bg-white/60'}`}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={isChecked}
+                                                                onChange={(event) => handleEditPermissionChange(permission.value, event.target.checked)}
+                                                                className="h-4 w-4 shrink-0 accent-purple-700"
+                                                            />
+                                                            <span className="min-w-0 break-words">
+                                                                {t(`create.permissionOptions.${permission.translationKey}`, permission.value)}
+                                                            </span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        </fieldset>
+                                    );
+                                })}
                             </div>
                         </fieldset>
 

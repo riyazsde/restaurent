@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -19,9 +19,14 @@ jest.mock('react-i18next', () => ({
                 'performance.labels.phone': 'Phone',
                 'performance.labels.role': 'Role',
                 'performance.labels.responsibility': 'Responsibility',
+                'performance.permissionGroups.restaurant': 'Restaurant panel',
+                'performance.permissionGroups.employee': 'Employee app',
+                'performance.permissionGroups.shared': 'Shared access',
                 'create.permissionOptions.pos': 'POS',
                 'create.permissionOptions.orders': 'Orders',
-                'create.permissionOptions.kitchen': 'Kitchen'
+                'create.permissionOptions.kitchen': 'Kitchen',
+                'create.permissionOptions.quickOrders': 'Quick Orders',
+                'create.permissionOptions.reservations': 'Reservations'
             }[key] || fallback || key);
             return options
                 ? text.replace('{{field}}', options.field || '')
@@ -91,6 +96,29 @@ describe('Employee details', () => {
         expect(screen.getByText('Permissions')).toBeInTheDocument();
         expect(screen.getByText('POS')).toBeInTheDocument();
         expect(screen.getByText('Orders')).toBeInTheDocument();
+    });
+
+    test('separates editable permissions by restaurant, employee, and shared access', () => {
+        useEmployeeDetails.mockReturnValue({
+            data: {
+                Employee_id: 24,
+                first_name: 'Aarav',
+                last_name: 'Demo',
+                permissions: ['POS', 'quick_orders', 'reservations']
+            },
+            isLoading: false,
+            refetch
+        });
+        renderDetails();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit employee' }));
+
+        const restaurantGroup = screen.getByRole('group', { name: 'Restaurant panel' });
+        const employeeGroup = screen.getByRole('group', { name: 'Employee app' });
+        const sharedGroup = screen.getByRole('group', { name: 'Shared access' });
+        expect(within(restaurantGroup).getByRole('checkbox', { name: 'POS' })).toBeChecked();
+        expect(within(employeeGroup).getByRole('checkbox', { name: 'Quick Orders' })).toBeChecked();
+        expect(within(sharedGroup).getByRole('checkbox', { name: 'Reservations' })).toBeChecked();
     });
 
     test('saves edited employee details and permissions with the API employee ID key', async () => {
