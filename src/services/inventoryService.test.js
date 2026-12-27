@@ -4,7 +4,9 @@ import inventoryService from './inventoryService';
 jest.mock('../api/api', () => ({
   __esModule: true,
   default: {
-    get: jest.fn()
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn()
   }
 }));
 
@@ -35,6 +37,31 @@ describe('inventoryService authenticated list methods', () => {
 
     await expect(getInventory()).rejects.toMatchObject({
       message: 'Service unavailable'
+    });
+  });
+
+  test('sends the selected restaurant category_id on create and update', async () => {
+    const createPayload = {
+      ingredient_name: 'QA Tomato',
+      category_id: 12,
+      category: 12
+    };
+    const updatePayload = {
+      id: 51,
+      ingredient_name: 'QA Tomato',
+      category_id: 12,
+      category: 12
+    };
+    api.post.mockResolvedValue({ data: { success: true } });
+    api.put.mockResolvedValue({ data: { success: true } });
+
+    await inventoryService.createRestaurantInventory(createPayload);
+    await inventoryService.updateRestaurantInventory(updatePayload);
+
+    expect(api.post).toHaveBeenCalledWith('/restaurant/inventory/create', createPayload);
+    expect(api.put).toHaveBeenCalledWith('/restaurant/inventory/update', {
+      ...updatePayload,
+      inventory_id: 51
     });
   });
 });

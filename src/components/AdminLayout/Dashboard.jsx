@@ -29,6 +29,7 @@ import {
     getReservationDisplayTime
 } from '../../utils/reservationDisplayUtils';
 import { useRestaurant } from '../../hooks/queries/usePos';
+import { filterDashboardStockAlerts } from '../../utils/menuItemStock';
 
 const Shimmer = ({ className = "h-4 w-full rounded" }) => (
     <div className={`shimmer-loader ${className}`} />
@@ -173,6 +174,10 @@ const DashboardSection = () => {
     const dashboardData = dashboardPayload?.dashboardData || null;
     const reservations = dashboardPayload?.reservations || [];
     const orders = dashboardPayload?.orders || [];
+    const stockAlertList = useMemo(
+        () => filterDashboardStockAlerts(dashboardData?.StockAlertList),
+        [dashboardData?.StockAlertList]
+    );
 
     const barData = useMemo(() => {
         if (!dashboardData?.RepeatCustomersChart?.Days) return [];
@@ -503,7 +508,7 @@ const DashboardSection = () => {
                 <div className="overflow-y-auto custom-scroll flex-1 pr-2">
                     <DataState
                         isLoading={isLoading}
-                        data={dashboardData?.StockAlertList}
+                        data={stockAlertList}
                         loadingFallback={
                             <div className="space-y-4 py-2">
                                 {[1, 2, 3, 4].map((n) => (
@@ -755,7 +760,7 @@ const DashboardSection = () => {
                     <div className="space-y-3">
                         <DataState
                             isLoading={isLoading}
-                            data={dashboardData?.StockAlertList}
+                            data={stockAlertList}
                             loadingFallback={
                                 <div className="space-y-3">
                                     {[...Array(3)].map((_, i) => (

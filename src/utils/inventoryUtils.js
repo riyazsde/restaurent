@@ -17,6 +17,32 @@ export const getInventoryCategoryName = (category) =>
     category?.Name ??
     '';
 
+export const getInventoryErrorMessage = (error) => {
+    const data = error?.response?.data ?? error?.data ?? error;
+    const rawErrors = data?.field_errors ?? data?.validationErrors ?? data?.errors;
+    let details = '';
+
+    if (Array.isArray(rawErrors)) {
+        details = rawErrors.map((entry) => {
+            if (typeof entry === 'string') return entry;
+            const field = entry?.path || entry?.param || entry?.field;
+            const message = entry?.msg || entry?.message || entry?.error;
+            return message ? (field ? `${field}: ${message}` : String(message)) : '';
+        }).filter(Boolean).join(', ');
+    } else if (rawErrors && typeof rawErrors === 'object') {
+        details = Object.entries(rawErrors).map(([field, value]) => {
+            const message = Array.isArray(value) ? value.join(', ') : String(value);
+            return message ? `${field}: ${message}` : '';
+        }).filter(Boolean).join(', ');
+    } else if (typeof rawErrors === 'string') {
+        details = rawErrors;
+    }
+
+    const message = data?.message || error?.message || '';
+    if (message && details && message !== details) return `${message}: ${details}`;
+    return details || message;
+};
+
 /**
  * Calculates stock status based on current stock, min/max thresholds, and expiry date
  */

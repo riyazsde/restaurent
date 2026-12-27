@@ -15,6 +15,7 @@ import { useCategories } from '../../hooks/queries/useCategories';
 import { useTaxSetup } from '../../hooks/queries/useTaxSetup';
 import { POS_KEYS } from '../../utils/queryKeys';
 import { IMAGE_BASE_URL } from '../../services/fileUploadService';
+import { buildMenuItemStockPayload } from '../../utils/menuItemStock';
 
 const CreateMenuItem = () => {
     const { t } = useTranslation('settings');
@@ -109,7 +110,7 @@ const CreateMenuItem = () => {
             const catId = parseInt(formData.itemsTypesId, 10);
             const finalPrice = parseFloat(formData.price || formData.itemPrice) || 0;
             const netPrice = parseFloat(formData.itemPrice || formData.price) || 0;
-            const stockQty = parseInt(formData.currentStock || formData.itemStockQuantity, 10) || 0;
+            const stockFields = buildMenuItemStockPayload(formData);
 
             const payload = {
                 Items_types_id: catId,
@@ -122,10 +123,7 @@ const CreateMenuItem = () => {
                 Net_Price: netPrice,
                 Price: finalPrice,
                 'item-quantity': parseInt(formData.itemQuantity, 10) || 1,
-                'item-stock-quantity': stockQty,
-                trackStock: Boolean(formData.trackStock),
-                lowStockAlert: parseInt(formData.lowStockAlert, 10) || 0,
-                currentStock: stockQty,
+                ...stockFields,
                 Allergens: Array.isArray(formData.allergens) ? formData.allergens : [],
                 DietaryTags: Array.isArray(formData.dietaryTags) ? formData.dietaryTags : [],
                 Variants: selectedVariants,

@@ -20,6 +20,7 @@ import inventoryCategoryService from '../../../services/inventoryCategoryService
 import { 
     calculateDaysToExpiry, 
     computeInventoryStatistics,
+    getInventoryErrorMessage,
     getInventoryItemMetrics,
     getInventoryCategoryId,
     getInventoryCategoryName
@@ -156,7 +157,7 @@ const InventoryManagementTab = () => {
             closeForm();
         },
         onError: (error) => {
-            const errorMessage = error?.message || error?.data?.message || '';
+            const errorMessage = getInventoryErrorMessage(error);
             toast.error(
                 /invalid category_id|category not found/i.test(errorMessage)
                     ? t('inventory.invalidCategoryResponse', 'The selected category was not found. Choose an available category and try again.')
@@ -176,7 +177,7 @@ const InventoryManagementTab = () => {
             setIsDetailsOpen(false);
         },
         onError: (error) => {
-            const errorMessage = error?.message || error?.data?.message || '';
+            const errorMessage = getInventoryErrorMessage(error);
             toast.error(
                 /invalid category_id|category not found/i.test(errorMessage)
                     ? t('inventory.invalidCategoryResponse', 'The selected category was not found. Choose an available category and try again.')

@@ -16,6 +16,7 @@ import GradientOutlineButton from '../common/GradientOutlineButton';
 import useSearchStore from '../../store/searchStore';
 import { getRemovedVariantMappingIds, normalizeVariantAssignments } from '../../utils/variantAssignments';
 import { readMenuQrData } from '../../utils/menuQr';
+import { buildMenuItemStockPayload, getMenuItemLowStockThreshold } from '../../utils/menuItemStock';
 
 const MenuItemsTab = () => {
     const navigate = useNavigate();
@@ -393,7 +394,7 @@ const MenuItemsTab = () => {
                 itemQuantity: (editItem['item-quantity'] ?? 1).toString(),
                 itemStockQuantity: stock,
                 currentStock: stock,
-                lowStockAlert: (editItem.lowStockAlert ?? 0).toString(),
+                lowStockAlert: String(getMenuItemLowStockThreshold(editItem) ?? 0),
                 trackStock: editItem.trackStock !== false,
                 details: editItem.Details || editItem.Description || editItem.Item_description || '',
                 itemsTypesId: validCatId,
@@ -562,7 +563,7 @@ const MenuItemsTab = () => {
 
             const finalPrice = parseFloat(formData.price || formData.itemPrice) || 0;
             const netPrice = parseFloat(formData.itemPrice || formData.price) || 0;
-            const stockQty = parseInt(formData.currentStock || formData.itemStockQuantity, 10) || 0;
+            const stockFields = buildMenuItemStockPayload(formData);
 
             const itemData = {
                 Items_types_id: catId,
@@ -578,10 +579,7 @@ const MenuItemsTab = () => {
                 Net_Price: netPrice,
                 'item-price': finalPrice,
                 'item-quantity': parseInt(formData.itemQuantity, 10) || 1,
-                'item-stock-quantity': stockQty,
-                currentStock: stockQty,
-                lowStockAlert: parseInt(formData.lowStockAlert, 10) || 0,
-                trackStock: Boolean(formData.trackStock),
+                ...stockFields,
                 Item_description: formData.details || '',
                 Description: formData.details || '',
                 Details: formData.details || '',

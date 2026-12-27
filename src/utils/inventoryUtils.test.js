@@ -2,10 +2,18 @@ import {
     computeInventoryStatistics,
     getInventoryCategoryId,
     getInventoryCategoryName,
+    getInventoryErrorMessage,
     getInventoryItemMetrics
 } from './inventoryUtils';
 
 describe('inventory metrics', () => {
+    test('preserves specific validation detail from inventory API errors', () => {
+        expect(getInventoryErrorMessage({
+            message: 'Validation failed',
+            errors: [{ path: 'category_id', msg: 'Category is not valid for this restaurant' }]
+        })).toBe('Validation failed: category_id: Category is not valid for this restaurant');
+    });
+
     test('reads inventory category identifiers and names from API records', () => {
         const category = { Inventory_category_id: 12, Category_name: 'Produce' };
 

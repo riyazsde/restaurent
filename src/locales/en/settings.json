@@ -147,6 +147,7 @@
       "price": "Price",
       "quantity": "Quantity",
       "stockQuantity": "Stock Quantity",
+      "lowStockThreshold": "Low stock threshold",
       "description": "Description",
       "details": "Details",
       "emoji": "Emoji",

@@ -484,7 +484,7 @@ const MenuItemForm = ({
                                 </div>
 
                                 <div className="space-y-2">
-                                    <span className="text-black font-semibold block text-sm">Low Stock Alert</span>
+                                    <span className="text-black font-semibold block text-sm">{t('menuItems.form.lowStockThreshold', 'Low stock threshold')}</span>
                                     <input 
                                         type="number"
                                         value={formData.lowStockAlert || ''}
