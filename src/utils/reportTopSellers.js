@@ -15,13 +15,15 @@ export const summarizeReportTopSellers = (rawSellers = []) => {
                 item?.total_quantity_sold,
                 item?.totalQuantitySold,
                 item?.quantity_sold,
-                item?.quantitySold
+                item?.quantitySold,
+                item?.qty
             );
             const revenue = readNumber(
                 item?.item_price,
                 item?.total_revenue,
                 item?.totalRevenue,
-                item?.revenue
+                item?.revenue,
+                item?.amount
             );
 
             return { ...item, item_name: name, quantity, revenue };

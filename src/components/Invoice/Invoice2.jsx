@@ -19,7 +19,11 @@ import { extractOrder } from '../FloorPlan/floorPlanPayment';
 import InvoiceViewModal from './InvoiceViewModal';
 import { getInvoiceCustomerName, getInvoiceOrderId } from './invoiceCustomer';
 import { formatInvoiceDate } from './invoiceDate';
-import { getLocalizedDiningOption } from './invoiceDisplayUtils';
+import {
+    getInvoicePaymentReference,
+    getInvoiceTotal,
+    getLocalizedDiningOption
+} from './invoiceDisplayUtils';
 
 const INVOICES_PER_PAGE = 10;
 
@@ -69,7 +73,8 @@ const ReservationsHeader = () => {
         const rawTax = item.Tax ?? item.tax ?? item.Order_id?.Tax ?? 0;
         const rawSubtotal = item.SubTotal ?? item.subtotal ?? item.Order_id?.SubTotal ?? 0;
         const rawServiceCharge = item.Service_Charge ?? item.serviceCharge ?? item.ServiceCharge ?? 0;
-        const rawTotal = item.Total ?? item.total_price ?? item.total ?? item.Order_id?.Total ?? 0;
+        const rawTotal = getInvoiceTotal(item);
+        const paymentReference = getInvoicePaymentReference(item);
         const delivery = getLocalizedDiningOption(
             item.Delivery_Type || item.deliveryType || item.Dining_Option || item.Order_id?.Dining_Option || t('na'),
             t
@@ -85,6 +90,7 @@ const ReservationsHeader = () => {
             subtotal: formatCurrency(rawSubtotal, itemCurrency),
             serviceCharge: formatCurrency(rawServiceCharge, itemCurrency),
             total: formatCurrency(rawTotal, itemCurrency),
+            paymentReference,
             deliveryType: delivery,
             customerType: custType,
             table: tableVal,
@@ -128,7 +134,8 @@ const ReservationsHeader = () => {
             raw?.order_items
         ].some(items => Array.isArray(items) && items.length > 0);
         const hasCustomer = Boolean(getInvoiceCustomerName(raw));
-        if (!hasItems || !hasCustomer) {
+        const hasPaymentReference = Boolean(getInvoicePaymentReference(raw));
+        if (!hasItems || !hasCustomer || !hasPaymentReference) {
             let invoiceSnapshot = raw;
             if (invId && /^\d+$/.test(String(invId))) {
                 try {
@@ -240,6 +247,7 @@ const ReservationsHeader = () => {
         return formattedData.filter(item => {
             return String(item.invoiceId).toLowerCase().includes(q) ||
                    String(item.tokens).toLowerCase().includes(q) ||
+                   String(item.paymentReference || '').toLowerCase().includes(q) ||
                    String(item.deliveryType).toLowerCase().includes(q) ||
                    String(item.customerType).toLowerCase().includes(q) ||
                    String(item.table).toLowerCase().includes(q);
@@ -424,7 +432,10 @@ const ReservationsHeader = () => {
                                         key={i}
                                         className="border-b border-gray-200 hover:bg-gray-50/50 transition-colors bg-white"
                                     >
-                                        <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.invoiceId}</td>
+                                        <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">
+                                            {row.invoiceId}
+                                            {row.paymentReference && <span className="block text-[10px] font-normal text-gray-500">{t('table.paymentReference', 'Payment reference')}: {row.paymentReference}</span>}
+                                        </td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">{row.tokens}</td>
                                         <td className="px-4 py-4 text-xs font-bold text-gray-800 border-r border-gray-200">
                                             {row.date}
@@ -498,6 +509,7 @@ const ReservationsHeader = () => {
                                     <div className="grid grid-cols-2 gap-2">
                                         <div>
                                             <span className="font-medium">{t('table.invoiceId')}:</span> {row.invoiceId}
+                                            {row.paymentReference && <span className="block text-xs text-gray-500">{t('table.paymentReference', 'Payment reference')}: {row.paymentReference}</span>}
                                         </div>
                                     <div>
                                         <span className="font-medium">{t('table.tokens')}:</span> {row.tokens}

@@ -98,7 +98,7 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Succès')).toBeInTheDocument();
     });
 
-    it('reconciles an invoice from saved variant components instead of stale line totals', () => {
+    it('uses the saved invoice total instead of recalculating it from item details', () => {
         render(
             <InvoiceViewModal
                 isOpen
@@ -134,8 +134,8 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
         expect(screen.getByText('Variant: Regular Glass')).toBeInTheDocument();
         expect(screen.getByText('Unit price: 7,500 XOF')).toBeInTheDocument();
         expect(screen.getByText('Line total: 7,500 XOF')).toBeInTheDocument();
-        expect(screen.getByText('7,500 XOF')).toBeInTheDocument();
-        expect(screen.getByText('7,875 XOF')).toBeInTheDocument();
+        expect(screen.getByText('4,125 XOF')).toBeInTheDocument();
+        expect(screen.queryByText('7,875 XOF')).not.toBeInTheDocument();
     });
 
     it('shows the saved tax basis and rate without recalculating it from current settings', () => {
@@ -227,6 +227,36 @@ describe('InvoiceViewModal unpaid walk-in preview', () => {
 
         expect(screen.getByText('QA RETEST1116')).toBeInTheDocument();
         expect(screen.queryByText('N/D')).not.toBeInTheDocument();
+    });
+
+    it('shows the API customer name and payment reference with the saved total_price', () => {
+        render(
+            <InvoiceViewModal
+                isOpen
+                onClose={jest.fn()}
+                onPrint={jest.fn()}
+                invoice={{
+                    invoiceId: 105,
+                    rawItem: {
+                        invoice_id: 105,
+                        customer_name: 'QA Customer',
+                        payment_reference: 'QA-CASH-105',
+                        SubTotal: 2500,
+                        Tax: 250,
+                        Discount: 250,
+                        total_price: 2500,
+                        payment_status: 'Paid'
+                    }
+                }}
+                currency="XOF"
+                restaurantData={{}}
+            />
+        );
+
+        expect(screen.getByText('QA Customer')).toBeInTheDocument();
+        expect(screen.getByText('QA-CASH-105')).toBeInTheDocument();
+        expect(screen.getAllByText('2,500 XOF')).toHaveLength(2);
+        expect(screen.queryByText('2,750 XOF')).not.toBeInTheDocument();
     });
 
     it('labels invoice timestamps as device-local time and includes the timezone', () => {

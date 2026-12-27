@@ -31,6 +31,33 @@ describe('reportsService period routes', () => {
         expect(api.get).toHaveBeenCalledTimes(2);
     });
 
+    it('normalizes the settled-report response fields used by the report view', async () => {
+        api.get.mockResolvedValue({
+            data: {
+                success: true,
+                data: {
+                    totalOrders: 1,
+                    netSales: 2500,
+                    tax: 250,
+                    paymentAmounts: { cash: 2500 },
+                    topSellers: [{ name: 'Cake', qty: 1, amount: 2500 }],
+                    currency: 'XOF'
+                }
+            }
+        });
+
+        const report = await reportsService.getReportByPeriod('Today');
+
+        expect(report).toMatchObject({
+            totalOrders: 1,
+            netSales: 2500,
+            tax: 250,
+            payment: { cash: 2500 },
+            TopSellers: [{ name: 'Cake', qty: 1, amount: 2500 }],
+            currency: 'XOF'
+        });
+    });
+
     it('uses the documented report filters and date range as query parameters', async () => {
         api.get.mockResolvedValue({ data: { data: { totalOrders: 6 } } });
 

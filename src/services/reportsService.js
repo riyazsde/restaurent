@@ -3,7 +3,7 @@ import { API_ENDPOINTS } from '../utils/constants';
 
 class ReportsService {
   /**
-   * Get a period report with optional URL filters and normalize top-seller casing.
+   * Get a period report with optional URL filters and normalize report field names.
    */
   async getReportByPeriod(period, customFilter = null, startDate = null, endDate = null) {
     const endpoints = {
@@ -35,9 +35,11 @@ class ReportsService {
         : Array.isArray(periodData.topSellers)
           ? periodData.topSellers
           : [];
+      const payment = periodData.payment ?? periodData.paymentAmounts;
 
       return {
         ...periodData,
+        ...(payment !== undefined ? { payment } : {}),
         TopSellers: topSellers
       };
     } catch (error) {

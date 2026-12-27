@@ -5,8 +5,7 @@ import { formatCurrency, getCurrencyFractionDigits } from '../../utils/currencyU
 import { useMenuItems } from '../../hooks/queries/useMenuItems';
 import {
     getOrderItemSnapshotUnitPrice,
-    resolveOrderSubtotal,
-    resolveOrderTotal
+    resolveOrderSubtotal
 } from '../Orders/orderTotals';
 import {
     getInvoiceCustomerName,
@@ -14,6 +13,8 @@ import {
 } from './invoiceCustomer';
 import { formatInvoiceDate } from './invoiceDate';
 import {
+    getInvoicePaymentReference,
+    getInvoiceTotal,
     getLocalizedDiningOption,
     getLocalizedPaymentStatus
 } from './invoiceDisplayUtils';
@@ -76,6 +77,7 @@ const InvoiceViewModal = ({
     const localizedPaymentStatus = getLocalizedPaymentStatus(paymentStatus, t);
     const isPaid = ['paid', 'success', 'successful', 'completed'].includes(String(paymentStatus).trim().toLowerCase());
     const paymentMethod = raw.payment_method || raw.order?.payment_method || t('na', 'N/A');
+    const paymentReference = getInvoicePaymentReference(raw) || getInvoicePaymentReference(invoice);
 
     // Extract items list
     const itemsList = [
@@ -99,7 +101,7 @@ const InvoiceViewModal = ({
         invoice.tax_breakdown
     ].find(Array.isArray);
     const rawServiceCharge = raw.Service_Charge ?? raw.serviceCharge ?? raw.service_charge ?? 0;
-    const rawTotal = raw.Total ?? raw.total_price ?? raw.total ?? raw.order?.Total ?? raw.Grand_Total ?? 0;
+    const rawTotal = getInvoiceTotal(raw);
     const billingOrder = {
         ...raw.order,
         ...raw,
@@ -110,7 +112,7 @@ const InvoiceViewModal = ({
         Total: rawTotal
     };
     const displayedSubtotal = resolveOrderSubtotal(billingOrder);
-    const displayedTotal = resolveOrderTotal(billingOrder);
+    const displayedTotal = rawTotal;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print:p-0 print:bg-white print:static print:z-auto">
@@ -378,6 +380,12 @@ const InvoiceViewModal = ({
                             </span>
                         </div>
                     </div>
+                    {paymentReference && (
+                        <div className="text-xs bg-gray-50 px-3 py-2 rounded-lg border border-gray-100">
+                            <span className="text-gray-500 mr-1">{t('table.paymentReference', 'Payment reference')}:</span>
+                            <span className="font-semibold text-gray-800">{paymentReference}</span>
+                        </div>
+                    )}
 
                     {/* Footer Thank You */}
                     <div className="text-center text-gray-400 text-[11px] pt-2">

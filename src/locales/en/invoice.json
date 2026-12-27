@@ -29,6 +29,7 @@
     "paymentId": "Payment ID",
     "orderId": "Order ID",
     "paymentMethod": "Payment Method",
+    "paymentReference": "Payment Reference",
     "paymentStatus": "Payment Status",
     "success": "Success",
     "paid": "Paid",

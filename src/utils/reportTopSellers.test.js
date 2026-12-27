@@ -32,4 +32,20 @@ describe('summarizeReportTopSellers', () => {
         expect(summary.totalQuantity).toBe(3);
         expect(summary.totalRevenue).toBeNull();
     });
+
+    it('normalizes the name, quantity, and amount fields returned by financial reports', () => {
+        const summary = summarizeReportTopSellers([
+            { name: 'Cake', qty: 1, amount: 2500 }
+        ]);
+
+        expect(summary.sellers).toEqual([
+            expect.objectContaining({
+                item_name: 'Cake',
+                quantity: 1,
+                revenue: 2500,
+                quantityShare: 100
+            })
+        ]);
+        expect(summary.totalRevenue).toBe(2500);
+    });
 });

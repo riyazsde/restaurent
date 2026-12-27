@@ -29,6 +29,7 @@
     "paymentId": "ID de paiement",
     "orderId": "ID de commande",
     "paymentMethod": "Méthode de paiement",
+    "paymentReference": "Référence de paiement",
     "paymentStatus": "Statut de paiement",
     "success": "Succès",
     "paid": "Payée",
