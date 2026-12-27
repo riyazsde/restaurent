@@ -1,15 +1,15 @@
-export const buildCustomerPayload = (customerData = {}, { requireDOB = false } = {}) => {
-  const dob = typeof customerData.DOB === 'string'
-    ? customerData.DOB.trim()
-    : customerData.DOB;
+export const getCustomerDateOfBirth = (customer) => {
+  const dob = customer?.dob_date ?? customer?.DOB;
+  return typeof dob === 'string' ? dob.slice(0, 10) : '';
+};
 
-  if (requireDOB && !dob) {
-    throw new Error('Date of Birth is required');
-  }
+export const buildCustomerPayload = (customerData = {}, { omitEmptyDOB = false } = {}) => {
+  const { DOB: rawDob, ...payload } = customerData;
+  const dob = typeof rawDob === 'string' ? rawDob.trim() : rawDob;
 
   return {
-    ...customerData,
-    DOB: dob || null,
+    ...payload,
+    ...(dob ? { DOB: dob } : omitEmptyDOB ? {} : { DOB: null }),
     ...(customerData.phone
       ? { phone: String(customerData.phone).trim().replace(/[\s\-()]/g, '') }
       : {})

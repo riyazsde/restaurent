@@ -50,7 +50,7 @@ import {
     buildGeneratedPosInvoicePreview,
     getDefaultDiningOption
 } from './utils/posBilling';
-import { getLatestDateOfBirth, isAtLeastAge } from '../../utils/customerPayload';
+import { getCustomerDateOfBirth, getLatestDateOfBirth, isAtLeastAge } from '../../utils/customerPayload';
 import { getPosTableId } from './utils/tablePickerUtils';
 
 /* ------------------------------------------------------------------ */
@@ -802,7 +802,7 @@ const RightPanelAll = ({
         setNewCustomerForm({
             phone: customer.phone || '',
             Name: customer.Name || '',
-            DOB: customer.DOB ? customer.DOB.split('T')[0] : '',
+            DOB: getCustomerDateOfBirth(customer),
             Table_id: currentTableId ? String(currentTableId) : '',
             Notes: customer.Notes || ''
         });
@@ -820,12 +820,7 @@ const RightPanelAll = ({
             return;
         }
 
-        if (!editingCustomer && !newCustomerForm.DOB?.trim()) {
-            toast.error(t('customer:validation.dobRequired'));
-            return;
-        }
-
-        if (!editingCustomer && !isAtLeastAge(newCustomerForm.DOB, 18)) {
+        if (!editingCustomer && newCustomerForm.DOB?.trim() && !isAtLeastAge(newCustomerForm.DOB, 18)) {
             toast.error(t('customer:validation.minimumAge', 'Customer must be at least 18 years old'));
             return;
         }
@@ -850,7 +845,7 @@ const RightPanelAll = ({
                 Notes: newCustomerForm.Notes?.trim() || '',
                 Customer_type_id: editingCustomer?.Customer_type_id || 1,
                 Status: true
-            }, { requireDOB: !editingCustomer });
+            }, { omitEmptyDOB: !isUpdating });
 
             let response;
             if (isUpdating && customerId) {
@@ -1913,7 +1908,7 @@ const RightPanelAll = ({
                                                     Customer_id: currentCust.Customer_id || currentCust.id,
                                                     phone: currentCust.phone,
                                                     Name: currentCust.Name,
-                                                    DOB: currentCust.DOB ? currentCust.DOB.split('T')[0] : undefined,
+                                                    DOB: getCustomerDateOfBirth(currentCust) || undefined,
                                                     Table_id: parseInt(newTableId, 10),
                                                     Notes: currentCust.Notes || '',
                                                     Customer_type_id: currentCust.Customer_type_id || 1,
@@ -2637,11 +2632,10 @@ const RightPanelAll = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                                        {t(editingCustomer ? 'customer:form.dobOptional' : 'customer:form.dobRequired')}
+                                        {t('customer:form.dobOptional')}
                                     </label>
                                     <input
                                         type="date"
-                                        required={!editingCustomer}
                                         value={newCustomerForm.DOB}
                                         onChange={(e) => setNewCustomerForm(prev => ({ ...prev, DOB: e.target.value }))}
                                         max={!editingCustomer ? getLatestDateOfBirth(18) : undefined}

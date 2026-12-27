@@ -1,6 +1,7 @@
 /**
  * Utility functions for exporting and importing customers via CSV
  */
+import { getCustomerDateOfBirth } from './customerPayload';
 
 export const exportCustomersToCSV = (customers = [], filename = 'customers.csv') => {
   if (!Array.isArray(customers) || customers.length === 0) {
@@ -13,7 +14,7 @@ export const exportCustomersToCSV = (customers = [], filename = 'customers.csv')
     const typeStr =
       c.CustomerType?.type ||
       (c.Customer_type_id === 1 ? 'Premium VIP' : c.Customer_type_id === 2 ? 'VIP' : 'Standard');
-    const dobStr = c.DOB ? c.DOB.split('T')[0] : '';
+    const dobStr = getCustomerDateOfBirth(c);
     const createdStr = c.CreateAt ? new Date(c.CreateAt).toLocaleDateString('en-GB') : '';
 
     return [

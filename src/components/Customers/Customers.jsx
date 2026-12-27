@@ -14,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../../utils/queryKeys';
 import customerService from '../../services/customerService';
 import { exportCustomersToCSV } from '../../utils/customerCsvUtils';
-import { buildCustomerPayload } from '../../utils/customerPayload';
+import { buildCustomerPayload, getCustomerDateOfBirth } from '../../utils/customerPayload';
 import { formatDateOnly, formatTimestampDate } from '../../utils/dateUtils';
 import ImportCustomerModal from './ImportCustomerModal';
 import SearchBar from '../common/SearchBar';
@@ -128,11 +128,6 @@ const Customers = () => {
             return;
         }
 
-        if (!newCustomerForm.DOB?.trim()) {
-            toast.error(t('validation.dobRequired'));
-            return;
-        }
-
         const cleanPhone = newCustomerForm.phone.trim().replace(/[\s\-()]/g, '');
         if (!/^\+?[0-9]+$/.test(cleanPhone) || cleanPhone.length < 10 || cleanPhone.length > 15) {
             toast.error(t('validation.invalidPhone', 'Phone must be between 10 and 15 characters'));
@@ -145,7 +140,7 @@ const Customers = () => {
                 ...newCustomerForm,
                 phone: cleanPhone,
                 Customer_type_id: Number(newCustomerForm.Customer_type_id) || 1
-            }, { requireDOB: true });
+            }, { omitEmptyDOB: true });
             const response = await createMutation.mutateAsync(payload);
             toast.success(response.message || t('validation.createSuccess'));
             setShowNew(false);
@@ -211,7 +206,7 @@ const Customers = () => {
             id: customer.Customer_id,
             phone: customer.phone || '',
             Name: customer.Name || '',
-            DOB: customer.DOB ? customer.DOB.split('T')[0] : '',
+            DOB: getCustomerDateOfBirth(customer),
             Customer_type_id: customer.Customer_type_id || 1,
             Table_id: customer.Table_id || 5,
             Address: customer.Address || '',
@@ -359,7 +354,7 @@ const Customers = () => {
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="font-semibold">{t('card.birthDate')}</span>
-                        <span>{formatDateOnly(customer.DOB, i18n?.resolvedLanguage || i18n?.language || 'en-GB')}</span>
+                        <span>{formatDateOnly(getCustomerDateOfBirth(customer), i18n?.resolvedLanguage || i18n?.language || 'en-GB')}</span>
                     </div>
                     {customer.Address && (
                         <div className="flex items-center gap-2">
@@ -432,10 +427,9 @@ const Customers = () => {
                                         </div>
                                         <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                                             <div className="w-full sm:w-1/2">
-                                                <label className="block text-xs sm:text-sm mb-1">{t('form.dobRequired')}</label>
+                                                <label className="block text-xs sm:text-sm mb-1">{t('form.dobOptional')}</label>
                                                 <input
                                                     type="date"
-                                                    required
                                                     name="DOB"
                                                     value={newCustomerForm.DOB}
                                                     onChange={handleNewCustomerInputChange}

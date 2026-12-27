@@ -32,7 +32,7 @@ class CustomerService {
 
   // Create new customer
   async createCustomer(customerData) {
-    const payload = buildCustomerPayload(customerData, { requireDOB: true });
+    const payload = buildCustomerPayload(customerData, { omitEmptyDOB: true });
     try {
       const response = await api.post(API_ENDPOINTS.CUSTOMERS_CREATE, payload);
       return response.data;

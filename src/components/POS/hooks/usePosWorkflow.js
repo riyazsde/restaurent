@@ -18,6 +18,7 @@ import { useGetItemOptionsMutation } from '../../../hooks/queries/useMenuItems';
 import { useTables } from '../../../hooks/queries/useTables';
 import addonsService from '../../../services/addonsService';
 import { resolveCurrencySymbol } from '../../../utils/currencyUtils';
+import { getCustomerDateOfBirth } from '../../../utils/customerPayload';
 
 // Helpers
 import {
@@ -619,7 +620,7 @@ export const usePosWorkflow = () => {
                     Customer_id: selectedCustomer.Customer_id || selectedCustomer.id,
                     phone: selectedCustomer.phone,
                     Name: selectedCustomer.Name,
-                    DOB: selectedCustomer.DOB ? selectedCustomer.DOB.split('T')[0] : undefined,
+                    DOB: getCustomerDateOfBirth(selectedCustomer) || undefined,
                     Table_id: parseInt(targetTableId, 10),
                     Notes: selectedCustomer.Notes || '',
                     Customer_type_id: selectedCustomer.Customer_type_id || 1,

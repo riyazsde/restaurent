@@ -1,5 +1,6 @@
 import {
   buildCustomerPayload,
+  getCustomerDateOfBirth,
   getLatestDateOfBirth,
   isAtLeastAge
 } from './customerPayload';
@@ -17,12 +18,35 @@ describe('buildCustomerPayload', () => {
     });
   });
 
-  it('requires DOB when building a customer creation payload', () => {
-    expect(() => buildCustomerPayload({
+  it('omits a blank DOB when building a customer creation payload', () => {
+    expect(buildCustomerPayload({
       Name: 'Alex Morgan',
       phone: '+15551234567',
       DOB: ''
-    }, { requireDOB: true })).toThrow('Date of Birth is required');
+    }, { omitEmptyDOB: true })).toEqual({
+      Name: 'Alex Morgan',
+      phone: '+15551234567'
+    });
+  });
+
+  it('keeps sending null when an update clears an existing DOB', () => {
+    expect(buildCustomerPayload({
+      Name: 'Alex Morgan',
+      DOB: ''
+    })).toEqual({
+      Name: 'Alex Morgan',
+      DOB: null
+    });
+  });
+
+  it('reads the API date-only DOB without shifting its calendar date', () => {
+    expect(getCustomerDateOfBirth({
+      dob_date: '2000-02-29',
+      DOB: '2000-02-28T18:30:00.000Z'
+    })).toBe('2000-02-29');
+    expect(getCustomerDateOfBirth({
+      DOB: '2000-02-29T00:00:00+05:30'
+    })).toBe('2000-02-29');
   });
 
   it('accepts a DOB on the 18th birthday and rejects a younger customer', () => {
