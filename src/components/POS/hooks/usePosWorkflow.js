@@ -34,7 +34,11 @@ import {
     getPosTaxSetup,
     getPosTaxMappingIssues
 } from '../utils/posHelpers';
-import { getPosTableId, getPosTablesForOrder } from '../utils/tablePickerUtils';
+import {
+    getPosTableId,
+    getPosTablesForOrder,
+    includeUnmappedStoreTables
+} from '../utils/tablePickerUtils';
 import {
     clearPosDraft,
     clearPosOrderRequest,
@@ -212,12 +216,8 @@ export const usePosWorkflow = () => {
             };
         };
 
-        const sourceMappings = mappings.length > 0
-            ? mappings.map(normalizeMapping)
-            : storeTables.map((table) => ({
-                table_id: table,
-                floor_id: table.Floor ?? table.floor ?? table.Floor_id ?? table.floor_id
-            }));
+        const normalizedMappings = mappings.map(normalizeMapping);
+        const sourceMappings = includeUnmappedStoreTables(normalizedMappings, storeTables);
 
         return getPosTablesForOrder(sourceMappings);
     }, [rawTables, rawStoreTables]);

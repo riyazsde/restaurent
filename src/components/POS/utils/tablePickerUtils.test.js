@@ -2,7 +2,8 @@ import {
     filterPosTableGroups,
     getPosTableGroups,
     getPosTableFloorId,
-    getPosTablesForOrder
+    getPosTablesForOrder,
+    includeUnmappedStoreTables
 } from './tablePickerUtils';
 
 const translate = (key, values = {}) => {
@@ -48,6 +49,32 @@ describe('POS table picker options', () => {
         expect(groups).toHaveLength(1);
         expect(groups[0].floorName).toBe('Floor 01');
         expect(groups[0].options[0].label).toBe('Table 7');
+    });
+
+    it('includes authenticated tables missing from mappings under their assigned floor', () => {
+        const mappedTable = {
+            table_id: { Table_id: 7, 'Table-name': 'Table 01', Status: true },
+            floor_id: { Floor_id: 1 }
+        };
+        const storeFloorTwoTable = {
+            Table_id: 8,
+            'Table-name': 'Table 02',
+            Capacity: 4,
+            Status: true,
+            Floor_id: 2
+        };
+        const combined = includeUnmappedStoreTables([mappedTable], [
+            { Table_id: 7, 'Table-name': 'Table 01', Status: true, Floor_id: 1 },
+            storeFloorTwoTable
+        ]);
+        const groups = getPosTableGroups(combined, [
+            { Floor_id: 1, Floor_Name: 'Floor 01' },
+            { Floor_id: 2, Floor_Name: 'Floor 02' }
+        ], translate);
+
+        expect(combined).toHaveLength(2);
+        expect(groups.map((group) => group.floorName)).toEqual(['Floor 01', 'Floor 02']);
+        expect(groups[1].options[0].label).toBe('Table 02 · 4 seats');
     });
 
     it('groups tables by floor and uses table names and capacity without exposing IDs as names', () => {

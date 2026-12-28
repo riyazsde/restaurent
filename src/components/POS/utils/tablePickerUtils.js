@@ -13,6 +13,23 @@ export const getPosTableId = (table) => {
     );
 };
 
+export const includeUnmappedStoreTables = (mappings = [], storeTables = []) => {
+    if (!Array.isArray(mappings) || !Array.isArray(storeTables)) return mappings;
+
+    const mappedIds = new Set(
+        mappings.map(getPosTableId).filter((id) => id !== undefined && id !== null).map(String)
+    );
+    const missingTables = storeTables.filter((table) => {
+        const id = getPosTableId(table);
+        return id !== undefined && id !== null && !mappedIds.has(String(id));
+    }).map((table) => ({
+        table_id: table,
+        floor_id: table.Floor ?? table.floor ?? table.Floor_id ?? table.floor_id
+    }));
+
+    return [...mappings, ...missingTables];
+};
+
 const getFloorName = (value) => {
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (!value || typeof value !== 'object') return '';
