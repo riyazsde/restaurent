@@ -816,113 +816,123 @@ export default function FloorPlan() {
 
     return (
         <div className="bg-white min-h-screen px-6 py-5 font-['Poppins'] overflow-x-auto hide-scrollbar scrollbar-hide">
-            {/* Top Header matching Figma node 196-58278 */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-8 gap-4">
-                <h1 className="text-[18px] font-bold text-black">
-                    {t("floorPlan.title", "Table")}{" "}
-                    <span className="text-[#555555] font-semibold">
-                        ({t("floorPlan.subtitle", "Floor Plan")})
-                    </span>
-                </h1>
-
-                {/* Filter Buttons & Edit Tables Button */}
-                <div className="flex flex-wrap items-center gap-2">
-                    <label className="sr-only" htmlFor="floor-plan-floor-select">
-                        {t("floorPlan.selectFloor", "Select floor")}
-                    </label>
-                    <select
-                        id="floor-plan-floor-select"
-                        value={activeFloorId == null ? "" : String(activeFloorId)}
-                        onChange={(event) => setActiveFloorId(event.target.value)}
-                        disabled={isFloorsLoading || floors.length === 0}
-                        className="min-w-[112px] rounded-md border border-[#6A1B9A] bg-white px-3 py-1.5 text-sm font-medium text-[#6A1B9A] outline-none focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        {floors.length === 0 && (
-                            <option value="">{t("floorPlan.noFloors", "No floors available")}</option>
-                        )}
-                        {floors.map((floor, index) => {
-                            const floorId = getFloorId(floor);
-                            return (
-                                <option key={floorId || index} value={floorId}>
-                                    {getFloorName(floor, index)}
-                                </option>
-                            );
-                        })}
-                    </select>
-
-                    {floors.some((floor) => getFloorId(floor) != null) && (
-                        <button
-                            type="button"
-                            onClick={() => setIsDeleteFloorModalOpen(true)}
-                            className="flex items-center gap-2 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200"
-                        >
-                            <FaTrashAlt aria-hidden="true" />
-                            <span>{t("floorPlan.deleteFloor", "Delete Floor")}</span>
-                        </button>
-                    )}
-
+            {/* Floor plan title and controls */}
+            <div className="mb-8 space-y-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <h1 className="whitespace-nowrap text-lg font-bold text-black">
+                        {t("floorPlan.title", "Table")}{" "}
+                        <span className="text-[#555555] font-semibold">
+                            ({t("floorPlan.subtitle", "Floor Plan")})
+                        </span>
+                    </h1>
                     <button
-                        onClick={() => setActiveStatus("All")}
-                        className={`px-5 py-1.5 rounded-md font-medium text-sm transition-all border ${
-                            activeStatus === "All"
-                                ? "bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] border-transparent text-white shadow-sm"
-                                : "bg-white border-[#6A1B9A] text-[#6A1B9A] hover:bg-purple-50/40"
-                        }`}
-                    >
-                        {t("floorPlan.all", "All")}
-                    </button>
-
-                    <button
-                        onClick={() => setActiveStatus("Reserved")}
-                        className={`px-6 py-1.5 rounded-md font-medium text-sm transition-all border border-[#9B8AFB] text-[#8B5CF6] ${
-                            activeStatus === "Reserved"
-                                ? "bg-[#EDE9FE] shadow-sm font-semibold"
-                                : "bg-white hover:bg-purple-50/40"
-                        }`}
-                    >
-                        {t("floorPlan.reserved", "Reserved")}
-                    </button>
-
-                    <button
-                        onClick={() => setActiveStatus("Ready")}
-                        className={`px-6 py-1.5 rounded-md font-medium text-sm transition-all border border-[#FDE68A] text-[#F59E0B] ${
-                            activeStatus === "Ready"
-                                ? "bg-[#FEF3C7] shadow-sm font-semibold"
-                                : "bg-white hover:bg-amber-50/40"
-                        }`}
-                    >
-                        {t("floorPlan.ready", "Ready")}
-                    </button>
-
-                    <button
-                        onClick={() => setActiveStatus("Served")}
-                        className={`px-6 py-1.5 rounded-md font-medium text-sm transition-all border border-[#4ADE80] text-[#22C55E] ${
-                            activeStatus === "Served"
-                                ? "bg-[#DCFCE7] shadow-sm font-semibold"
-                                : "bg-white hover:bg-emerald-50/40"
-                        }`}
-                    >
-                        {t("floorPlan.served", "Served")}
-                    </button>
-
-                    <button
-                        onClick={() => setActiveStatus("Waiting")}
-                        className={`px-6 py-1.5 rounded-md font-medium text-sm transition-all border border-[#DC2626] text-[#DC2626] ${
-                            activeStatus === "Waiting"
-                                ? "bg-[#FEE2E2] shadow-sm font-semibold"
-                                : "bg-white hover:bg-red-50/40"
-                        }`}
-                    >
-                        {t("floorPlan.waiting", "Waiting")}
-                    </button>
-
-                    <button
+                        type="button"
                         onClick={() => navigate("edit")}
-                        className="flex items-center gap-2 px-6 py-2 rounded-xl font-medium text-sm bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] text-white hover:opacity-95 transition-opacity shadow-sm whitespace-nowrap ml-2"
+                        className="flex items-center justify-center gap-2 rounded-xl bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-purple-300 sm:ml-auto"
                     >
-                        <FaEdit className="text-base" />
+                        <FaEdit aria-hidden="true" className="text-base" />
                         <span>{t("floorPlan.editTables", "Edit Tables")}</span>
                     </button>
+                </div>
+
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label className="sr-only" htmlFor="floor-plan-floor-select">
+                            {t("floorPlan.selectFloor", "Select floor")}
+                        </label>
+                        <select
+                            id="floor-plan-floor-select"
+                            value={activeFloorId == null ? "" : String(activeFloorId)}
+                            onChange={(event) => setActiveFloorId(event.target.value)}
+                            disabled={isFloorsLoading || floors.length === 0}
+                            className="min-w-[112px] rounded-md border border-[#6A1B9A] bg-white px-3 py-1.5 text-sm font-medium text-[#6A1B9A] outline-none focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {floors.length === 0 && (
+                                <option value="">{t("floorPlan.noFloors", "No floors available")}</option>
+                            )}
+                            {floors.map((floor, index) => {
+                                const floorId = getFloorId(floor);
+                                return (
+                                    <option key={floorId || index} value={floorId}>
+                                        {getFloorName(floor, index)}
+                                    </option>
+                                );
+                            })}
+                        </select>
+
+                        {floors.some((floor) => getFloorId(floor) != null) && (
+                            <button
+                                type="button"
+                                onClick={() => setIsDeleteFloorModalOpen(true)}
+                                className="flex items-center gap-2 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200"
+                            >
+                                <FaTrashAlt aria-hidden="true" />
+                                <span>{t("floorPlan.deleteFloor", "Delete Floor")}</span>
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setActiveStatus("All")}
+                            className={`rounded-lg border px-4 py-2 text-sm font-semibold transition-all ${
+                                activeStatus === "All"
+                                    ? "bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] border-transparent text-white shadow-sm"
+                                    : "border-[#6A1B9A] bg-white text-[#6A1B9A] hover:bg-purple-50/40"
+                            }`}
+                        >
+                            {t("floorPlan.all", "All")}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveStatus("Reserved")}
+                            className={`rounded-lg border border-[#9B8AFB] px-4 py-2 text-sm font-semibold text-[#8B5CF6] transition-all ${
+                                activeStatus === "Reserved"
+                                    ? "bg-[#EDE9FE] shadow-sm"
+                                    : "bg-white hover:bg-purple-50/40"
+                            }`}
+                        >
+                            {t("floorPlan.reserved", "Reserved")}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveStatus("Ready")}
+                            className={`rounded-lg border border-[#FDE68A] px-4 py-2 text-sm font-semibold text-[#F59E0B] transition-all ${
+                                activeStatus === "Ready"
+                                    ? "bg-[#FEF3C7] shadow-sm"
+                                    : "bg-white hover:bg-amber-50/40"
+                            }`}
+                        >
+                            {t("floorPlan.ready", "Ready")}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveStatus("Served")}
+                            className={`rounded-lg border border-[#4ADE80] px-4 py-2 text-sm font-semibold text-[#22C55E] transition-all ${
+                                activeStatus === "Served"
+                                    ? "bg-[#DCFCE7] shadow-sm"
+                                    : "bg-white hover:bg-emerald-50/40"
+                            }`}
+                        >
+                            {t("floorPlan.served", "Served")}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveStatus("Waiting")}
+                            className={`rounded-lg border border-[#DC2626] px-4 py-2 text-sm font-semibold text-[#DC2626] transition-all ${
+                                activeStatus === "Waiting"
+                                    ? "bg-[#FEE2E2] shadow-sm"
+                                    : "bg-white hover:bg-red-50/40"
+                            }`}
+                        >
+                            {t("floorPlan.waiting", "Waiting")}
+                        </button>
+                    </div>
                 </div>
             </div>
 
