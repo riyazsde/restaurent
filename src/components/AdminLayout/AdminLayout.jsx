@@ -984,11 +984,19 @@ const AdminLayout = () => {
                         await logoutMutation.mutateAsync();
                         logout();
                         toast.success(t('toast.saveSuccess'));
-                        navigate('/signin');
+                        navigate(userRole === 'Admin'
+                          ? '/admin/signin'
+                          : isRestaurantStaffAccount(user, userRole)
+                            ? '/staff/signin'
+                            : '/signin');
                       } catch (error) {
                         console.error('Logout error:', error);
                         logout();
-                        navigate('/signin');
+                        navigate(userRole === 'Admin'
+                          ? '/admin/signin'
+                          : isRestaurantStaffAccount(user, userRole)
+                            ? '/staff/signin'
+                            : '/signin');
                       } finally {
                         setLoading(false);
                       }

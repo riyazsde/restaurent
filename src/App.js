@@ -109,7 +109,9 @@ const App = () => {
         <Route path="/how-it-works" element={<PublicInfoPage />} />
         <Route path="/about-us" element={<PublicInfoPage />} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
-        <Route path="/signin" element={<PublicRoute><Signin /></PublicRoute>} />
+        <Route path="/signin" element={<PublicRoute><Signin role="Restaurant" /></PublicRoute>} />
+        <Route path="/staff/signin" element={<PublicRoute><Signin role="Employee" /></PublicRoute>} />
+        <Route path="/admin/signin" element={<PublicRoute><Signin role="Admin" /></PublicRoute>} />
         <Route path="/forget" element={<Forget />} />
         <Route path="/verifyotp" element={<VerifyOtp />} />
         <Route path="/payment/success" element={<StripePaymentReturn />} />

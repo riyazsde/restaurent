@@ -17,10 +17,10 @@ import {
     isRestaurantOwnerAccount
 } from '../utils/employeePermissions';
 
-const Signin = () => {
+const Signin = ({ role = 'Restaurant' }) => {
     const { t } = useTranslation('auth');
     const toast = useTranslatedToast();
-    const [selectedTab, setSelectedTab] = useState('Restaurant');
+    const loginRole = role;
     const [showPassword, setShowPassword] = useState(false);
     const [showOtpScreen, setShowOtpScreen] = useState(false);
     const [otp, setOtp] = useState('');
@@ -33,11 +33,6 @@ const Signin = () => {
     });
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
     
-    const tabs = [
-        { key: 'Restaurant', label: t('tabs.restaurantOwner', 'Restaurant owner') },
-        { key: 'Employee', label: t('tabs.staffManager', 'Staff / Manager') },
-        { key: 'Admin', label: t('tabs.admin') }
-    ];
     const navigate = useNavigate();
     const { login, setError, clearError } = useAuthStore();
     const { setLanguageFromLogin, initLanguage } = useLanguageStore();
@@ -66,22 +61,22 @@ const Signin = () => {
         mutationFn: (credentials) => authService.login(credentials, credentials.role),
         onSuccess: (response) => {
             if (response.success) {
-                if (selectedTab === 'Employee') {
+                if (loginRole === 'Employee') {
                     setEmployeeLoginData(response.data);
                     toast.success('OTP sent to your registered email');
                     setShowOtpScreen(true);
                     return;
                 }
 
-                if (selectedTab === 'Restaurant' && !isRestaurantOwnerAccount(response.data?.user)) {
-                    const message = t('login.ownerAccountRequired', 'Use the Staff / Manager option to sign in with a staff account.');
+                if (loginRole === 'Restaurant' && !isRestaurantOwnerAccount(response.data?.user)) {
+                    const message = t('login.ownerAccountRequired', 'Use the staff sign-in page to sign in with a staff account.');
                     toast.error(message);
                     setError(message);
                     return;
                 }
 
                 // Store user data and token
-                login(response.data.user, response.data.token, selectedTab);
+                login(response.data.user, response.data.token, loginRole);
                 
                 // Extract and set language from login response
                 if (response.data.user && response.data.user.Language_id) {
@@ -172,7 +167,7 @@ const Signin = () => {
             email: formData.email,
             password: formData.password,
             rememberMe: formData.rememberMe,
-            role: selectedTab
+            role: loginRole
         });
     };
 
@@ -343,32 +338,12 @@ const Signin = () => {
                             {t('login.subtitle')}
                         </p>
 
-                        {/* Tabs */}
-                        <div className="flex justify-center md:justify-start mb-4 md:mb-6">
-                            {tabs.map(tab => (
-                                <button
-                                    key={tab.key}
-                                    type="button"
-                                    onClick={() => setSelectedTab(tab.key)}
-                                    className={`
-                                        pb-1 md:pb-2 px-2 md:px-4 font-bold text-[16px] md:text-[21px]
-                                        ${selectedTab === tab.key
-                                            ? 'text-transparent bg-clip-text bg-gradient-to-b from-[#6A1B9A] to-[#D32F2F] border-b-2 border-[#C71585]'
-                                            : 'text-gray-600 border-none'}
-                                        ${tab.key === 'Admin' ? 'hidden md:inline-block' : ''}
-                                    `}
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Email/Admin ID */}
+                        {/* Account identifier */}
                         <div className="mb-2 text-start md:mb-4">
                             <label className="block text-[16px] md:text-[18px] font-semibold mb-1">
-                                {selectedTab === 'Admin'
+                                {loginRole === 'Admin'
                                     ? t('login.adminId', 'Admin ID')
-                                    : selectedTab === 'Employee'
+                                    : loginRole === 'Employee'
                                         ? t('login.staffLoginCode', 'Staff email or login code')
                                         : t('login.email')}
                             </label>
@@ -377,7 +352,9 @@ const Signin = () => {
                                 name="email"
                                 value={formData.email}
                                 onChange={handleInputChange}
-                                placeholder={`${selectedTab === 'Employee'
+                                placeholder={`${loginRole === 'Admin'
+                                    ? t('login.adminId', 'Admin ID')
+                                    : loginRole === 'Employee'
                                     ? t('login.staffLoginCode', 'Staff email or login code')
                                     : t('login.email')}...`}
                                 className="w-full px-3 py-2 md:px-4 md:py-3 rounded-md border-none text-sm placeholder-gray-500"

@@ -20,7 +20,10 @@ const ProtectedRoute = ({ children, allowedRoles, requiredPanel }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/signin" state={{ from: location }} replace />;
+    const signInPath = location.pathname === '/employee' || location.pathname.startsWith('/employee/')
+      ? '/staff/signin'
+      : '/signin';
+    return <Navigate to={signInPath} state={{ from: location }} replace />;
   }
 
   const panelAccess = String(
