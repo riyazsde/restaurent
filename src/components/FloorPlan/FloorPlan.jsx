@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -15,7 +15,7 @@ import {
 } from "react-icons/fa";
 import { IoMdClose } from "react-icons/io";
 import { IoCheckmarkCircle } from "react-icons/io5";
-import { MdRoomService } from "react-icons/md";
+import { MdKeyboardArrowDown, MdRoomService } from "react-icons/md";
 import { toast } from "react-toastify";
 import {
     useFloors,
@@ -229,6 +229,14 @@ export default function FloorPlan() {
     const { data: floors = [], isLoading: isFloorsLoading } = useFloors();
     const deleteFloorMutation = useDeleteFloor();
     const [activeFloorId, setActiveFloorId] = useState(location.state?.floorId || null);
+    const activeFloorIndex = floors.findIndex(
+        (floor) => getFloorId(floor) != null
+            && activeFloorId != null
+            && String(getFloorId(floor)) === String(activeFloorId)
+    );
+    const [isFloorSelectOpen, setIsFloorSelectOpen] = useState(false);
+    const floorSelectRef = useRef(null);
+    const floorSelectButtonRef = useRef(null);
     const [isDeleteFloorModalOpen, setIsDeleteFloorModalOpen] = useState(false);
     const [floorToDelete, setFloorToDelete] = useState(null);
 
@@ -244,6 +252,25 @@ export default function FloorPlan() {
             return getFloorId(routeFloor || floors[0]);
         });
     }, [floors, location.state?.floorId]);
+
+    useEffect(() => {
+        if (!isFloorSelectOpen) return undefined;
+        const closeOnOutsideClick = (event) => {
+            if (!floorSelectRef.current?.contains(event.target)) setIsFloorSelectOpen(false);
+        };
+        const closeOnEscape = (event) => {
+            if (event.key === "Escape") {
+                setIsFloorSelectOpen(false);
+                floorSelectButtonRef.current?.focus();
+            }
+        };
+        document.addEventListener("mousedown", closeOnOutsideClick);
+        window.addEventListener("keydown", closeOnEscape);
+        return () => {
+            document.removeEventListener("mousedown", closeOnOutsideClick);
+            window.removeEventListener("keydown", closeOnEscape);
+        };
+    }, [isFloorSelectOpen]);
 
     const { data: floorMap = {}, isLoading: isMapLoading } = useFloorMap(activeFloorId);
     const { data: floorWithTables } = useFloorWithTables(activeFloorId);
@@ -837,28 +864,69 @@ export default function FloorPlan() {
 
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
-                        <label className="sr-only" htmlFor="floor-plan-floor-select">
-                            {t("floorPlan.selectFloor", "Select floor")}
-                        </label>
-                        <select
-                            id="floor-plan-floor-select"
-                            value={activeFloorId == null ? "" : String(activeFloorId)}
-                            onChange={(event) => setActiveFloorId(event.target.value)}
-                            disabled={isFloorsLoading || floors.length === 0}
-                            className="min-w-[112px] rounded-md border border-[#6A1B9A] bg-white px-3 py-1.5 text-sm font-medium text-[#6A1B9A] outline-none focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                            {floors.length === 0 && (
-                                <option value="">{t("floorPlan.noFloors", "No floors available")}</option>
+                        <div className="relative" ref={floorSelectRef}>
+                            <button
+                                ref={floorSelectButtonRef}
+                                id="floor-plan-floor-select"
+                                type="button"
+                                aria-label={t("floorPlan.selectFloor", "Select floor")}
+                                aria-expanded={isFloorSelectOpen}
+                                aria-controls="floor-plan-floor-options"
+                                onClick={() => setIsFloorSelectOpen((open) => !open)}
+                                disabled={isFloorsLoading || floors.length === 0}
+                                className="flex min-w-[144px] items-center justify-between gap-3 rounded-xl border border-[#6A1B9A]/60 bg-white px-4 py-2 text-sm font-semibold text-[#6A1B9A] shadow-sm transition hover:border-[#9E2880] hover:bg-purple-50/50 focus:outline-none focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <span className="truncate">
+                                    {activeFloorIndex >= 0
+                                        ? getFloorName(floors[activeFloorIndex], activeFloorIndex)
+                                        : t("floorPlan.noFloors", "No floors available")}
+                                </span>
+                                <MdKeyboardArrowDown
+                                    aria-hidden="true"
+                                    className={`shrink-0 text-xl transition-transform ${isFloorSelectOpen ? "rotate-180" : ""}`}
+                                />
+                            </button>
+                            {isFloorSelectOpen && (
+                                <div
+                                    id="floor-plan-floor-options"
+                                    role="group"
+                                    aria-label={t("floorPlan.selectFloor", "Select floor")}
+                                    className="absolute left-0 top-full z-30 mt-2 max-h-60 w-56 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                                >
+                                    {floors.map((floor, index) => {
+                                        const floorId = getFloorId(floor);
+                                        const isSelected = floorId != null
+                                            && activeFloorId != null
+                                            && String(floorId) === String(activeFloorId);
+                                        return (
+                                            <button
+                                                key={floorId ?? index}
+                                                type="button"
+                                                aria-pressed={isSelected}
+                                                disabled={floorId == null}
+                                                onClick={() => {
+                                                    setActiveFloorId(floorId);
+                                                    setIsFloorSelectOpen(false);
+                                                }}
+                                                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                    isSelected
+                                                        ? "bg-gradient-to-r from-[#6A1B9A] to-[#D32F2F] text-white shadow-sm"
+                                                        : "text-slate-700 hover:bg-purple-50 hover:text-[#6A1B9A]"
+                                                }`}
+                                            >
+                                                <span className="truncate">{getFloorName(floor, index)}</span>
+                                                {isSelected && (
+                                                    <IoCheckmarkCircle
+                                                        aria-hidden="true"
+                                                        className="shrink-0 text-base"
+                                                    />
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             )}
-                            {floors.map((floor, index) => {
-                                const floorId = getFloorId(floor);
-                                return (
-                                    <option key={floorId || index} value={floorId}>
-                                        {getFloorName(floor, index)}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                        </div>
 
                         {floors.some((floor) => getFloorId(floor) != null) && (
                             <button
