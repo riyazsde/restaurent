@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import ReservationSlotPickerModal from './ReservationSlotPickerModal';
+import { formatUtcSlotTimeRange } from '../../utils/reservationSlotTime';
 
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -51,7 +52,9 @@ describe('ReservationSlotPickerModal', () => {
             />
         );
 
-        fireEvent.click(screen.getByRole('button', { name: '09:00 AM - 10:00 AM' }));
+        fireEvent.click(screen.getByRole('button', {
+            name: formatUtcSlotTimeRange('2026-12-22', '09:00 AM - 10:00 AM')
+        }));
         expect(onSelectSlot).toHaveBeenCalledWith('slot-1');
         rerender(
             <ReservationSlotPickerModal

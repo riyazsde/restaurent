@@ -10,6 +10,10 @@ import {
     FaUtensils
 } from 'react-icons/fa';
 import { MdKeyboardArrowDown } from 'react-icons/md';
+import {
+    formatUtcSlotTimeRange,
+    getBrowserTimeZone
+} from '../../utils/reservationSlotTime';
 
 const SLOT_GROUP_STYLES = {
     morning: { icon: FaSun, color: 'bg-green-50 text-green-900', accent: 'text-green-700' },
@@ -53,6 +57,7 @@ const ReservationSlotPickerModal = ({
     const locale = String(i18n.resolvedLanguage || i18n.language || 'en').startsWith('en')
         ? 'en-GB'
         : i18n.resolvedLanguage || i18n.language || 'fr-FR';
+    const browserTimeZone = getBrowserTimeZone();
 
     const slotsByDate = useMemo(() => {
         const groups = new Map();
@@ -82,6 +87,9 @@ const ReservationSlotPickerModal = ({
             year: 'numeric'
         }).format(selectedDateValue)
         : selectedDateKey;
+    const selectedSlotData = selectedDateGroup?.slots.find(
+        (slot) => String(slot.slot_id) === String(selectedSlot)
+    );
 
     useEffect(() => {
         if (!isOpen || slotsByDate.length === 0) return;
@@ -149,6 +157,11 @@ const ReservationSlotPickerModal = ({
                             </h2>
                             <p className="text-sm font-medium text-slate-700 sm:text-base">
                                 {t('slotPicker.subtitle', 'Choose a date and preferred time slot')}
+                            </p>
+                            <p className="text-xs font-medium text-slate-500">
+                                {t('slotPicker.localTimeZone', {
+                                    timeZone: browserTimeZone
+                                })}
                             </p>
                         </div>
                     </header>
@@ -284,8 +297,14 @@ const ReservationSlotPickerModal = ({
                                         accent: 'text-slate-700'
                                     };
                                     const GroupIcon = style.icon;
-                                    const firstRange = String(groupSlots[0]?.slots_time || '').split(/\s*[-–—]\s*/);
-                                    const lastRange = String(groupSlots[groupSlots.length - 1]?.slots_time || '').split(/\s*[-–—]\s*/);
+                                    const firstRange = formatUtcSlotTimeRange(
+                                        groupSlots[0]?.date || selectedDateGroup.date,
+                                        groupSlots[0]?.slots_time
+                                    ).split(/\s*[-–—]\s*/);
+                                    const lastRange = formatUtcSlotTimeRange(
+                                        groupSlots[groupSlots.length - 1]?.date || selectedDateGroup.date,
+                                        groupSlots[groupSlots.length - 1]?.slots_time
+                                    ).split(/\s*[-–—]\s*/);
                                     const periodRange = firstRange[0] && lastRange.length > 1
                                         ? `${firstRange[0]} – ${lastRange[lastRange.length - 1]}`
                                         : '';
@@ -320,7 +339,10 @@ const ReservationSlotPickerModal = ({
                                                                     : 'border-slate-200 bg-white text-slate-900 hover:border-purple-300 hover:bg-purple-50'
                                                             }`}
                                                         >
-                                                            {slot.slots_time}
+                                                            {formatUtcSlotTimeRange(
+                                                                slot.date || selectedDateGroup.date,
+                                                                slot.slots_time
+                                                            )}
                                                             {isSelected && <FaCheck className="absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true" />}
                                                         </button>
                                                     );
@@ -337,9 +359,10 @@ const ReservationSlotPickerModal = ({
                         <p className="min-h-5 text-sm font-medium text-slate-600">
                             {selectedSlot
                                 ? t('slotPicker.selectedTime', {
-                                    time: selectedDateGroup?.slots.find(
-                                        (slot) => String(slot.slot_id) === String(selectedSlot)
-                                    )?.slots_time || ''
+                                    time: formatUtcSlotTimeRange(
+                                        selectedSlotData?.date || selectedDateGroup?.date,
+                                        selectedSlotData?.slots_time
+                                    )
                                 })
                                 : ''}
                         </p>

@@ -205,6 +205,7 @@
         "back": "Back to reservation",
         "title": "Book a Slot",
         "subtitle": "Choose a date and preferred time slot",
+        "localTimeZone": "Times shown in your browser timezone ({{timeZone}})",
         "previousDates": "Previous dates",
         "nextDates": "Next dates",
         "chooseMonth": "Choose month",

@@ -205,6 +205,7 @@
         "back": "Retour à la réservation",
         "title": "Réserver un créneau",
         "subtitle": "Choisissez une date et un créneau horaire",
+        "localTimeZone": "Heures affichées dans le fuseau horaire de votre navigateur ({{timeZone}})",
         "previousDates": "Dates précédentes",
         "nextDates": "Dates suivantes",
         "chooseMonth": "Choisir un mois",

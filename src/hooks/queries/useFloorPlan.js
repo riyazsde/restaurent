@@ -97,6 +97,9 @@ export const useDeleteFloor = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOORS] });
+      queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_MAP] });
+      queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.FLOOR_WITH_TABLES] });
+      queryClient.invalidateQueries({ queryKey: [FLOOR_KEYS.ALL_FLOOR_MAPS] });
       queryClient.invalidateQueries({ queryKey: [POS_KEYS.MAPPED_TABLES] });
     }
   });

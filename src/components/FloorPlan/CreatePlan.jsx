@@ -6,13 +6,15 @@ import { FaPlus } from "react-icons/fa";
 import { FiTrash2, FiChevronDown } from "react-icons/fi";
 import { IoMdClose } from "react-icons/io";
 import { toast } from "react-toastify";
+import ConfirmDialog from "../common/ConfirmDialog";
 import {
     useFloors,
     useFloorMap,
     useCreateFloor,
     useUpdateFloor,
     useCreateFloorMap,
-    useDeleteFloorMap
+    useDeleteFloorMap,
+    useDeleteFloor
 } from "../../hooks/queries/useFloorPlan";
 import tableService from "../../services/tableService";
 import { FLOOR_KEYS, POS_KEYS } from "../../utils/queryKeys";
@@ -65,6 +67,7 @@ export default function CreatePlan() {
     const updateFloorMutation = useUpdateFloor();
     const createFloorMapMutation = useCreateFloorMap();
     const deleteFloorMapMutation = useDeleteFloorMap();
+    const deleteFloorMutation = useDeleteFloor();
     const draftFloorIdRef = useRef(null);
 
     // Only expose floors returned for the authenticated restaurant, plus an in-progress passed floor.
@@ -167,6 +170,7 @@ export default function CreatePlan() {
 
     // Add Table Modal State matching media_1792071705963_635d374f.png
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [floorToDelete, setFloorToDelete] = useState(null);
     const [tableName, setTableName] = useState("Table 01");
     const [tableType, setTableType] = useState("Select Table Type");
     const [tableCapacity, setTableCapacity] = useState(0);
@@ -395,6 +399,33 @@ export default function CreatePlan() {
         toast.info(t("floorPlan.tableRemoved", "Table removed from floor plan"));
     };
 
+    const handleConfirmDeleteFloor = async () => {
+        if (!floorToDelete?.Floor_id) return;
+
+        try {
+            await deleteFloorMutation.mutateAsync(floorToDelete.Floor_id);
+            toast.success(t("floorPlan.floorDeleted", "Floor deleted successfully."));
+
+            if (activeFloorName === floorToDelete.Floor_Name) {
+                const nextFloor = floorOptions.find(
+                    (floor) => String(floor.Floor_id) !== String(floorToDelete.Floor_id)
+                );
+                if (nextFloor) {
+                    setActiveFloorName(nextFloor.Floor_Name);
+                    navigate(location.pathname, { replace: true, state: {} });
+                } else {
+                    navigate("/dashboard/floorplan/edit", { replace: true });
+                }
+            } else {
+                navigate(location.pathname, { replace: true, state: {} });
+            }
+
+            setFloorToDelete(null);
+        } catch (error) {
+            toast.error(error?.message || t("floorPlan.floorDeleteError", "Failed to delete floor."));
+        }
+    };
+
     const handleSavePlan = async () => {
         setIsSavingPlan(true);
         try {
@@ -518,18 +549,36 @@ export default function CreatePlan() {
                         {floorOptions.map((flr) => {
                             const isActive = activeFloorName === flr.Floor_Name;
                             return (
-                                <button
+                                <div
                                     key={flr.Floor_Name}
-                                    type="button"
-                                    onClick={() => setActiveFloorName(flr.Floor_Name)}
-                                    className={`px-5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-all cursor-pointer ${
+                                    className={`flex items-center rounded-lg text-xs md:text-sm font-semibold transition-all ${
                                         isActive
                                             ? "bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] text-white shadow-xs"
                                             : "bg-[#FAF2F6] border border-[#9C27B0]/70 text-gray-900 hover:bg-[#F3E5EE]"
                                     }`}
                                 >
-                                    {flr.Floor_Name}
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveFloorName(flr.Floor_Name)}
+                                        className="px-5 py-1.5 cursor-pointer"
+                                    >
+                                        {flr.Floor_Name}
+                                    </button>
+                                    {flr.Floor_id && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setFloorToDelete(flr)}
+                                            disabled={deleteFloorMutation.isPending}
+                                            aria-label={t("floorPlan.deleteFloorNamed", {
+                                                name: flr.Floor_Name
+                                            })}
+                                            title={t("floorPlan.deleteFloor", "Delete floor")}
+                                            className="mr-2 p-1 rounded-full hover:bg-black/10 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50"
+                                        >
+                                            <FiTrash2 aria-hidden="true" size={14} />
+                                        </button>
+                                    )}
+                                </div>
                             );
                         })}
                     </div>
@@ -746,6 +795,17 @@ export default function CreatePlan() {
                     </div>
                 </div>
             )}
+            <ConfirmDialog
+                isOpen={Boolean(floorToDelete)}
+                onClose={() => setFloorToDelete(null)}
+                onConfirm={handleConfirmDeleteFloor}
+                title={t("floorPlan.deleteFloorTitle", "Delete floor?")}
+                subtitle={t("floorPlan.deleteFloorConfirmation", {
+                    name: floorToDelete?.Floor_Name || ""
+                })}
+                confirmText={t("floorPlan.delete", "Delete")}
+                isLoading={deleteFloorMutation.isPending}
+            />
         </div>
     );
 }
