@@ -10,7 +10,8 @@ import {
     FaGift,
     FaCreditCard,
     FaApple,
-    FaCodeBranch
+    FaCodeBranch,
+    FaTrashAlt
 } from "react-icons/fa";
 import { IoMdClose } from "react-icons/io";
 import { IoCheckmarkCircle } from "react-icons/io5";
@@ -20,8 +21,11 @@ import {
     useFloors,
     useFloorMap,
     useFloorWithTables,
-    useOrderPdf
+    useOrderPdf,
+    useDeleteFloor
 } from "../../hooks/queries/useFloorPlan";
+import ConfirmDialog from "../common/ConfirmDialog";
+import Modal from "../common/Modal";
 import { usePaymentOptions, useCreatePayment, useRestaurant as useRestaurantDetails } from "../../hooks/queries/usePos";
 import { useTables } from "../../hooks/queries/useTables";
 import { useGetCurrentTableOrderMutation, useUpdateOrder, useOrders as usePosOrders } from "../../hooks/queries/useOrders";
@@ -223,7 +227,10 @@ export default function FloorPlan() {
 
     // Floor & Table Queries
     const { data: floors = [], isLoading: isFloorsLoading } = useFloors();
+    const deleteFloorMutation = useDeleteFloor();
     const [activeFloorId, setActiveFloorId] = useState(location.state?.floorId || null);
+    const [isDeleteFloorModalOpen, setIsDeleteFloorModalOpen] = useState(false);
+    const [floorToDelete, setFloorToDelete] = useState(null);
 
     useEffect(() => {
         if (floors.length === 0) return;
@@ -243,6 +250,27 @@ export default function FloorPlan() {
     const { getTables } = useTables();
     const allRestaurantTables = useMemo(() => getTables?.data || [], [getTables?.data]);
     const { data: myOrders = [] } = usePosOrders();
+
+    const handleConfirmDeleteFloor = async () => {
+        const floorId = getFloorId(floorToDelete);
+        if (floorId == null) return;
+
+        try {
+            await deleteFloorMutation.mutateAsync(floorId);
+            toast.success(t("floorPlan.floorDeleted", "Floor deleted successfully."));
+            setFloorToDelete(null);
+            setIsDeleteFloorModalOpen(false);
+
+            if (String(activeFloorId) === String(floorId)) {
+                const nextFloor = floors.find(
+                    (floor) => String(getFloorId(floor)) !== String(floorId)
+                );
+                setActiveFloorId(nextFloor ? getFloorId(nextFloor) : null);
+            }
+        } catch (error) {
+            toast.error(error?.message || t("floorPlan.floorDeleteError", "Failed to delete floor."));
+        }
+    };
 
     // Filter state
     const [activeStatus, setActiveStatus] = useState("All");
@@ -822,6 +850,17 @@ export default function FloorPlan() {
                         })}
                     </select>
 
+                    {floors.some((floor) => getFloorId(floor) != null) && (
+                        <button
+                            type="button"
+                            onClick={() => setIsDeleteFloorModalOpen(true)}
+                            className="flex items-center gap-2 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200"
+                        >
+                            <FaTrashAlt aria-hidden="true" />
+                            <span>{t("floorPlan.deleteFloor", "Delete Floor")}</span>
+                        </button>
+                    )}
+
                     <button
                         onClick={() => setActiveStatus("All")}
                         className={`px-5 py-1.5 rounded-md font-medium text-sm transition-all border ${
@@ -886,6 +925,65 @@ export default function FloorPlan() {
                     </button>
                 </div>
             </div>
+
+            <Modal
+                isOpen={isDeleteFloorModalOpen}
+                onClose={() => setIsDeleteFloorModalOpen(false)}
+                title={t("floorPlan.deleteFloorTitle", "Delete a floor")}
+                maxWidth="max-w-[520px]"
+            >
+                <p className="mb-5 text-sm text-gray-600">
+                    {t(
+                        "floorPlan.deleteFloorsDescription",
+                        "Choose a floor below. You will be asked to confirm before it is deleted."
+                    )}
+                </p>
+                <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+                    {floors.map((floor, index) => {
+                        const floorId = getFloorId(floor);
+                        return (
+                            <div
+                                key={floorId || index}
+                                className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3"
+                            >
+                                <span className="font-semibold text-gray-900">
+                                    {getFloorName(floor, index)}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setFloorToDelete(floor)}
+                                    disabled={floorId == null || deleteFloorMutation.isPending}
+                                    aria-label={t("floorPlan.deleteFloorNamed", {
+                                        name: getFloorName(floor, index)
+                                    })}
+                                    className="flex shrink-0 items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <FaTrashAlt aria-hidden="true" />
+                                    <span>{t("floorPlan.delete", "Delete")}</span>
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+            </Modal>
+            <ConfirmDialog
+                isOpen={Boolean(floorToDelete)}
+                onClose={() => setFloorToDelete(null)}
+                onConfirm={handleConfirmDeleteFloor}
+                title={t("floorPlan.deleteFloorTitle", "Delete a floor")}
+                subtitle={t("floorPlan.deleteFloorConfirmation", {
+                    name: floorToDelete
+                        ? getFloorName(
+                            floorToDelete,
+                            Math.max(0, floors.findIndex(
+                                (floor) => String(getFloorId(floor)) === String(getFloorId(floorToDelete))
+                            ))
+                        )
+                        : ""
+                })}
+                confirmText={t("floorPlan.delete", "Delete")}
+                isLoading={deleteFloorMutation.isPending}
+            />
 
             {/* Floor Plan Table Grid matching Figma */}
             {isFloorsLoading || isMapLoading ? (

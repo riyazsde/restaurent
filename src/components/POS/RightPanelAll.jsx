@@ -141,6 +141,8 @@ const SlotPicker = ({
     const [selectedDate, setSelectedDate] = useState(selectedSlot?.date || '');
     const [visibleStart, setVisibleStart] = useState(0);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+    const [isMonthMenuOpen, setIsMonthMenuOpen] = useState(false);
+    const monthPickerRef = useRef(null);
 
     const slotsByDate = useMemo(() => {
         const groupedSlots = new Map();
@@ -173,16 +175,32 @@ const SlotPicker = ({
 
     useEffect(() => {
         setIsCalendarOpen(false);
+        setIsMonthMenuOpen(false);
     }, [tableId]);
 
     useEffect(() => {
         if (!isCalendarOpen) return undefined;
         const closeOnEscape = (event) => {
-            if (event.key === 'Escape') setIsCalendarOpen(false);
+            if (event.key === 'Escape') {
+                if (isMonthMenuOpen) {
+                    setIsMonthMenuOpen(false);
+                } else {
+                    setIsCalendarOpen(false);
+                }
+            }
         };
         window.addEventListener('keydown', closeOnEscape);
         return () => window.removeEventListener('keydown', closeOnEscape);
-    }, [isCalendarOpen]);
+    }, [isCalendarOpen, isMonthMenuOpen]);
+
+    useEffect(() => {
+        if (!isMonthMenuOpen) return undefined;
+        const closeOnOutsideClick = (event) => {
+            if (!monthPickerRef.current?.contains(event.target)) setIsMonthMenuOpen(false);
+        };
+        document.addEventListener('mousedown', closeOnOutsideClick);
+        return () => document.removeEventListener('mousedown', closeOnOutsideClick);
+    }, [isMonthMenuOpen]);
 
     if (!tableId) {
         return (
@@ -285,7 +303,10 @@ const SlotPicker = ({
                 <div
                     className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 sm:p-6"
                     onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) setIsCalendarOpen(false);
+                        if (event.target === event.currentTarget) {
+                            setIsCalendarOpen(false);
+                            setIsMonthMenuOpen(false);
+                        }
                     }}
                 >
                     <div
@@ -298,7 +319,10 @@ const SlotPicker = ({
                             <header className="mb-5 flex items-center gap-4">
                                 <button
                                     type="button"
-                                    onClick={() => setIsCalendarOpen(false)}
+                                    onClick={() => {
+                                        setIsCalendarOpen(false);
+                                        setIsMonthMenuOpen(false);
+                                    }}
                                     aria-label={t('backToOrder', 'Back to order')}
                                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm transition hover:bg-slate-100"
                                 >
@@ -333,32 +357,67 @@ const SlotPicker = ({
                                     >
                                         <FaChevronLeft />
                                     </button>
-                                    <div className="relative flex h-12 min-w-0 items-center rounded-full border border-slate-100 bg-slate-50 px-4">
-                                        <FaCalendarAlt className="mr-3 shrink-0 text-lg text-slate-800" />
-                                        <select
-                                            value={selectedMonth}
+                                    <div className="relative" ref={monthPickerRef}>
+                                        <button
+                                            type="button"
+                                            aria-expanded={isMonthMenuOpen}
+                                            aria-controls="pos-slot-month-options"
                                             aria-label={t('chooseSlotMonth', 'Choose month')}
-                                            onChange={(event) => {
-                                                const monthIndex = slotsByDate.findIndex(
-                                                    (group) => String(group.date).slice(0, 7) === event.target.value
-                                                );
-                                                if (monthIndex < 0) return;
-                                                const monthDate = slotsByDate[monthIndex].date;
-                                                setVisibleStart(monthIndex);
-                                                setSelectedDate(monthDate);
-                                                if (selectedSlot?.date !== monthDate) onSelectSlot(null);
-                                            }}
-                                            className="max-w-[210px] appearance-none truncate bg-transparent pr-6 text-base font-bold text-slate-950 outline-none sm:text-lg"
+                                            onClick={() => setIsMonthMenuOpen((open) => !open)}
+                                            className="flex h-12 min-w-0 items-center gap-3 rounded-full border border-slate-200 bg-white px-4 text-slate-950 shadow-sm transition hover:border-[#C1436E] hover:bg-[#FCF5F9] focus:outline-none focus:ring-2 focus:ring-[#C1436E]/30"
                                         >
-                                            {availableMonths.map((month) => {
-                                                const monthDate = getCalendarDate(`${month}-01`);
-                                                const label = Number.isNaN(monthDate.getTime())
-                                                    ? month
-                                                    : new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(monthDate);
-                                                return <option key={month} value={month}>{label}</option>;
-                                            })}
-                                        </select>
-                                        <MdKeyboardArrowDown className="pointer-events-none absolute right-3 text-xl text-slate-900" />
+                                            <FaCalendarAlt className="shrink-0 text-lg text-[#9E2880]" aria-hidden="true" />
+                                            <span className="max-w-[210px] truncate text-base font-bold sm:text-lg">
+                                                {monthLabel || t('chooseSlotMonth', 'Choose month')}
+                                            </span>
+                                            <MdKeyboardArrowDown
+                                                aria-hidden="true"
+                                                className={`shrink-0 text-xl text-slate-600 transition-transform ${isMonthMenuOpen ? 'rotate-180' : ''}`}
+                                            />
+                                        </button>
+                                        {isMonthMenuOpen && (
+                                            <div
+                                                id="pos-slot-month-options"
+                                                role="group"
+                                                aria-label={t('chooseSlotMonth', 'Choose month')}
+                                                className="absolute left-0 top-full z-30 mt-2 max-h-60 w-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                                            >
+                                                {availableMonths.map((month) => {
+                                                    const monthDate = getCalendarDate(`${month}-01`);
+                                                    const label = Number.isNaN(monthDate.getTime())
+                                                        ? month
+                                                        : new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(monthDate);
+                                                    const isSelectedMonth = month === selectedMonth;
+                                                    return (
+                                                        <button
+                                                            key={month}
+                                                            type="button"
+                                                            aria-pressed={isSelectedMonth}
+                                                            onClick={() => {
+                                                                const monthIndex = slotsByDate.findIndex(
+                                                                    (group) => String(group.date).slice(0, 7) === month
+                                                                );
+                                                                if (monthIndex >= 0) {
+                                                                    const monthDateValue = slotsByDate[monthIndex].date;
+                                                                    setVisibleStart(monthIndex);
+                                                                    setSelectedDate(monthDateValue);
+                                                                    if (selectedSlot?.date !== monthDateValue) onSelectSlot(null);
+                                                                }
+                                                                setIsMonthMenuOpen(false);
+                                                            }}
+                                                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                                                                isSelectedMonth
+                                                                    ? 'bg-gradient-to-r from-[#9E2880] to-[#C1436E] text-white'
+                                                                    : 'text-slate-700 hover:bg-[#FCF5F9] hover:text-[#9E2880]'
+                                                            }`}
+                                                        >
+                                                            <span>{label}</span>
+                                                            {isSelectedMonth && <FaCheck aria-hidden="true" className="ml-3 shrink-0" />}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
                                     </div>
                                     <button
                                         type="button"

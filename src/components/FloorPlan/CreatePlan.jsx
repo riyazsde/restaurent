@@ -7,6 +7,7 @@ import { FiTrash2, FiChevronDown } from "react-icons/fi";
 import { IoMdClose } from "react-icons/io";
 import { toast } from "react-toastify";
 import ConfirmDialog from "../common/ConfirmDialog";
+import Modal from "../common/Modal";
 import {
     useFloors,
     useFloorMap,
@@ -170,6 +171,7 @@ export default function CreatePlan() {
 
     // Add Table Modal State matching media_1792071705963_635d374f.png
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [isFloorDeleteModalOpen, setIsFloorDeleteModalOpen] = useState(false);
     const [floorToDelete, setFloorToDelete] = useState(null);
     const [tableName, setTableName] = useState("Table 01");
     const [tableType, setTableType] = useState("Select Table Type");
@@ -405,6 +407,7 @@ export default function CreatePlan() {
         try {
             await deleteFloorMutation.mutateAsync(floorToDelete.Floor_id);
             toast.success(t("floorPlan.floorDeleted", "Floor deleted successfully."));
+            setIsFloorDeleteModalOpen(false);
 
             if (activeFloorName === floorToDelete.Floor_Name) {
                 const nextFloor = floorOptions.find(
@@ -564,34 +567,32 @@ export default function CreatePlan() {
                                     >
                                         {flr.Floor_Name}
                                     </button>
-                                    {flr.Floor_id && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setFloorToDelete(flr)}
-                                            disabled={deleteFloorMutation.isPending}
-                                            aria-label={t("floorPlan.deleteFloorNamed", {
-                                                name: flr.Floor_Name
-                                            })}
-                                            title={t("floorPlan.deleteFloor", "Delete floor")}
-                                            className="mr-2 p-1 rounded-full hover:bg-black/10 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50"
-                                        >
-                                            <FiTrash2 aria-hidden="true" size={14} />
-                                        </button>
-                                    )}
                                 </div>
                             );
                         })}
                     </div>
 
-                    {/* Row 2: + Add Tables Gradient CTA Button */}
-                    <button
-                        type="button"
-                        onClick={handleOpenAddModal}
-                        className="px-5 py-2 rounded-lg bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] text-white font-medium text-xs md:text-sm shadow-sm hover:opacity-95 transition-opacity flex items-center gap-2 cursor-pointer"
-                    >
-                        <FaPlus className="text-xs" />
-                        <span>{t("floorPlan.addTables", "Add Tables")}</span>
-                    </button>
+                    {/* Row 2: Floor actions */}
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                        {floorOptions.some((floor) => floor.Floor_id) && (
+                            <button
+                                type="button"
+                                onClick={() => setIsFloorDeleteModalOpen(true)}
+                                className="px-4 py-2 rounded-lg border border-red-300 bg-white text-red-700 font-semibold text-xs md:text-sm shadow-sm hover:bg-red-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            >
+                                <FiTrash2 aria-hidden="true" />
+                                <span>{t("floorPlan.deleteFloor", "Delete Floor")}</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleOpenAddModal}
+                            className="px-5 py-2 rounded-lg bg-[linear-gradient(180deg,_#6A1B9A_0%,_#D32F2F_100%)] text-white font-medium text-xs md:text-sm shadow-sm hover:opacity-95 transition-opacity flex items-center gap-2 cursor-pointer"
+                        >
+                            <FaPlus className="text-xs" />
+                            <span>{t("floorPlan.addTables", "Add Tables")}</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -795,6 +796,41 @@ export default function CreatePlan() {
                     </div>
                 </div>
             )}
+            <Modal
+                isOpen={isFloorDeleteModalOpen}
+                onClose={() => setIsFloorDeleteModalOpen(false)}
+                title={t("floorPlan.deleteFloorTitle", "Delete a floor")}
+                maxWidth="max-w-[520px]"
+            >
+                <p className="mb-5 text-sm text-gray-600">
+                    {t(
+                        "floorPlan.deleteFloorsDescription",
+                        "Choose a floor below. You will be asked to confirm before it is deleted."
+                    )}
+                </p>
+                <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+                    {floorOptions.filter((floor) => floor.Floor_id).map((floor) => (
+                        <div
+                            key={floor.Floor_id}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3"
+                        >
+                            <span className="font-semibold text-gray-900">{floor.Floor_Name}</span>
+                            <button
+                                type="button"
+                                onClick={() => setFloorToDelete(floor)}
+                                disabled={deleteFloorMutation.isPending}
+                                aria-label={t("floorPlan.deleteFloorNamed", {
+                                    name: floor.Floor_Name
+                                })}
+                                className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                            >
+                                <FiTrash2 aria-hidden="true" />
+                                <span>{t("floorPlan.delete", "Delete")}</span>
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            </Modal>
             <ConfirmDialog
                 isOpen={Boolean(floorToDelete)}
                 onClose={() => setFloorToDelete(null)}
