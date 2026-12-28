@@ -35,21 +35,21 @@ const CurrentLocation = () => {
   return <output data-testid="location">{location.pathname}</output>;
 };
 
-const renderSignin = (role = 'Restaurant', path = '/signin') => {
+const renderSignin = () => {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } }
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <Signin role={role} />
+      <MemoryRouter initialEntries={['/signin']}>
+        <Signin />
         <CurrentLocation />
       </MemoryRouter>
     </QueryClientProvider>
   );
 };
 
-describe('role-specific panel sign-in', () => {
+describe('shared restaurant panel sign-in', () => {
   beforeEach(() => {
     useAuthStore.setState({
       user: null,
@@ -75,9 +75,6 @@ describe('role-specific panel sign-in', () => {
       }
     });
     renderSignin();
-
-    expect(screen.queryByRole('button', { name: 'Staff / Manager' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('login.email...'), {
       target: { value: 'owner@example.com' }
@@ -114,7 +111,7 @@ describe('role-specific panel sign-in', () => {
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
-        'Use the staff sign-in page to sign in with a staff account.'
+        'Use the Staff / Manager option to sign in with a staff account.'
       );
     });
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
@@ -137,7 +134,9 @@ describe('role-specific panel sign-in', () => {
         token: 'staff-token'
       }
     });
-    renderSignin('Employee', '/staff/signin');
+    renderSignin();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Staff / Manager' }));
     fireEvent.change(screen.getByPlaceholderText('Staff email or login code...'), {
       target: { value: 'staff-code' }
     });
@@ -145,12 +144,6 @@ describe('role-specific panel sign-in', () => {
       target: { value: 'password' }
     });
     fireEvent.click(screen.getByRole('button', { name: 'login.signInButton' }));
-    await waitFor(() => {
-      expect(authService.login).toHaveBeenCalledWith(
-        expect.objectContaining({ role: 'Employee' }),
-        'Employee'
-      );
-    });
     fireEvent.change(await screen.findByPlaceholderText('Enter 8-digit OTP'), {
       target: { value: '12345678' }
     });
@@ -179,7 +172,9 @@ describe('role-specific panel sign-in', () => {
         token: 'employee-token'
       }
     });
-    renderSignin('Employee', '/staff/signin');
+    renderSignin();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Staff / Manager' }));
     fireEvent.change(screen.getByPlaceholderText('Staff email or login code...'), {
       target: { value: 'employee-code' }
     });
@@ -199,14 +194,6 @@ describe('role-specific panel sign-in', () => {
     });
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().token).toBeNull();
-    expect(screen.getByTestId('location')).toHaveTextContent('/staff/signin');
-  });
-
-  test('shows an admin identifier on the separate admin sign-in screen', () => {
-    renderSignin('Admin', '/admin/signin');
-
-    expect(screen.getByPlaceholderText('Admin ID...')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Staff / Manager' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/signin');
   });
 });

@@ -26,7 +26,7 @@ const EmployeeSidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
 
     const handleLogout = () => {
         logout();
-        navigate('/staff/signin');
+        navigate('/signin');
     };
 
     const navItems = [
