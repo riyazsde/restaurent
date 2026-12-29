@@ -43,6 +43,7 @@ const ROLE_DEFAULTS = {
     waitress: ['quick_orders', 'tables', 'order_history', 'reservations', 'team_chats', 'attendance', 'work_shifts', 'training', 'settings'],
     chef: ['kitchen', 'attendance', 'work_shifts', 'settings'],
     'head chef': ['kitchen', 'attendance', 'work_shifts', 'settings'],
+    'sous chef': ['kitchen', 'attendance', 'work_shifts', 'settings'],
     'kitchen staff': ['kitchen', 'attendance', 'work_shifts', 'settings']
 };
 const RESTAURANT_PERMISSION_ORDER = [
@@ -51,7 +52,7 @@ const RESTAURANT_PERMISSION_ORDER = [
     'inventory', 'settings'
 ];
 const EMPLOYEE_PERMISSION_ORDER = [
-    'quick_orders', 'tables', 'order_history', 'reservations', 'training',
+    'quick_orders', 'kitchen', 'tables', 'order_history', 'reservations', 'training',
     'team_chats', 'attendance', 'sales_performance', 'work_shifts',
     'settings', 'payment_collection'
 ];
@@ -162,12 +163,14 @@ const CreateEmployee = () => {
     const availablePermissions = isManager
         ? EMPLOYEE_PERMISSION_OPTIONS.filter(({ value }) => managerMayGrant(value))
         : EMPLOYEE_PERMISSION_OPTIONS;
+    const isKitchenRole = ['chef', 'head chef', 'sous chef'].includes(formData.role.trim().toLowerCase());
+    const showKitchenInEmployeeApp = isKitchenRole && formData.panel_access !== 'restaurant';
     const restaurantPermissions = RESTAURANT_PERMISSION_ORDER
         .map((value) => EMPLOYEE_PERMISSION_OPTIONS.find((permission) => permission.value === value))
-        .filter(Boolean);
+        .filter((permission) => permission && (permission.value !== 'kitchen' || !showKitchenInEmployeeApp));
     const employeePermissions = EMPLOYEE_PERMISSION_ORDER
         .map((value) => EMPLOYEE_PERMISSION_OPTIONS.find((permission) => permission.value === value))
-        .filter(Boolean);
+        .filter((permission) => permission && (permission.value !== 'kitchen' || showKitchenInEmployeeApp));
 
     const createMutation = useCreateEmployee({
         onSuccess: (response) => {

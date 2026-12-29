@@ -330,12 +330,13 @@ const Performance = () => {
                                                         (option) => option.value.toLowerCase() === permission
                                                     );
                                                     if (group.panel === 'both') {
-                                                        return permission === 'all' || permissionOption?.panel === 'both';
+                                                        return permission === 'all'
+                                                            || (permissionOption?.panel === 'both' && !permissionOption.group);
                                                     }
                                                     if (group.panel === 'other') {
                                                         return permission !== 'all' && !permissionOption;
                                                     }
-                                                    return permissionOption?.panel === group.panel;
+                                                    return (permissionOption?.group || permissionOption?.panel) === group.panel;
                                                 });
                                                 if (groupPermissions.length === 0) return null;
 
@@ -655,7 +656,7 @@ const Performance = () => {
                                 {PERMISSION_GROUPS.map((group) => {
                                     const GroupIcon = group.Icon;
                                     const groupPermissions = EMPLOYEE_PERMISSION_OPTIONS.filter(
-                                        (permission) => permission.panel === group.panel
+                                        (permission) => (permission.group || permission.panel) === group.panel
                                     );
                                     if (groupPermissions.length === 0) return null;
 

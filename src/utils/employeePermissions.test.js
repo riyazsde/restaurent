@@ -16,6 +16,7 @@ describe('employee permissions', () => {
     expect(normalizeEmployeePermissions([' POS ', 'Orders'])).toEqual(['pos', 'orders']);
     expect(normalizeEmployeePermissions('["POS","Kitchen"]')).toEqual(['pos', 'kitchen']);
     expect(normalizeEmployeePermissions('POS, Orders')).toEqual(['pos', 'orders']);
+    expect(normalizeEmployeePermissions([' Kitchen Orders '])).toEqual(['kitchen']);
   });
 
   test('checks grants without treating an empty permission list as access', () => {

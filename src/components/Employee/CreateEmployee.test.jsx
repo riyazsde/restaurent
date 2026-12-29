@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import CreateEmployee from './CreateEmployee';
 import {
@@ -60,6 +60,9 @@ describe('CreateEmployee', () => {
     useJobRoles.mockReturnValue({
       data: [
         { name: 'Waiter', role: 'Waiter', active: true },
+        { name: 'Chef', role: 'Chef', active: true },
+        { name: 'Head Chef', role: 'Head Chef', active: true },
+        { name: 'Sous Chef', role: 'Sous Chef', active: true },
         { name: 'Floor Captain', role: 'floor_captain', active: true },
         { name: 'Manager', role: 'Manager', active: true }
       ],
@@ -123,6 +126,23 @@ describe('CreateEmployee', () => {
     });
     expect(screen.getByRole('checkbox', { name: 'Quick Orders' })).toBeChecked();
     expect(screen.getAllByRole('checkbox', { name: 'Settings' }).every((checkbox) => checkbox.checked)).toBe(true);
+  });
+
+  test('shows Kitchen under Employee App permissions for chef roles', () => {
+    render(
+      <MemoryRouter>
+        <CreateEmployee />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByRole('combobox', { name: /Employee Role/ }), {
+      target: { value: 'Sous Chef' }
+    });
+
+    const employeePermissions = screen.getByRole('group', { name: 'Employee App Permissions' });
+    const restaurantPermissions = screen.getByRole('group', { name: 'Restaurant Panel Permissions' });
+    expect(within(employeePermissions).getByRole('checkbox', { name: 'Kitchen' })).toBeChecked();
+    expect(within(restaurantPermissions).queryByRole('checkbox', { name: 'Kitchen' })).not.toBeInTheDocument();
   });
 
   test('toggles both temporary password fields independently', () => {
