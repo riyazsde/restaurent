@@ -13,6 +13,7 @@
   "newOrderConfirmationMessage": "This will clear the current cart and its unsaved items.",
   "keepCurrentOrder": "Keep current order",
   "discardAndStartNewOrder": "Discard and start new order",
+  "newOrderStarted": "New order started.",
   "accepted": "Accepted",
   "alreadyAccepted": "Already accepted",
   "acceptAndLoad": "Accept & load order",

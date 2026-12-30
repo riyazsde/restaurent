@@ -13,6 +13,7 @@
   "newOrderConfirmationMessage": "Le panier actuel et ses articles non enregistrés seront effacés.",
   "keepCurrentOrder": "Conserver la commande actuelle",
   "discardAndStartNewOrder": "Effacer et commencer une nouvelle commande",
+  "newOrderStarted": "Nouvelle commande démarrée.",
   "accepted": "Acceptée",
   "alreadyAccepted": "Déjà acceptée",
   "acceptAndLoad": "Accepter et charger la commande",

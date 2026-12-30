@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { Plus, QrCode, FileText, Armchair, LayoutGrid, Search, AlertCircle, RefreshCw } from 'lucide-react';
 
 // Custom Hooks & Utils
@@ -40,6 +41,7 @@ const POS = () => {
         setSearchQuery('');
         setOrderResetKey((currentKey) => currentKey + 1);
         setIsNewOrderConfirmationOpen(false);
+        toast.success(t('newOrderStarted', 'New order started.'));
     };
 
     const startNewOrder = () => {
