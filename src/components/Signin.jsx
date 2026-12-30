@@ -34,9 +34,7 @@ const Signin = () => {
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
     
     const tabs = [
-        { key: 'Restaurant', label: t('tabs.restaurantOwner', 'Restaurant owner') },
-        { key: 'Employee', label: t('tabs.staffManager', 'Staff / Manager') },
-        { key: 'Admin', label: t('tabs.admin') }
+        { key: 'Restaurant', label: t('tabs.restaurantOwner', 'Restaurant owner') }
     ];
     const navigate = useNavigate();
     const { login, setError, clearError } = useAuthStore();
@@ -344,7 +342,7 @@ const Signin = () => {
                         </p>
 
                         {/* Tabs */}
-                        <div className="flex justify-center md:justify-start mb-4 md:mb-6">
+                        <div className="flex justify-center mb-4 md:mb-6">
                             {tabs.map(tab => (
                                 <button
                                     key={tab.key}

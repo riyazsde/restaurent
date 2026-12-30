@@ -66,6 +66,14 @@ describe('shared restaurant panel sign-in', () => {
     mockToast.error.mockReset();
   });
 
+  test('shows only the restaurant owner login tab', () => {
+    renderSignin();
+
+    expect(screen.getByRole('button', { name: 'Restaurant owner' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Staff / Manager' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'tabs.admin' })).not.toBeInTheDocument();
+  });
+
   test('accepts an owner only when the restaurant role is returned', async () => {
     authService.login.mockResolvedValue({
       success: true,
@@ -118,82 +126,4 @@ describe('shared restaurant panel sign-in', () => {
     expect(useAuthStore.getState().token).toBeNull();
   });
 
-  test('requires OTP and restaurant panel access before staff enters permitted pages', async () => {
-    authService.login.mockResolvedValue({
-      success: true,
-      data: { challenge_id: 'challenge-1' }
-    });
-    authService.verifyEmployeeOTP.mockResolvedValue({
-      success: true,
-      data: {
-        user: {
-          account_type: 'employee',
-          panel_access: 'both',
-          permissions: ['reports']
-        },
-        token: 'staff-token'
-      }
-    });
-    renderSignin();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Staff / Manager' }));
-    fireEvent.change(screen.getByPlaceholderText('Staff email or login code...'), {
-      target: { value: 'staff-code' }
-    });
-    fireEvent.change(screen.getByPlaceholderText('login.password...'), {
-      target: { value: 'password' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'login.signInButton' }));
-    fireEvent.change(await screen.findByPlaceholderText('Enter 8-digit OTP'), {
-      target: { value: '12345678' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify & Sign In' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('location')).toHaveTextContent('/dashboard/reports');
-    });
-    expect(authService.verifyEmployeeOTP).toHaveBeenCalledWith({
-      challenge_id: 'challenge-1',
-      otp: '12345678'
-    });
-    expect(useAuthStore.getState().userRole).toBe('Employee');
-    expect(useAuthStore.getState().token).toBe('staff-token');
-  });
-
-  test('does not authenticate staff without restaurant or both panel access', async () => {
-    authService.login.mockResolvedValue({
-      success: true,
-      data: { challenge_id: 'challenge-2' }
-    });
-    authService.verifyEmployeeOTP.mockResolvedValue({
-      success: true,
-      data: {
-        user: { account_type: 'employee', panel_access: 'employee', permissions: ['quick_orders'] },
-        token: 'employee-token'
-      }
-    });
-    renderSignin();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Staff / Manager' }));
-    fireEvent.change(screen.getByPlaceholderText('Staff email or login code...'), {
-      target: { value: 'employee-code' }
-    });
-    fireEvent.change(screen.getByPlaceholderText('login.password...'), {
-      target: { value: 'password' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'login.signInButton' }));
-    fireEvent.change(await screen.findByPlaceholderText('Enter 8-digit OTP'), {
-      target: { value: '12345678' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify & Sign In' }));
-
-    await waitFor(() => {
-      expect(mockToast.error).toHaveBeenCalledWith(
-        'This account does not have access to the restaurant panel.'
-      );
-    });
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
-    expect(screen.getByTestId('location')).toHaveTextContent('/signin');
-  });
 });
