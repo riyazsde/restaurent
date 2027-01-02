@@ -682,6 +682,7 @@ export const usePosWorkflow = () => {
             selectedCustomer,
             diningOption,
             selectedTable,
+            slot: selectedSlot,
             restaurantId: resolvedRestaurantId,
             kitchenId: resolvedKitchenId,
             taxAmount,

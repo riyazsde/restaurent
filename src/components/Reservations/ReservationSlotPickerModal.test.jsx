@@ -27,6 +27,30 @@ jest.mock('react-i18next', () => ({
 }));
 
 describe('ReservationSlotPickerModal', () => {
+    it('closes from the close button', () => {
+        const onClose = jest.fn();
+        render(
+            <ReservationSlotPickerModal
+                isOpen
+                onClose={onClose}
+                availableSlots={[
+                    {
+                        slot_id: 'slot-1',
+                        date: '2026-12-22',
+                        slots: 'Morning',
+                        slots_time: '09:00 AM - 10:00 AM'
+                    }
+                ]}
+                selectedDate="2026-12-22"
+                onDateChange={jest.fn()}
+                onSelectSlot={jest.fn()}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('selects a time and confirms it back to the reservation form', () => {
         const onClose = jest.fn();
         const onSelectSlot = jest.fn();

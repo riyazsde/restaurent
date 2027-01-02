@@ -28,10 +28,11 @@ const usePaymentQueryScope = () => {
 
 export const usePaymentGateways = (options = {}) => {
     const scope = usePaymentQueryScope();
+    const { params = {}, ...queryOptions } = options;
     return useQuery({
-    queryKey: [...PAYMENT_INTEGRATION_KEYS.GATEWAYS, scope],
+    queryKey: [...PAYMENT_INTEGRATION_KEYS.GATEWAYS, scope, params],
     queryFn: async () => {
-        const response = await gatewayPaymentsApi.list();
+        const response = await gatewayPaymentsApi.list(params);
         const body = response?.data?.data ?? response?.data ?? {};
         const configs = Array.isArray(body)
             ? body
@@ -42,7 +43,7 @@ export const usePaymentGateways = (options = {}) => {
         };
     },
     staleTime: 30 * 1000,
-    ...options
+    ...queryOptions
     });
 };
 

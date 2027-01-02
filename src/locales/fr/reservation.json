@@ -203,6 +203,7 @@
     },
     "slotPicker": {
         "back": "Retour à la réservation",
+        "close": "Fermer",
         "title": "Réserver un créneau",
         "subtitle": "Choisissez une date et un créneau horaire",
         "localTimeZone": "Heures affichées dans le fuseau horaire de votre navigateur ({{timeZone}})",

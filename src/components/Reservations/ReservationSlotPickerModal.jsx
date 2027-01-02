@@ -7,6 +7,7 @@ import {
     FaChevronRight,
     FaMoon,
     FaSun,
+    FaTimes,
     FaUtensils
 } from 'react-icons/fa';
 import { MdKeyboardArrowDown } from 'react-icons/md';
@@ -151,7 +152,7 @@ const ReservationSlotPickerModal = ({
                         >
                             <FaChevronLeft />
                         </button>
-                        <div>
+                        <div className="min-w-0 flex-1">
                             <h2 id="reservation-slot-picker-title" className="text-2xl font-extrabold leading-tight text-slate-950 sm:text-3xl">
                                 {t('slotPicker.title', 'Book a Slot')}
                             </h2>
@@ -164,6 +165,14 @@ const ReservationSlotPickerModal = ({
                                 })}
                             </p>
                         </div>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label={t('slotPicker.close', 'Close')}
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:bg-slate-100 hover:text-slate-950"
+                        >
+                            <FaTimes className="text-lg" aria-hidden="true" />
+                        </button>
                     </header>
 
                     <section className="mb-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

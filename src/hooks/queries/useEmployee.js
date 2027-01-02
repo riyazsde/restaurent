@@ -5,11 +5,64 @@ export const EMPLOYEE_KEYS = {
     AUTHENTICATED_USER: ['authenticatedUser'],
     STATISTICS: ['employeeStatistics'],
     ROLES: ['employeeRoles'],
+    RESTAURANT_ROLE_TEMPLATES: ['restaurantRoleTemplates'],
     CATEGORIES: ['employeeCategories'],
     BY_ROLE: (role, search = '') => ['employeesByRole', role, search],
     DETAILS: (id) => ['employeeDetails', id],
     PERFORMANCE: (id) => ['employeePerformance', id],
     RESPONSIBILITIES: ['employeeResponsibilities'],
+};
+
+const normalizeRestaurantRoleTemplates = (response) => {
+    const data = response?.data?.data ?? response?.data ?? response;
+    const templates = Array.isArray(data)
+        ? data
+        : data?.role_templates
+            ?? data?.roles
+            ?? data?.templates;
+    return Array.isArray(templates) ? templates : [];
+};
+
+export const useRestaurantRoleTemplates = (includeInactive = false, options = {}) => {
+    return useQuery({
+        queryKey: [...EMPLOYEE_KEYS.RESTAURANT_ROLE_TEMPLATES, includeInactive],
+        queryFn: async () => normalizeRestaurantRoleTemplates(
+            await employeeService.getRestaurantRoleTemplates(includeInactive)
+        ),
+        retry: false,
+        ...options
+    });
+};
+
+const invalidateRestaurantRoleTemplates = (queryClient) => {
+    queryClient.invalidateQueries({ queryKey: EMPLOYEE_KEYS.RESTAURANT_ROLE_TEMPLATES });
+};
+
+export const useCreateRestaurantRoleTemplate = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data) => employeeService.createRestaurantRoleTemplate(data),
+        onSuccess: () => invalidateRestaurantRoleTemplates(queryClient),
+        ...options
+    });
+};
+
+export const useUpdateRestaurantRoleTemplate = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }) => employeeService.updateRestaurantRoleTemplate(id, data),
+        onSuccess: () => invalidateRestaurantRoleTemplates(queryClient),
+        ...options
+    });
+};
+
+export const useDeactivateRestaurantRoleTemplate = (options = {}) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id) => employeeService.deactivateRestaurantRoleTemplate(id),
+        onSuccess: () => invalidateRestaurantRoleTemplates(queryClient),
+        ...options
+    });
 };
 
 export const useAuthenticatedUser = (options = {}) => {

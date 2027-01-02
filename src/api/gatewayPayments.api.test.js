@@ -74,6 +74,28 @@ describe('gateway payments API', () => {
     await expect(gatewayPaymentsApi.list()).rejects.toThrow('Gateway list is unavailable');
   });
 
+  it('passes merchant gateway scope filters to the gateway list', async () => {
+    api.get.mockResolvedValue({
+      data: { success: true, data: { methods: [] } }
+    });
+
+    await gatewayPaymentsApi.list({
+      country: 'GH',
+      environment: 'test',
+      branch_id: 'branch-1',
+      currency: 'GHS'
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/payments/gateways', {
+      params: {
+        country: 'GH',
+        environment: 'test',
+        branch_id: 'branch-1',
+        currency: 'GHS'
+      }
+    });
+  });
+
   it('starts or resumes Stripe onboarding with the restaurant business country', async () => {
     const onboardingRequest = { country: 'CI', business_type: 'company' };
     api.post.mockResolvedValue({

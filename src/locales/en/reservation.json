@@ -203,6 +203,7 @@
     },
     "slotPicker": {
         "back": "Back to reservation",
+        "close": "Close",
         "title": "Book a Slot",
         "subtitle": "Choose a date and preferred time slot",
         "localTimeZone": "Times shown in your browser timezone ({{timeZone}})",

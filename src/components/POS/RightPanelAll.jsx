@@ -328,7 +328,7 @@ const SlotPicker = ({
                                 >
                                     <FaChevronLeft className="text-lg" />
                                 </button>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                     <h2 id="pos-book-slot-title" className="text-2xl font-extrabold leading-tight text-slate-950 sm:text-3xl">
                                         {t('bookSlotTitle', 'Book a Slot')}
                                     </h2>
@@ -336,6 +336,17 @@ const SlotPicker = ({
                                         {t('bookSlotSubtitle', 'Choose a date and preferred time slot')}
                                     </p>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsCalendarOpen(false);
+                                        setIsMonthMenuOpen(false);
+                                    }}
+                                    aria-label={t('closeSlotModal', 'Close')}
+                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:bg-slate-100 hover:text-slate-950"
+                                >
+                                    <IoMdClose className="text-xl" aria-hidden="true" />
+                                </button>
                             </header>
 
                             <section className="mb-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

@@ -17,6 +17,31 @@ describe('employee category API', () => {
     jest.clearAllMocks();
   });
 
+  test('creates and manages restaurant role templates', async () => {
+    api.get.mockResolvedValue({ data: { success: true, data: [] } });
+    api.post.mockResolvedValue({ data: { success: true } });
+    api.put.mockResolvedValue({ data: { success: true } });
+    api.delete.mockResolvedValue({ data: { success: true } });
+    const template = {
+      name: 'Runner',
+      description: 'Dining room runner',
+      default_panel_access: 'employee',
+      permission_keys: ['quick_orders', 'order_history']
+    };
+
+    await employeeService.getRestaurantRoleTemplates();
+    await employeeService.getRestaurantRoleTemplates(true);
+    await employeeService.createRestaurantRoleTemplate(template);
+    await employeeService.updateRestaurantRoleTemplate('role/id', template);
+    await employeeService.deactivateRestaurantRoleTemplate('role/id');
+
+    expect(api.get).toHaveBeenNthCalledWith(1, '/restaurant/roles', { params: undefined });
+    expect(api.get).toHaveBeenNthCalledWith(2, '/restaurant/roles', { params: { includeInactive: true } });
+    expect(api.post).toHaveBeenCalledWith('/restaurant/roles', template);
+    expect(api.put).toHaveBeenCalledWith('/restaurant/roles/role%2Fid', template);
+    expect(api.delete).toHaveBeenCalledWith('/restaurant/roles/role%2Fid');
+  });
+
   test('loads active categories and can include inactive categories', async () => {
     api.get.mockResolvedValue({ data: { success: true, data: [] } });
 

@@ -94,21 +94,23 @@ describe('POS generated slot availability', () => {
         const payload = buildPosOrderPayload({
             cartItems: [{ item_id: 1, item_Quentry: 1 }],
             diningOption: 'Dine in',
-            selectedTable: { Table_id: 5 },
+            selectedTable: { Table_id: 619 },
             slot: {
-                slot_id: 'slot-1',
-                slot_type: 'lunch',
-                slots_time: '12:00 PM - 01:00 PM',
-                date: '2026-12-25'
+                slot_id: 'slot-2027-01-05-morning',
+                slot_type: 'morning',
+                slots_time: '10:00 AM - 11:00 AM',
+                date: '2027-01-05'
             },
             kitchenId: 1
         });
 
         expect(payload).toMatchObject({
-            Restaurant_slot_id: 'slot-1',
-            Slot_Type: 'lunch',
-            Slot_Time: '12:00 PM - 01:00 PM',
-            Slot_Date: '2026-12-25'
+            Dining_Option: 'Dine in',
+            Table_id: 619,
+            Restaurant_slot_id: 'slot-2027-01-05-morning',
+            Slot_Type: 'morning',
+            Slot_Time: '10:00 AM - 11:00 AM',
+            Slot_Date: '2027-01-05'
         });
     });
 

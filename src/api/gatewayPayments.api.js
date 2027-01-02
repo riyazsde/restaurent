@@ -11,7 +11,12 @@ const ensureSuccessfulResponse = (response) => {
 };
 
 export const gatewayPaymentsApi = {
-  list: () => api.get('/payments/gateways').then(ensureSuccessfulResponse),
+  list: (params = {}) => {
+    const request = Object.keys(params).length
+      ? api.get('/payments/gateways', { params })
+      : api.get('/payments/gateways');
+    return request.then(ensureSuccessfulResponse);
+  },
 
   check: (country, provider, environment) =>
     api.post(`${gatewayPath(country, provider, environment)}/check`).then(ensureSuccessfulResponse),

@@ -1,6 +1,49 @@
 import api from '../api/api';
 
 class EmployeeService {
+  async getRestaurantRoleTemplates(includeInactive = false) {
+    try {
+      const response = await api.get('/restaurant/roles', {
+        params: includeInactive ? { includeInactive: true } : undefined
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async createRestaurantRoleTemplate(roleData) {
+    try {
+      const response = await api.post('/restaurant/roles', roleData);
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async updateRestaurantRoleTemplate(id, roleData) {
+    try {
+      const response = await api.put(
+        `/restaurant/roles/${encodeURIComponent(id)}`,
+        roleData
+      );
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  async deactivateRestaurantRoleTemplate(id) {
+    try {
+      const response = await api.delete(
+        `/restaurant/roles/${encodeURIComponent(id)}`
+      );
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
   // Get all roles by auth (account-level roles)
   async getRolesByAuth() {
     try {

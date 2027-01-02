@@ -80,6 +80,7 @@
   "bookSlotTitle": "Book a Slot",
   "bookSlotSubtitle": "Choose a date and preferred time slot",
   "backToOrder": "Back to order",
+  "closeSlotModal": "Close",
   "chooseSlotMonth": "Choose month",
   "availableSlotsForDate": "Available slots for {{date}}",
   "noSlotsForDate": "No slots available for this date",

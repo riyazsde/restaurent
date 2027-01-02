@@ -80,6 +80,7 @@
   "bookSlotTitle": "Réserver un créneau",
   "bookSlotSubtitle": "Choisissez une date et un horaire",
   "backToOrder": "Retour à la commande",
+  "closeSlotModal": "Fermer",
   "chooseSlotMonth": "Choisir le mois",
   "availableSlotsForDate": "Créneaux disponibles pour le {{date}}",
   "noSlotsForDate": "Aucun créneau disponible à cette date",
