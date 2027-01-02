@@ -130,6 +130,13 @@ export const hasSamePosOrderExceptSlot = (currentOrder, savedOrder) => {
     return JSON.stringify(omitSlotFields(currentOrder)) === JSON.stringify(omitSlotFields(savedOrder));
 };
 
+export const buildCashPaymentPayload = (paymentData, tenderedAmount, changeDue) => ({
+    ...paymentData,
+    amount: Number(tenderedAmount),
+    tendered_amount: Number(tenderedAmount),
+    change_due: Number(changeDue)
+});
+
 /**
  * Resolves full image URL with backend fallback
  */

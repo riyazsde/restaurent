@@ -1,4 +1,5 @@
 import {
+    buildCashPaymentPayload,
     buildPosOrderPayload,
     calculateCartTotals,
     calculatePosTaxBreakdown,
@@ -138,6 +139,25 @@ describe('POS generated slot availability', () => {
             { items: [{ item_id: 8 }], Table_id: 2 },
             { items: [{ item_id: 7 }], Table_id: 2, Restaurant_slot_id: 'slot-1' }
         )).toBe(false);
+    });
+});
+
+describe('cash payment payload', () => {
+    test('sends tendered amount and change due as numbers', () => {
+        expect(buildCashPaymentPayload({
+            Payment_Options_id: 27,
+            payment_method: 'Cash',
+            paymentStatus: 'Success',
+            Order_id: 686
+        }, '11', 0)).toEqual({
+            Payment_Options_id: 27,
+            payment_method: 'Cash',
+            paymentStatus: 'Success',
+            Order_id: 686,
+            amount: 11,
+            tendered_amount: 11,
+            change_due: 0
+        });
     });
 });
 

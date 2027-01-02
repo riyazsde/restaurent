@@ -54,6 +54,7 @@ import {
     validateSplitSettlement
 } from '../../../utils/posSplitSettlement';
 import {
+    buildCashPaymentPayload,
     getVerifiedOrderTotal,
     getStripeOrderTotalCorrection,
     isValidStripeOrderTotal,
@@ -1365,12 +1366,12 @@ export default function PosCheckoutModal({
 
         setIsProcessingCash(true);
         try {
-            const paymentData = {
+            const paymentData = buildCashPaymentPayload({
                 Payment_Options_id: cashOptionId,
                 payment_method: 'Cash',
                 paymentStatus: 'Success',
                 Order_id: orderId
-            };
+            }, tenderedAmount, changeDue);
 
             const response = await posService.createPayment(paymentData);
             if (response?.success !== true) {
